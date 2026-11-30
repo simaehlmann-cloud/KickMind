@@ -112,7 +112,7 @@ Wiederherstellen, Elternbereich, App-Wechsel, Zurück-Taste, Englisch.
   `www/js/iap.js` und den Workflows ändern (`validate.js` prüft, dass alles
   zusammenpasst).
 - **Pages-Adresse** `simaehlmann-cloud.github.io/KickMind/`.
-- **Name im Store:** „KickMind – Fußball-Kopfspiel“. Vorher kurz prüfen,
+- **Name im Store:** „KickMind: Fußball mit Köpfchen“ (Englisch „KickMind: Football Brain Game“), auf dem Handy unter dem Symbol nur „KickMind“. Vorher kurz prüfen,
   ob „KickMind“ als Marke oder App-Name schon belegt ist.
 
 ## Nächste Builds

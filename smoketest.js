@@ -55,6 +55,15 @@ const ok = (c, m) => { if (c) console.log("✓ " + m); else { fehler++; console.
   {
     const { ctx, page } = await open();
     ok(await page.evaluate(() => LANG) === "de", "Deutsch bei deutschem Gerät");
+    ok(await vis(page, "#screen-creator") && await vis(page, "#cr-welcome") && !(await vis(page, "#screen-start")), "Erster Start: zuerst den Spieler gestalten");
+    ok(await page.evaluate(() => { const r = $("#cv-creator").parentElement.getBoundingClientRect(); return r.height > 150 && r.top < innerHeight; }), "Vorschau beim Gestalten sichtbar");
+    await page.click('#c-gender button[data-v="f"]'); await page.fill("#in-name", "Lea");
+    ok(await page.evaluate(() => player.gender === "f" && player.name === "Lea"), "Änderungen beim Gestalten greifen sofort");
+    await noOverflow(page, "Spieler gestalten");
+    await page.click("#cr-done"); await page.waitForTimeout(200);
+    ok(await vis(page, "#screen-start") && await page.evaluate(() => S.created) && (await txt(page, "#pc-name")) === "Lea", "Nach dem Gestalten: Startseite mit dem Spieler");
+    await page.reload(); await page.waitForTimeout(500);
+    ok(await vis(page, "#screen-start") && !(await vis(page, "#screen-creator")), "Beim zweiten Start kein Gestalten mehr");
     ok((await txt(page, "#btn-start")).includes("Anpfiff"), "Startseite: Anpfiff sichtbar");
     ok(await vis(page, "#daily-card") && /Mini-Spiele/.test(await txt(page, "#daily-sub")), "Tages-Challenge auf der Startseite");
     await page.screenshot({ path: `${SHOTS}/01-start.png` });
@@ -64,6 +73,16 @@ const ok = (c, m) => { if (c) console.log("✓ " + m); else { fehler++; console.
     const steps = await page.evaluate(() => COACH.length);
     for (let i = 0; i < steps; i++) await page.click("#coach-next");
     ok(!(await vis(page, "#coach")) && await page.evaluate(() => G.state === "intro" && S.tutorialDone), "Nach der Anleitung startet Spieltag 1");
+    await page.waitForTimeout(4500);
+    ok(await page.evaluate(() => G.state === "intro") && await vis(page, "#intro-go"), "Erklärung bleibt stehen, bis man auf Los tippt");
+    ok(await vis(page, "#intro-ex-box") && await page.evaluate(() => $("#intro-ex").children.length >= 2), "Beim ersten Mal steht ein Beispiel dabei");
+    await page.screenshot({ path: `${SHOTS}/10-erklaerung.png` });
+    await page.click("#intro-go"); await page.waitForTimeout(100);
+    ok(await page.evaluate(() => G.state === "play"), "Los startet das Mini-Spiel");
+    await page.evaluate(() => { const gi = GAMES.indexOf(curDef()); G.state = "intro"; beginIntro(); });
+    ok(!(await vis(page, "#intro-ex-box")) && await vis(page, "#intro-show-ex"), "Beim zweiten Mal nur auf Wunsch: Beispiel zeigen");
+    await page.click("#intro-show-ex");
+    ok(await vis(page, "#intro-ex-box"), "Beispiel zeigen klappt das Beispiel auf");
     ok(await page.evaluate(() => G.match && G.match.m === 0 && G.match.rounds === 3), "Spieltag 1 hat 3 Mini-Spiele");
     ok(await winRun(page) === "won", "Spieltag gewonnen, wenn alle Mini-Spiele geschafft sind");
     await page.waitForTimeout(2700);
@@ -93,6 +112,7 @@ const ok = (c, m) => { if (c) console.log("✓ " + m); else { fehler++; console.
   /* ---------- Alle Mini-Spiele und Highlights laufen ---------- */
   {
     const { ctx, page } = await open({ save: { tutorialDone: true } });
+    ok(await vis(page, "#screen-start"), "Alter Spielstand: kein Gestalten beim Start");
     const res = await page.evaluate(async () => {
       const out = [];
       for (let gi = 0; gi < GAMES.length; gi++) for (const lvl of [0, 9]) {
@@ -110,7 +130,64 @@ const ok = (c, m) => { if (c) console.log("✓ " + m); else { fehler++; console.
       }
       return out;
     });
-    ok(res.length === 37 && res.every(Boolean), "Alle 16 Mini-Spiele (leicht und schwer) und 5 Highlights laufen ohne Fehler");
+    ok(res.length === 41 && res.every(Boolean), "Alle 18 Mini-Spiele (leicht und schwer) und 5 Highlights laufen ohne Fehler");
+    /* Eins gegen Eins und Torwart-Reflex lassen sich mit gutem Spiel schaffen */
+    const bot = await page.evaluate(() => {
+      const out = {};
+      for (const [gi, lvl] of [[16, 0], [16, 2], [17, 0], [17, 8]]) {
+        startRun({ mode: "free", st: 0 }); G.state = "play"; ui.intro.hidden = true; ui.play.innerHTML = "";
+        let fin = null; const A = { hit() {}, error() { return true; }, timeout() { fin = "timeout"; }, complete() { fin = "complete"; }, rt() {} };
+        const mg = GAMES[gi].make(ui.play, lvl, A); let tt = 0;
+        while (!fin && tt < 90) {
+          const pr = mg.probe();
+          if (gi === 16 && pr.phase === "play") { const { g, ball, me } = pr; let dx = g.cx - ball.x, dy = g.top - 30 - ball.y; const d = Math.hypot(dx, dy); dx /= d; dy /= d; const behind = (me.x - ball.x) * dx + (me.y - ball.y) * dy; mg.onDown(behind < -g.pr * 0.8 ? ball.x + dx * g.pr * 3 : ball.x - dx * g.pr * 2.5 + (me.x < ball.x ? -1 : 1) * g.pr * 2, behind < -g.pr * 0.8 ? ball.y + dy * g.pr * 3 : ball.y - dy * g.pr * 2.5); }
+          if (gi === 17 && pr.b) mg.onMove(pr.b.x);
+          mg.update(1 / 60); tt += 1 / 60;
+        }
+        mg.destroy(); G.mg = null; G.state = "menu"; out[gi + "-" + lvl] = fin;
+      }
+      return { out, tiers: [0, 5, 10].map(l => KICK_TIERS[kickTier(l)].name) };
+    });
+    ok(bot.out["17-0"] === "complete" && bot.out["17-8"] === "complete", "Torwart-Reflex: mit gutem Spiel zu schaffen");
+    ok(bot.out["16-0"] === "complete" || bot.out["16-2"] === "complete", "Eins gegen Eins: in der Kreisliga zu schaffen");
+    ok(bot.tiers.join() === "Kreisliga,Profiliga,Weltklasse", "Eins gegen Eins: drei Gegner-Stufen");
+    await ctx.close();
+  }
+
+  /* ---------- Mehrere Spieler auf einem Gerät ---------- */
+  {
+    const { ctx, page } = await open({ save: { tutorialDone: true, coins: 500, player: { name: "Mia", number: 7 }, career: { s0m0: 3 }, full: true } });
+    ok(await page.evaluate(() => PROF.ids.join() === "p1" && PROF.active === "p1" && player.name === "Mia" && S.coins === 500), "Alter Spielstand wird Spieler 1");
+    await page.click("#btn-profiles"); await page.waitForTimeout(150);
+    ok(await vis(page, "#profiles") && await page.evaluate(() => $("#pf-list").children.length === 1), "Spielerliste öffnet sich");
+    await page.click("#pf-add"); await page.waitForTimeout(400);
+    ok(await vis(page, "#screen-creator") && await page.evaluate(() => PROF.ids.length === 2 && S.coins === 0 && !S.created && S.full), "Neuer Spieler: eigener Stand, Gestalten, Vollversion gilt mit");
+    await page.fill("#in-name", "Ben"); await page.click("#cr-done"); await page.waitForTimeout(200);
+    await page.evaluate(() => { S.coins = 42; persist(); });
+    await page.click("#btn-profiles"); await page.waitForTimeout(150);
+    await page.screenshot({ path: `${SHOTS}/11-spieler.png` });
+    await page.click('#pf-list .pf-item[data-id="p1"] .pf-pick'); await page.waitForTimeout(400);
+    ok(await page.evaluate(() => player.name === "Mia" && S.coins === 500 && S.career.s0m0 === 3 && PROF.active === "p1") && (await txt(page, "#pc-name")) === "Mia", "Wechsel zurück: Mias Stand ist unverändert");
+    await page.reload(); await page.waitForTimeout(500);
+    ok(await page.evaluate(() => player.name === "Mia" && PROF.ids.length === 2), "Nach dem Neustart: richtiger Spieler aktiv");
+    ok(await page.evaluate(() => profileData("p2").coins === 42 && profileData("p2").player.name === "Ben"), "Bens Stand bleibt gespeichert");
+    await page.evaluate(() => { S.settings.noBuy = true; persist(); });
+    await page.click("#btn-profiles"); await page.waitForTimeout(150);
+    await page.click('#pf-list .pf-item[data-id="p2"] .pf-pick'); await page.waitForTimeout(400);
+    ok(await page.evaluate(() => player.name === "Ben" && S.settings.noBuy === true && S.full === true), "Elternbereich und Vollversion gelten für alle Spieler");
+    for (let i = 0; i < 4; i++) await page.evaluate(() => { addProfile(); S.created = true; persist(); });
+    ok(await page.evaluate(() => PROF.ids.length === 6 && !addProfile()), "Höchstens 6 Spieler");
+    await page.evaluate(() => openProfiles()); await page.waitForTimeout(100);
+    ok(!(await vis(page, "#pf-add")) && /6 Plätze/.test(await txt(page, "#pf-msg")), "Bei 6 Spielern kein „Neuer Spieler“ mehr");
+    await page.click('#pf-list .pf-item[data-id="p1"] .pf-del'); await page.waitForTimeout(100);
+    ok(/Mia/.test(await txt(page, ".pf-confirm p")), "Löschen fragt nach");
+    await page.click('#pf-list [data-act="yes"]'); await page.waitForTimeout(100);
+    ok(await page.evaluate(() => !PROF.ids.includes("p1") && localStorage.getItem("kickmind.p.p1") === null && PROF.ids.length === 5), "Gelöschter Spieler ist weg");
+    ok(await page.evaluate(() => !document.querySelector(`#pf-list .pf-item[data-id="${PROF.active}"] .pf-del`)), "Der aktive Spieler lässt sich nicht löschen");
+    await page.keyboard.press("Escape");
+    ok(!(await vis(page, "#profiles")), "Zurück schließt die Spielerliste");
+    await page.evaluate(() => openSettings()); 
+    ok(/spielt gerade/.test(await txt(page, "#set-player")), "Einstellungen zeigen, wer spielt");
     await ctx.close();
   }
 

@@ -1,10 +1,11 @@
 # KickMind
 
-**Jonglieren mit Köpfchen.** Ein Fußball-Kopfspiel: 16 kurze Mini-Spiele für
+**Fußball mit Köpfchen.** Ein Fußball-Kopfspiel: 18 kurze Mini-Spiele (darunter Eins gegen Eins gegen den Computer und Torwart-Reflex) für
 Reaktion, Auge-Hand, Timing, Gedächtnis, Konzentration und Denken lassen
 deinen Spieler jonglieren. Jeder Treffer ist ein Ballkontakt. Dazu ein
 tägliches Kopftraining (6 Übungen, Schwierigkeit je Fähigkeit) mit
-Kopf-Profil, Verlauf, Wochenrückblick und Serie. Karriere vom Bolzplatz bis in die Final-Arena,
+Kopf-Profil, Verlauf, Wochenrückblick und Serie. Beim ersten Start gestaltet man den Spieler mit Live-Vorschau; bis zu 6
+Spieler pro Gerät (Wechsel in den Einstellungen), die Vollversion gilt für alle. Karriere vom Bolzplatz bis in die Final-Arena,
 Kabine mit Schuhen, Bällen, Trikots und Jubeln, Trophäenschrank und
 Tages-Challenge.
 
@@ -77,7 +78,7 @@ node smoketest.js           # klickt die App im Browser durch
   (alle Spieltage, Sterne-Schwellen, Preise), Sicherungs-Code gegen
   manipulierte Eingaben, vollständige Übersetzung.
 - **smoketest.js** spielt im echten Browser: Anleitung, Sieg und
-  Niederlage, Pause, jedes Mini-Spiel und jedes Highlight, Kopftraining mit Profil und Serie, Zwei-Hand-Modus, Tages-Challenge,
+  Niederlage, Pause, jedes Mini-Spiel und jedes Highlight, Kopftraining mit Profil und Serie, Zwei-Hand-Modus, Spieler gestalten, mehrere Spieler, Tages-Challenge,
   Trophäen, Kabine, Zahlschranke und Elternfrage (als App simuliert),
   Zurück-Taste, Sicherungs-Code, Rechtstexte, Englisch, Bildschirmbreiten
   320/360/768. Bilder landen in `smoketest-shots/`.

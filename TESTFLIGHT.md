@@ -61,7 +61,7 @@ appstoreconnect.apple.com → **Apps → + → Neue App**
 | Feld | Wert |
 |---|---|
 | Plattform | iOS |
-| Name | `KickMind – Fußball-Kopfspiel` (ist er vergeben: `KickMind: Jonglieren`) |
+| Name | `KickMind: Fußball mit Köpfchen` (Englisch: `KickMind: Football Brain Game`) |
 | Primärsprache | Deutsch |
 | Bundle-ID | `de.kickmind.app` |
 | SKU | `kickmind-ios` |
@@ -211,7 +211,7 @@ damit nicht (dafür braucht es den Play-Store-Weg unten).
 
 ## Schritt 4 – Interner Test in der Play Console
 
-1. Play Console → **App erstellen**: Name `KickMind – Fußball-Kopfspiel`,
+1. Play Console → **App erstellen**: Name `KickMind: Fußball mit Köpfchen`,
    Standardsprache Deutsch, **Spiel**, **kostenlos**.
 2. **Testen → Interner Test → Neuen Release erstellen** → AAB hochladen →
    Tester-Liste mit deiner Google-Adresse → Link öffnen → Teilnehmen →
