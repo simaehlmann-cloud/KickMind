@@ -102,7 +102,7 @@ function demoSave(lang) {
       img { width:300px; height:300px; border-radius:64px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
       h1 { font-family: BS, Impact, sans-serif; font-size: 120px; line-height: .9; margin: 0; letter-spacing: 1px; text-transform: uppercase; }
       h1 span { color:#ffd23f; } p { font-size: 34px; margin: 18px 0 0; color:#c9cde0; }
-    </style><img src="data:image/png;base64,${icon}"><div><h1>Kick<span>Mind</span></h1><p>Jonglieren mit Köpfchen</p></div>`);
+    </style><img src="data:image/png;base64,${icon}"><div><h1>Kick<span>Mind</span></h1><p>Fußball mit Köpfchen</p></div>`);
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(OUT, "feature-graphic.png") });
     await ctx.close();
