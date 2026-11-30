@@ -6,7 +6,7 @@ const SAVE_KEY = 'kickmind.save';
 const SAVE_V = 1;
 const HAIR_IDS = HAIRSTYLES.map((h) => h[0]);
 const CAREER_IDS = new Set([...STAGES.flatMap((s) => s.matches.map((m) => m.id)), ...HIGHLIGHTS.map((h) => h.id)]);
-const GAME_COUNT = 16;
+const GAME_COUNT = 18;
 const SKILL_IDS = SKILLS.map((k) => k[0]);
 const TROPHY_IDS = new Set(TROPHIES.map((x) => x.id));
 const toInt = (v, a, b, d) => { const n = parseInt(v, 10); return Number.isFinite(n) ? clamp(n, a, b) : d; };
@@ -22,6 +22,7 @@ function defaultSave() {
     career: {},
     settings: { sound: true, lang: 'auto', webFull: true, noBuy: false, twoHand: false },
     tutorialDone: false,
+    created: false,                               // Spieler beim ersten Start gestaltet
     uiStage: 0,
     full: false,                                  // Vollversion gekauft (nur über den Store)
     daily: { date: '', count: 0 },                // Tages-Challenge: letzter geschaffter Tag, Anzahl
@@ -91,6 +92,8 @@ function sanitize(raw) {
   d.train = { date: isDay(rtr.date) ? rtr.date : '', streak: toInt(rtr.streak, 0, 1e5, 0), best: toInt(rtr.best, 0, 1e5, 0), count: toInt(rtr.count, 0, 1e6, 0) };
   d.train.best = Math.max(d.train.best, d.train.streak);
   d.tutorialDone = raw.tutorialDone === true;
+  /* Wer schon gespielt hat, muss den Spieler nicht neu gestalten */
+  d.created = raw.created === true || d.tutorialDone || d.stats.games > 0;
   d.uiStage = toInt(raw.uiStage, 0, STAGES.length - 1, 0);
   return d;
 }
@@ -113,13 +116,70 @@ function loadSave() {
   return sanitize(raw);
 }
 
+/* ---------- Spieler auf diesem Gerät (bis zu 6 Profile) ----------
+   Der aktive Spieler liegt immer unter SAVE_KEY, die anderen unter
+   kickmind.p.<id>. Die Liste steht in kickmind.profiles. Vollversion und
+   Einstellungen (Ton, Sprache, Elternbereich) gelten für das ganze Gerät. */
+const PROF_KEY = 'kickmind.profiles', PROF_MAX = 6;
+const profKey = (id) => 'kickmind.p.' + id;
+function loadProfiles() {
+  let raw = null; try { raw = JSON.parse(LS.get(PROF_KEY) || 'null'); } catch (e) { raw = null; }
+  const o = raw && typeof raw === 'object' ? raw : {};
+  const ids = Array.isArray(o.ids) ? [...new Set(o.ids.filter((x) => typeof x === 'string' && /^p\d{1,4}$/.test(x)))].slice(0, PROF_MAX) : [];
+  let active = typeof o.active === 'string' && ids.includes(o.active) ? o.active : ids[0];
+  if (!active) { active = 'p1'; ids.unshift('p1'); }
+  return { active, ids, full: o.full === true };
+}
+let PROF = loadProfiles();
+function saveProfiles() { LS.set(PROF_KEY, JSON.stringify(PROF)); }
+
 let S = loadSave();
 let player = S.player;
 let stats = S.stats;
-function persist() { S.v = SAVE_V; return LS.set(SAVE_KEY, JSON.stringify(S)); }
+S.full = S.full || PROF.full;
+function persist() {
+  S.v = SAVE_V;
+  if (S.full && !PROF.full) { PROF.full = true; saveProfiles(); }
+  return LS.set(SAVE_KEY, JSON.stringify(S));
+}
 function applySave(ns) { S = ns; player = S.player; stats = S.stats; audio.on = S.settings.sound; persist(); }
 audio.on = S.settings.sound;
-persist();
+persist(); saveProfiles();
+
+/* Ein anderes Profil lesen, ohne es zu laden */
+function profileData(id) {
+  if (id === PROF.active) return S;
+  let raw = null; try { raw = JSON.parse(LS.get(profKey(id)) || 'null'); } catch (e) { raw = null; }
+  return sanitize(raw);
+}
+const shareSettings = (ns) => { ns.settings = Object.assign({}, S.settings); ns.full = ns.full || S.full || PROF.full; return ns; };
+function switchProfile(id) {
+  if (id === PROF.active || !PROF.ids.includes(id)) return false;
+  persist();
+  if (!LS.set(profKey(PROF.active), JSON.stringify(S))) return false;
+  const ns = shareSettings(profileData(id));
+  /* erst den neuen Stand schreiben, dann umschalten: bricht etwas ab, geht nichts verloren */
+  applySave(ns);
+  PROF.active = id; saveProfiles();
+  LS.del(profKey(id));
+  return true;
+}
+function addProfile() {
+  if (PROF.ids.length >= PROF_MAX) return false;
+  let n = 1; while (PROF.ids.includes('p' + n)) n++;
+  const id = 'p' + n;
+  persist();
+  if (!LS.set(profKey(PROF.active), JSON.stringify(S))) return false;
+  const ns = shareSettings(defaultSave());
+  applySave(ns);
+  PROF.ids.push(id); PROF.active = id; saveProfiles();
+  return true;
+}
+function deleteProfile(id) {
+  if (id === PROF.active || !PROF.ids.includes(id)) return false;
+  PROF.ids = PROF.ids.filter((x) => x !== id); saveProfiles(); LS.del(profKey(id));
+  return true;
+}
 
 /* ---------- Sicherungs-Code (zum Umzug auf ein anderes Gerät) ---------- */
 function codeHash(str) { let h = 2166136261 >>> 0; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); }

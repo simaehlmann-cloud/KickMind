@@ -1,4 +1,4 @@
-/* KickMind – die 16 Mini-Spiele (Spieltage, Kopftraining, Tages-Challenge) */
+/* KickMind – die 18 Mini-Spiele (Spieltage, Kopftraining, Tages-Challenge) */
 'use strict';
 
 const BALL_SVG = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" fill="#fbfaf5" stroke="#1b1b1b" stroke-width="1.5"/><path d="M20 12.5l6.5 4.7-2.5 7.6h-8l-2.5-7.6z" fill="#1b1b1b"/><path d="M20 12.5V3M26.5 17.2l8.6-2.8M24 24.8l5.3 7.3M16 24.8l-5.3 7.3M13.5 17.2l-8.6-2.8" stroke="#1b1b1b" stroke-width="1.5" fill="none"/></svg>';
@@ -891,22 +891,270 @@ function MathGame(area, lvl, api) {
   };
 }
 
+/* 17) Eins gegen Eins: Kick von oben gegen den Computer, drei Gegner-Stufen */
+const KICK_TIERS = [
+  { name: 'Kreisliga', spd: 0.4, think: 0.45, aim: 0.6, shot: 0.8, press: 0.2, sloppy: 0.5 },
+  { name: 'Profiliga', spd: 0.56, think: 0.26, aim: 0.35, shot: 0.95, press: 0.5, sloppy: 0.28 },
+  { name: 'Weltklasse', spd: 0.72, think: 0.13, aim: 0.15, shot: 1.1, press: 0.8, sloppy: 0.1 }
+];
+const kickTier = (lvl) => (lvl < 5 ? 0 : lvl < 10 ? 1 : 2);
+function KickGame(area, lvl, api) {
+  const tier = KICK_TIERS[kickTier(lvl)], fine = 1 + (lvl % 5) * 0.03, need = lvl < 3 ? 1 : 2, total = 22 + need * 8;
+  const C = mgCanvas(area), status = el('div', 'status-line'); area.appendChild(status);
+  status.textContent = _t('Gegner: {n} · Lauf in den Ball!', { n: _t(tier.name) });
+  let t = 0, done = false, goals = 0, against = 0, phase = 'ready', phaseT = 0, lastGoal = 0, tgt = null, lastFor = null;
+  const fl = { t: 0, ok: true };
+  const me = { x: 0, y: 0, vx: 0, vy: 0 }, ai = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, think: 0, side: 1 }, ball = { x: 0, y: 0, vx: 0, vy: 0 };
+  const geo = () => {
+    const { w, h } = C.size(), u = Math.min(w, h);
+    const top = Math.max(18, h * 0.06), bot = h - Math.max(30, h * 0.09), left = Math.max(10, w * 0.03), right = w - Math.max(10, w * 0.03);
+    return { w, h, u, top, bot, left, right, pr: clamp(u * 0.055, 13, 30), br: clamp(u * 0.03, 8, 15), gw: clamp((right - left) * 0.44, 90, 300), vmax: u * 1.15, cx: (left + right) / 2 };
+  };
+  function kickoff() {
+    const { cx, top, bot } = geo(), mid = (top + bot) / 2;
+    Object.assign(me, { x: cx, y: lerp(mid, bot, 0.55), vx: 0, vy: 0 });
+    Object.assign(ai, { x: cx, y: lerp(mid, top, 0.55), vx: 0, vy: 0, tx: cx, ty: lerp(mid, top, 0.55), think: 0, side: Math.random() < 0.5 ? -1 : 1 });
+    /* Anstoß: wer das Gegentor bekam, bekommt den Ball leicht zugespielt */
+    Object.assign(ball, { x: cx, y: mid, vx: 0, vy: lastFor === 'me' ? -1 : lastFor === 'ai' ? 1 : 0 });
+    tgt = null; phase = 'ready'; phaseT = 0;
+  }
+  function aiPlan() {
+    const { cx, top, bot, gw, pr, br } = geo();
+    const aimX = cx + rand(-1, 1) * gw * 0.5 * tier.aim, aimY = bot + 40;
+    let dx = aimX - ball.x, dy = aimY - ball.y; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+    const mid = (top + bot) / 2, ballMine = ball.y > mid + (bot - top) * 0.12 * (1 - tier.press);
+    if (ballMine && Math.hypot(ball.x - ai.x, ball.y - ai.y) > pr * 5) {
+      /* zurück vors eigene Tor, zwischen Ball und Tor */
+      ai.tx = lerp(cx, ball.x, 0.55) + rand(-1, 1) * gw * tier.sloppy; ai.ty = top + (ball.y - top) * 0.3; return;
+    }
+    const behind = (ai.x - ball.x) * dx + (ai.y - ball.y) * dy; // > 0: der Computer steht zwischen Ball und Ziel
+    if (behind > -pr * 0.3) { ai.tx = ball.x - dx * pr * 2.4 + (-dy) * pr * 1.6 * ai.side; ai.ty = ball.y - dy * pr * 2.4 + dx * pr * 1.6 * ai.side; }
+    else { ai.tx = ball.x + dx * (pr + br) * 0.6; ai.ty = ball.y + dy * (pr + br) * 0.6; }
+  }
+  function steer(p, tx, ty, vmax, dt) {
+    let dx = tx - p.x, dy = ty - p.y; const d = Math.hypot(dx, dy);
+    const sp = Math.min(vmax, d * 7); const wx = d > 0.5 ? dx / d * sp : 0, wy = d > 0.5 ? dy / d * sp : 0, k = Math.min(1, dt * 11);
+    p.vx += (wx - p.vx) * k; p.vy += (wy - p.vy) * k;
+  }
+  function bump(p, power) {
+    const { pr, br } = geo(); const dx = ball.x - p.x, dy = ball.y - p.y, d = Math.hypot(dx, dy), min = pr + br;
+    if (d >= min || d === 0) return false;
+    const nx = dx / d, ny = dy / d; ball.x = p.x + nx * min; ball.y = p.y + ny * min;
+    const vn = (ball.vx - p.vx) * nx + (ball.vy - p.vy) * ny;
+    if (vn < 0) { ball.vx -= 1.6 * vn * nx; ball.vy -= 1.6 * vn * ny; }
+    const sp = Math.hypot(p.vx, p.vy); ball.vx += nx * sp * 0.35 * power; ball.vy += ny * sp * 0.35 * power;
+    return true;
+  }
+  function goal(forMe) {
+    lastFor = forMe ? 'ai' : 'me'; // wer das Tor kassiert, stößt an
+    if (forMe) {
+      goals++; fl.t = 0.6; fl.ok = true; audio.crowdSwell && audio.crowdSwell(0.6, 1.4);
+      const took = t - lastGoal; lastGoal = t;
+      api.hit(took < 6 ? 0.95 : took < 12 ? 0.65 : 0.35);
+      if (done) return;
+      if (goals >= need) { phase = 'won'; phaseT = 0; return; }
+      kickoff();
+    } else {
+      against++; fl.t = 0.7; fl.ok = false;
+      if (!api.error(_t('Gegentor'))) return;
+      kickoff();
+    }
+  }
+  function step(dt) {
+    const g = geo(), { left, right, top, bot, pr, br, gw, cx, vmax } = g;
+    if (tgt) steer(me, tgt.x, tgt.y, vmax, dt); else { me.vx *= Math.pow(0.02, dt); me.vy *= Math.pow(0.02, dt); }
+    ai.think -= dt; if (ai.think <= 0) { ai.think = tier.think * rand(0.8, 1.2); aiPlan(); }
+    steer(ai, ai.tx, ai.ty, vmax * tier.spd * fine, dt);
+    for (const p of [me, ai]) {
+      p.x = clamp(p.x + p.vx * dt, left + pr, right - pr); p.y = clamp(p.y + p.vy * dt, top + pr, bot - pr);
+    }
+    const dx = ai.x - me.x, dy = ai.y - me.y, dd = Math.hypot(dx, dy) || 1, mn = pr * 2;
+    if (dd < mn) { const push = (mn - dd) / 2, ux = dx / dd, uy = dy / dd; me.x -= ux * push; me.y -= uy * push; ai.x += ux * push; ai.y += uy * push; }
+    bump(me, 1.4); bump(ai, tier.shot);
+    const fr = Math.pow(0.5, dt); ball.vx *= fr; ball.vy *= fr;
+    const vb = Math.hypot(ball.vx, ball.vy), cap = vmax * 2.2; if (vb > cap) { ball.vx *= cap / vb; ball.vy *= cap / vb; }
+    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+    if (ball.x < left + br) { ball.x = left + br; ball.vx = Math.abs(ball.vx) * 0.8; }
+    if (ball.x > right - br) { ball.x = right - br; ball.vx = -Math.abs(ball.vx) * 0.8; }
+    const inMouth = Math.abs(ball.x - cx) < gw / 2 - br * 0.3;
+    if (ball.y < top + br && !inMouth) { ball.y = top + br; ball.vy = Math.abs(ball.vy) * 0.8; }
+    if (ball.y > bot - br && !inMouth) { ball.y = bot - br; ball.vy = -Math.abs(ball.vy) * 0.8; }
+    if (inMouth && ball.y < top - br * 0.2) { goal(true); return; }
+    if (inMouth && ball.y > bot + br * 0.2) { goal(false); }
+  }
+  function draw() {
+    const { w, h, left, right, top, bot, pr, br, gw, cx } = geo(), gr = C.g; gr.clearRect(0, 0, w, h);
+    const mid = (top + bot) / 2;
+    gr.strokeStyle = 'rgba(255,255,255,0.55)'; gr.lineWidth = 2;
+    gr.strokeRect(left, top, right - left, bot - top);
+    gr.beginPath(); gr.moveTo(left, mid); gr.lineTo(right, mid); gr.stroke();
+    gr.beginPath(); gr.arc(cx, mid, Math.min(right - left, bot - top) * 0.13, 0, Math.PI * 2); gr.stroke();
+    const bw = gw * 1.7, bh = (bot - top) * 0.12;
+    gr.strokeRect(cx - bw / 2, top, bw, bh); gr.strokeRect(cx - bw / 2, bot - bh, bw, bh);
+    for (const [y0, dir, col] of [[top, -1, 'rgba(255,210,63,0.9)'], [bot, 1, 'rgba(244,241,230,0.9)']]) {
+      const depth = Math.min(16, (dir < 0 ? top : h - bot) - 4);
+      gr.fillStyle = 'rgba(11,13,26,0.45)'; gr.fillRect(cx - gw / 2, dir < 0 ? y0 - depth : y0, gw, depth);
+      gr.strokeStyle = 'rgba(255,255,255,0.25)'; gr.lineWidth = 1;
+      for (let x = cx - gw / 2; x <= cx + gw / 2; x += 8) { gr.beginPath(); gr.moveTo(x, y0); gr.lineTo(x, y0 + dir * depth); gr.stroke(); }
+      gr.strokeStyle = col; gr.lineWidth = 4; gr.beginPath(); gr.moveTo(cx - gw / 2, y0); gr.lineTo(cx + gw / 2, y0); gr.stroke();
+    }
+    const disc = (p, col, label) => {
+      gr.fillStyle = 'rgba(0,0,0,0.25)'; gr.beginPath(); gr.ellipse(p.x + 2, p.y + 4, pr, pr * 0.92, 0, 0, Math.PI * 2); gr.fill();
+      gr.fillStyle = col; gr.beginPath(); gr.arc(p.x, p.y, pr, 0, Math.PI * 2); gr.fill();
+      gr.lineWidth = 3; gr.strokeStyle = '#f4f1e6'; gr.stroke();
+      cvText(gr, label, p.x, p.y + 1, pr * 0.9, luminance(col) > 0.6 ? '#141020' : '#f4f1e6', 900);
+    };
+    if (tgt && phase === 'play') { gr.strokeStyle = 'rgba(255,210,63,0.5)'; gr.lineWidth = 2; gr.beginPath(); gr.arc(tgt.x, tgt.y, 8, 0, Math.PI * 2); gr.stroke(); }
+    disc(ai, rivalColor(), _t('KI')); disc(me, myColor(), String(player.number));
+    mgBall(gr, ball.x, ball.y, br);
+    const fs = Math.round(clamp(w * 0.04, 12, 16)), score = `${_t('Du')} ${goals} : ${against} ${_t(tier.name)}`;
+    gr.font = `800 ${fs}px ${FONT_B}`; gr.textAlign = 'left'; gr.textBaseline = 'middle';
+    const sw = gr.measureText(score).width + 16, sy = (top + bot) / 2 - fs * 0.9 - Math.min(right - left, bot - top) * 0.13 - 8;
+    gr.fillStyle = 'rgba(11,13,26,0.7)'; rrect(gr, left + 6, sy - fs * 0.8, sw, fs * 1.6, fs * 0.8); gr.fill();
+    gr.fillStyle = '#f4f1e6'; gr.fillText(score, left + 14, sy);
+    if (phase === 'ready') cvText(gr, _t('Anstoß'), cx, mid - pr * 2.2, clamp(w * 0.07, 20, 34), '#ffd23f', 900);
+    if (phase === 'won') cvText(gr, _t('Tor!'), cx, mid, clamp(w * 0.1, 26, 48), '#ffd23f', 900);
+    cvFlash(gr, w, fl);
+  }
+  kickoff();
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt; phaseT += dt; if (fl.t > 0) fl.t -= dt;
+      if (phase === 'ready' && phaseT >= 0.7) { phase = 'play'; phaseT = 0; }
+      else if (phase === 'play') {
+        const n = Math.max(1, Math.ceil(dt / 0.01)); for (let i = 0; i < n && phase === 'play' && !done; i++) step(dt / n);
+        if (done) return;
+      } else if (phase === 'won' && phaseT >= 0.8) { api.complete(); return; }
+      if (phase !== 'won' && t >= total) { api.timeout(); return; }
+      draw();
+    },
+    onDown(x, y) { if (!done) tgt = { x, y }; },
+    onMove(x, y) { if (!done && tgt) tgt = { x, y }; },
+    onUp() {},
+    timer: () => ({ left: total - t, total }),
+    progress: () => `${goals} / ${need}`,
+    probe: () => ({ phase, me: { x: me.x, y: me.y }, ai: { x: ai.x, y: ai.y }, ball: { x: ball.x, y: ball.y }, g: geo(), tier: tier.name }),
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+
+/* 18) Torwart-Reflex: Handschuhe wehren Bälle ab, wie Pong, immer schneller und mit Effet */
+function drawGloves(g, x, y, gw, col) {
+  const hw = gw / 2, s = hw / 46;
+  for (const side of [-1, 1]) {
+    g.save(); g.translate(x + side * hw * 0.5, y); g.scale(side * s, s);
+    /* Handschuh von oben: Stulpe, Handfläche, vier Finger, Daumen nach innen */
+    const grd = g.createLinearGradient(0, -30, 0, 26); grd.addColorStop(0, '#fbfaf5'); grd.addColorStop(1, '#d6d2c4');
+    g.fillStyle = col; rrect(g, -18, 8, 36, 16, 6); g.fill();
+    g.fillStyle = '#ffd23f'; g.fillRect(-18, 13, 36, 4);
+    g.fillStyle = grd; rrect(g, -20, -12, 40, 24, 9); g.fill();
+    for (let i = 0; i < 4; i++) { rrect(g, -19 + i * 10, -32 + Math.abs(i - 1.5) * 3, 9, 24, 4.5); g.fill(); }
+    g.save(); g.translate(-21, 0); g.rotate(-0.7); rrect(g, -5, -16, 10, 22, 5); g.fill(); g.restore();
+    g.strokeStyle = col; g.lineWidth = 2.4;
+    for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(-14.5 + i * 10, -26 + Math.abs(i - 1.5) * 3); g.lineTo(-14.5 + i * 10, -14); g.stroke(); }
+    g.strokeStyle = 'rgba(20,16,32,0.55)'; g.lineWidth = 1.5; rrect(g, -20, -12, 40, 24, 9); g.stroke();
+    g.restore();
+  }
+}
+function KeeperGame(area, lvl, api) {
+  const need = Math.min(6 + Math.floor(lvl / 2), 12), total = need * 3.4 + 6;
+  const C = mgCanvas(area), status = el('div', 'status-line'); status.textContent = _t('Wische, um die Handschuhe zu bewegen'); area.appendChild(status);
+  let t = 0, done = false, saves = 0, phase = 'serve', phaseT = 0, hand = null, glow = 0;
+  const fl = { t: 0, ok: true }, trail = [];
+  const b = { x: 0, y: 0, vx: 0, vy: 0, spin: 0, sp: 0 };
+  const geo = () => {
+    const { w, h } = C.size(), u = Math.min(w, h);
+    return { w, h, gy: h - Math.max(48, h * 0.16), top: Math.max(26, h * 0.1), gw: clamp(w * (0.3 - Math.min(lvl, 14) * 0.006), 86, 210), br: clamp(u * 0.032, 9, 16), base: h * (0.62 + Math.min(lvl, 14) * 0.05) };
+  };
+  function serve() {
+    const { w, top, base } = geo();
+    const spinMax = Math.min(lvl, 14) * 0.045 + 0.12;
+    b.x = rand(w * 0.2, w * 0.8); b.y = top; b.sp = base * (1 + saves * 0.05);
+    const ang = rand(-0.45, 0.45); b.vx = Math.sin(ang) * b.sp; b.vy = Math.cos(ang) * b.sp;
+    b.spin = rand(-1, 1) * spinMax * b.sp; trail.length = 0; phase = 'fly'; phaseT = 0;
+  }
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt; phaseT += dt; glow = Math.max(0, glow - dt * 3); if (fl.t > 0) fl.t -= dt;
+      const { w, h, gy, top, gw, br } = geo();
+      if (!hand) hand = { x: w / 2, tx: w / 2 };
+      hand.x += (hand.tx - hand.x) * Math.min(1, dt * 22); hand.x = clamp(hand.x, gw / 2, w - gw / 2);
+      if (phase === 'serve' && phaseT >= 0.6) serve();
+      else if (phase === 'fly') {
+        const n = Math.max(1, Math.ceil(dt / 0.01));
+        for (let i = 0; i < n; i++) {
+          const d = dt / n;
+          b.vx += b.spin * d * (b.vy > 0 ? 1 : -0.5); b.x += b.vx * d; b.y += b.vy * d;
+          if (b.x < br) { b.x = br; b.vx = Math.abs(b.vx); b.spin *= -0.6; }
+          if (b.x > w - br) { b.x = w - br; b.vx = -Math.abs(b.vx); b.spin *= -0.6; }
+          if (b.vy < 0 && b.y < top) { /* der Stürmer schießt sofort zurück */
+            b.y = top; const sp = Math.hypot(b.vx, b.vy); b.vy = Math.abs(b.vy); b.spin = rand(-1, 1) * (Math.min(lvl, 14) * 0.045 + 0.12) * sp; b.vx = clamp(b.vx + rand(-0.3, 0.3) * sp, -sp * 0.6, sp * 0.6);
+          }
+          if (b.vy > 0 && b.y >= gy - br && b.y < gy + br * 0.6) {
+            const off = (b.x - hand.x) / (gw / 2 + br * 0.6);
+            if (Math.abs(off) <= 1) {
+              saves++; glow = 1; fl.t = 0.5; fl.ok = true; b.y = gy - br;
+              const sp = Math.hypot(b.vx, b.vy) * 1.06; const ang = off * 0.9;
+              b.vx = Math.sin(ang) * sp; b.vy = -Math.cos(ang) * sp; b.spin *= 0.3;
+              audio.kick(0.8);
+              api.hit(clamp(1 - Math.abs(off), 0, 1) * 0.8 + 0.2);
+              if (done) return;
+              if (saves >= need) { phase = 'won'; phaseT = 0; break; }
+            }
+          }
+          if (b.y > h + br) { fl.t = 0.7; fl.ok = false; phase = 'serve'; phaseT = 0; if (!api.error(_t('Ball im Tor'))) return; break; }
+        }
+        trail.push([b.x, b.y]); if (trail.length > 14) trail.shift();
+      } else if (phase === 'won' && phaseT >= 0.5) { api.complete(); return; }
+      if (phase !== 'won' && t >= total) { api.timeout(); return; }
+      const g = C.g; g.clearRect(0, 0, w, h);
+      /* Strafraum und Tor */
+      g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 2;
+      g.strokeRect(w * 0.12, gy - (gy - top) * 0.55, w * 0.76, (h - gy) + (gy - top) * 0.55 + 4);
+      g.fillStyle = 'rgba(11,13,26,0.35)'; g.fillRect(w * 0.08, gy + 14, w * 0.84, h - gy - 14);
+      g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = 1;
+      for (let x = w * 0.08; x <= w * 0.92; x += 10) { g.beginPath(); g.moveTo(x, gy + 14); g.lineTo(x, h); g.stroke(); }
+      g.strokeStyle = '#f4f1e6'; g.lineWidth = 5; g.beginPath(); g.moveTo(w * 0.08, h); g.lineTo(w * 0.08, gy + 14); g.lineTo(w * 0.92, gy + 14); g.lineTo(w * 0.92, h); g.stroke();
+      /* Stürmer oben */
+      g.fillStyle = rgba(rivalColor(), 0.9); g.beginPath(); g.arc(clamp(b.x, 20, w - 20), top - 10, 9, 0, Math.PI * 2); g.fill();
+      if (phase === 'fly' || phase === 'won') {
+        trail.forEach(([x, y], i) => { g.fillStyle = `rgba(255,210,63,${(i / trail.length) * 0.35})`; g.beginPath(); g.arc(x, y, br * (0.4 + i / trail.length * 0.5), 0, Math.PI * 2); g.fill(); });
+        mgBall(g, b.x, b.y, br);
+      }
+      if (glow > 0) { g.fillStyle = `rgba(255,210,63,${glow * 0.35})`; g.beginPath(); g.ellipse(hand.x, gy, gw * 0.7, 30, 0, 0, Math.PI * 2); g.fill(); }
+      drawGloves(g, hand.x, gy + 6, gw, myColor());
+      cvFlash(g, w, fl);
+    },
+    onDown(x) { if (!done && hand) hand.tx = x; },
+    onMove(x) { if (!done && hand) hand.tx = x; },
+    onUp() {},
+    timer: () => ({ left: total - t, total }),
+    progress: () => `${saves} / ${need}`,
+    probe: () => ({ phase, b: { x: b.x, y: b.y, vx: b.vx, vy: b.vy }, hand: hand && hand.x, g: geo() }),
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+
 
 const GAMES = [
-  { skill: 'augehand', name: 'Zielschuss', type: 'Auge-Hand', hint: 'Tippe die Bälle an, bevor der gelbe Ring sie erreicht. Je schneller und genauer, desto schöner der Trick. Rote Karten nicht berühren!', make: TargetGame },
-  { skill: 'gedaechtnis', name: 'Laufweg merken', type: 'Gedächtnis', hint: 'Präge dir den Laufweg über das Feld ein und tippe ihn in derselben Reihenfolge nach. Zwei Wege pro Runde.', make: MemoryGame },
-  { skill: 'augehand', name: 'Ball führen', type: 'Auge-Hand', hint: 'Lege den Finger auf den Ball und folge ihm, bis die Zeit abläuft. Jede Sekunde am Ball zählt als Kontakt.', make: TrackGame },
-  { skill: 'reaktion', name: 'Mitspieler finden', type: 'Auge-Hand', hint: 'Trikots flitzen über den Platz. Tippe nur die in deiner Trikotfarbe an, bevor sie verblassen. Gegner nicht berühren!', make: TeamGame },
-  { skill: 'gedaechtnis', name: 'Nummern merken', type: 'Gedächtnis', hint: 'Die Anzeigetafel zeigt Rückennummern nacheinander. Tippe sie danach in derselben Reihenfolge. Zwei Folgen pro Runde.', make: NumberGame },
-  { skill: 'konzentration', name: 'Farbwechsel', type: 'Kombi', hint: 'Merk dir die gezeigte Farbe und tippe nur Trikots in dieser Farbe. Die Farbe wechselt alle paar Treffer, dann wird sie kurz neu gezeigt.', make: ComboGame },
-  { skill: 'timing', name: 'Pass in die Lücke', type: 'Timing', hint: 'Die Abwehrkette wandert hin und her. Tippe, sobald die Lücke genau zwischen Ball und Mitspieler liegt. Je mittiger, desto schöner.', make: PassGame },
-  { skill: 'reaktion', name: 'Torwart lesen', type: 'Reaktion', hint: 'Warte, bis der Torwart in eine Ecke springt, und tippe dann schnell auf die andere Seite. Vorsicht: Manchmal täuscht er an!', make: KeeperReadGame },
-  { skill: 'gedaechtnis', name: 'Taktiktafel', type: 'Gedächtnis', hint: 'Der Trainer zeigt einen Spielzug aus Pfeilen. Merk ihn dir und tippe die Pfeile in derselben Reihenfolge nach.', make: TacticsGame },
-  { skill: 'gedaechtnis', name: 'Echo', type: 'Gedächtnis', hint: 'Vier Felder spielen eine Tonfolge mit Farbe und Zahl. Tippe sie danach in derselben Reihenfolge nach. Klappt auch ohne Ton.', make: EchoGame },
-  { skill: 'konzentration', name: 'Spieler verfolgen', type: 'Konzentration', hint: 'Einige Mitspieler leuchten kurz auf. Dann laufen alle durcheinander. Behalte die markierten im Blick und tippe sie danach an.', make: TrackPlayersGame },
-  { skill: 'reaktion', name: 'Schiri-Pfiff', type: 'Reaktion', hint: 'Der Schiri hebt eine Fahne. Bei Grün tippst du so schnell du kannst irgendwo aufs Feld. Bei Gelb und Rot tippst du nicht!', make: WhistleGame },
-  { skill: 'timing', name: 'Flugbahn', type: 'Timing', hint: 'Der Ball fliegt los und verschwindet unterwegs. Tippe auf die Stelle am Boden, an der er landen wird.', make: FlightGame },
-  { skill: 'konzentration', name: 'Rundumblick', type: 'Konzentration', hint: 'Schau auf die Mitte. Kurz taucht am Rand dein Mitspieler auf. Tippe danach, wo er war. Später fragt der Trainer auch, was in der Mitte war.', make: GlanceGame },
-  { skill: 'denken', name: 'Regelwechsel', type: 'Denken', hint: 'Oben steht die Regel. TEAM: Sortiere nach unserem Team oder dem Gegner. NUMMER: Sortiere nach unter oder über 5. Die Regel wechselt immer wieder!', make: SwitchGame },
-  { skill: 'denken', name: 'Anzeigetafel rechnen', type: 'Denken', hint: 'Die Anzeigetafel zeigt eine kurze Aufgabe rund ums Spiel. Tippe das richtige Ergebnis, bevor die Zeit abläuft.', make: MathGame }
+  { skill: 'augehand', name: 'Zielschuss', type: 'Auge-Hand', hint: 'Tippe die Bälle an, bevor der gelbe Ring sie erreicht. Je schneller und genauer, desto schöner der Trick. Rote Karten nicht berühren!', ex: [['⚽', 'Ein Ball erscheint, ein gelber Ring zieht sich um ihn zusammen.'], ['👆', 'Tippe den Ball an, solange der Ring noch weit ist.'], ['🟥', 'Rote Karten nie antippen.']], make: TargetGame },
+  { skill: 'gedaechtnis', name: 'Laufweg merken', type: 'Gedächtnis', hint: 'Präge dir den Laufweg über das Feld ein und tippe ihn in derselben Reihenfolge nach. Zwei Wege pro Runde.', ex: [['👀', 'Punkte auf dem Feld leuchten nacheinander auf: 1, 2, 3.'], ['👆', 'Danach tippst du sie in derselben Reihenfolge: 1, 2, 3.']], make: MemoryGame },
+  { skill: 'augehand', name: 'Ball führen', type: 'Auge-Hand', hint: 'Lege den Finger auf den Ball und folge ihm, bis die Zeit abläuft. Jede Sekunde am Ball zählt als Kontakt.', ex: [['👆', 'Leg den Finger auf den Ball.'], ['➰', 'Zieh mit, wohin er rollt, bis die Zeit abläuft. Nicht loslassen.']], make: TrackGame },
+  { skill: 'reaktion', name: 'Mitspieler finden', type: 'Auge-Hand', hint: 'Trikots flitzen über den Platz. Tippe nur die in deiner Trikotfarbe an, bevor sie verblassen. Gegner nicht berühren!', ex: [['👕', 'Trikots in deiner Farbe sind deine Mitspieler.'], ['👆', 'Tippe nur die in deiner Farbe an.'], ['🚫', 'Trikots in anderen Farben: Finger weg.']], make: TeamGame },
+  { skill: 'gedaechtnis', name: 'Nummern merken', type: 'Gedächtnis', hint: 'Die Anzeigetafel zeigt Rückennummern nacheinander. Tippe sie danach in derselben Reihenfolge. Zwei Folgen pro Runde.', ex: [['🔢', 'Die Tafel zeigt zum Beispiel 7, dann 3, dann 9.'], ['👆', 'Danach tippst du 7, 3, 9.']], make: NumberGame },
+  { skill: 'konzentration', name: 'Farbwechsel', type: 'Kombi', hint: 'Merk dir die gezeigte Farbe und tippe nur Trikots in dieser Farbe. Die Farbe wechselt alle paar Treffer, dann wird sie kurz neu gezeigt.', ex: [['🎨', 'Oben wird eine Farbe gezeigt, zum Beispiel Blau.'], ['👆', 'Tippe nur blaue Trikots an.'], ['🔄', 'Wird eine neue Farbe gezeigt, gilt ab dann nur die.']], make: ComboGame },
+  { skill: 'timing', name: 'Pass in die Lücke', type: 'Timing', hint: 'Die Abwehrkette wandert hin und her. Tippe, sobald die Lücke genau zwischen Ball und Mitspieler liegt. Je mittiger, desto schöner.', ex: [['↔️', 'Die Abwehrkette wandert hin und her.'], ['👆', 'Tippe, wenn die Lücke genau zwischen Ball und Mitspieler steht.']], make: PassGame },
+  { skill: 'reaktion', name: 'Torwart lesen', type: 'Reaktion', hint: 'Warte, bis der Torwart in eine Ecke springt, und tippe dann schnell auf die andere Seite. Vorsicht: Manchmal täuscht er an!', ex: [['🧤', 'Der Torwart springt nach links.'], ['👉', 'Tippe schnell auf die rechte Seite.'], ['✋', 'Springt er nicht richtig, sondern täuscht nur an: warten.']], make: KeeperReadGame },
+  { skill: 'gedaechtnis', name: 'Taktiktafel', type: 'Gedächtnis', hint: 'Der Trainer zeigt einen Spielzug aus Pfeilen. Merk ihn dir und tippe die Pfeile in derselben Reihenfolge nach.', ex: [['➡️', 'Pfeile erscheinen nacheinander auf der Tafel.'], ['👆', 'Danach tippst du dieselben Pfeile in derselben Reihenfolge.']], make: TacticsGame },
+  { skill: 'gedaechtnis', name: 'Echo', type: 'Gedächtnis', hint: 'Vier Felder spielen eine Tonfolge mit Farbe und Zahl. Tippe sie danach in derselben Reihenfolge nach. Klappt auch ohne Ton.', ex: [['🔊', 'Felder leuchten nacheinander auf, zum Beispiel 2, 4, 1.'], ['👆', 'Danach tippst du 2, 4, 1.']], make: EchoGame },
+  { skill: 'konzentration', name: 'Spieler verfolgen', type: 'Konzentration', hint: 'Einige Mitspieler leuchten kurz auf. Dann laufen alle durcheinander. Behalte die markierten im Blick und tippe sie danach an.', ex: [['✨', 'Zwei Mitspieler leuchten kurz auf.'], ['🔀', 'Dann laufen alle durcheinander. Lass die zwei nicht aus den Augen.'], ['👆', 'Wenn alle stehen, tippst du die zwei an.']], make: TrackPlayersGame },
+  { skill: 'reaktion', name: 'Schiri-Pfiff', type: 'Reaktion', hint: 'Der Schiri hebt eine Fahne. Bei Grün tippst du so schnell du kannst irgendwo aufs Feld. Bei Gelb und Rot tippst du nicht!', ex: [['🟩', 'Grüne Fahne: sofort irgendwo aufs Feld tippen.'], ['🟨', 'Gelbe Fahne: nicht tippen, abwarten.'], ['🟥', 'Rote Fahne: nicht tippen, abwarten.']], make: WhistleGame },
+  { skill: 'timing', name: 'Flugbahn', type: 'Timing', hint: 'Der Ball fliegt los und verschwindet unterwegs. Tippe auf die Stelle am Boden, an der er landen wird.', ex: [['⚽', 'Der Ball fliegt los und verschwindet mitten im Flug.'], ['👆', 'Tippe auf die Stelle am Boden, an der er landet.']], make: FlightGame },
+  { skill: 'konzentration', name: 'Rundumblick', type: 'Konzentration', hint: 'Schau auf die Mitte. Kurz taucht am Rand dein Mitspieler auf. Tippe danach, wo er war. Später fragt der Trainer auch, was in der Mitte war.', ex: [['🎯', 'Schau auf die Mitte des Felds.'], ['👕', 'Am Rand blitzt kurz ein Mitspieler auf.'], ['👆', 'Danach tippst du die Stelle, an der er war.']], make: GlanceGame },
+  { skill: 'denken', name: 'Regelwechsel', type: 'Denken', hint: 'Oben steht die Regel. TEAM: Sortiere nach unserem Team oder dem Gegner. NUMMER: Sortiere nach unter oder über 5. Die Regel wechselt immer wieder!', ex: [['📋', 'Regel TEAM: Trikot in deiner Farbe? Dann „Unser Team“ tippen.'], ['🔢', 'Regel NUMMER: Nummer 8? Dann „Über 5“ tippen.'], ['🔄', 'Die Regel oben wechselt. Schau vor jedem Tipp hin.']], make: SwitchGame },
+  { skill: 'denken', name: 'Anzeigetafel rechnen', type: 'Denken', hint: 'Die Anzeigetafel zeigt eine kurze Aufgabe rund ums Spiel. Tippe das richtige Ergebnis, bevor die Zeit abläuft.', ex: [['🧮', 'Die Tafel zeigt zum Beispiel 12′ + 5.'], ['👆', 'Tippe das Ergebnis: 17′.']], make: MathGame },
+  { skill: 'augehand', name: 'Eins gegen Eins', type: 'Auge-Hand', hint: 'Steuere deinen Spieler mit dem Finger und schieß den Ball ins Tor oben. Der Computer verteidigt und greift an. Ein Gegentor kostet dich den Ball.', ex: [['👆', 'Tippe oder wische aufs Feld: Dein Spieler läuft dorthin.'], ['⚽', 'Lauf in den Ball, dann fliegt er. Je schneller, desto fester.'], ['🥅', 'Triff das Tor oben und pass auf dein Tor unten auf.']], make: KickGame },
+  { skill: 'reaktion', name: 'Torwart-Reflex', type: 'Reaktion', hint: 'Du bist der Torwart. Wische, um die Handschuhe zu bewegen, und halte jeden Ball. Die Schüsse werden schneller und haben immer mehr Effet.', ex: [['👆', 'Wische nach links und rechts: Die Handschuhe folgen.'], ['⚽', 'Halte jeden Ball. Er kommt immer schneller zurück.'], ['🌀', 'Bälle mit Effet ziehen zur Seite. Geh mit!']], make: KeeperGame }
 ];

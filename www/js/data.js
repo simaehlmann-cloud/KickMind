@@ -41,8 +41,8 @@ const STAGES = [
    games: Indizes in GAMES (minigames.js). Gewonnen ist ein Spieltag, wenn alle Mini-Spiele des Programms geschafft sind.
    Sterne: 1 = Ziel erreicht, +1 Trefferquote ≥ quote, +1 ohne Rettung. */
 const MD_TEMPLATES = [
-  { title: 'Aufwärmen', games: [0, 11, 2], hint: 'Auge-Hand und Reaktion' },
-  { title: 'Auge-Hand-Training', games: [0, 6, 3], hint: 'Auge-Hand und Timing' },
+  { title: 'Aufwärmen', games: [0, 17, 2], hint: 'Auge-Hand und Reaktion' },
+  { title: 'Auge-Hand-Training', games: [16, 6, 3], hint: 'Auge-Hand und Timing' },
   { title: 'Kopfarbeit', games: [1, 15, 9], hint: 'Gedächtnis und Denken' },
   { title: 'Gemischtes Training', games: [10, 1, 7, 4], hint: 'Gemischt' },
   { title: 'Tempo-Tag', games: [11, 7, 12, 3], hint: 'Reaktion und Timing' },
@@ -159,7 +159,7 @@ const TROPHIES = [
   { id: 'hl1', g: 'Highlights', name: 'Showtime', desc: 'Ein Highlight schaffen' },
   { id: 'hl_all', g: 'Highlights', name: 'Alleskönner', desc: 'Alle fünf Highlights schaffen' },
   { id: 'hl3', g: 'Highlights', name: 'Perfekte Show', desc: 'Ein Highlight mit 3 Sternen' },
-  { id: 'games', g: 'Mini-Spiele', name: 'Neugierig', desc: 'Alle 16 Mini-Spiele gespielt' },
+  { id: 'games', g: 'Mini-Spiele', name: 'Neugierig', desc: 'Alle 18 Mini-Spiele gespielt' },
   { id: 'train1', g: 'Kopftraining', name: 'Erste Einheit', desc: 'Ein Kopftraining abschließen' },
   { id: 'train7', g: 'Kopftraining', name: 'Wochenserie', desc: '7 Tage in Folge trainieren', reward: 'h_brain' },
   { id: 'train30', g: 'Kopftraining', name: 'Trainingsweltmeister', desc: '30 Kopftrainings abschließen' },

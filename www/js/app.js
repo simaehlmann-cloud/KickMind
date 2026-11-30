@@ -3,18 +3,18 @@
 'use strict';
 
 const ui = {
-  start: $('#screen-start'), game: $('#screen-game'), shop: $('#screen-shop'), play: $('#play'),
+  start: $('#screen-start'), game: $('#screen-game'), shop: $('#screen-shop'), creator: $('#screen-creator'), play: $('#play'),
   streak: $('#hud-streak'), streakLabel: $('#hud-streak-label'), best: $('#hud-best'), bestLabel: $('#hud-best-label'), rescue: $('#hud-rescue'),
   round: $('#mg-round'), name: $('#mg-name'), progress: $('#mg-progress'),
   timer: $('#timer'), fill: $('#timer-fill'), toast: $('#toast'),
-  intro: $('#intro'), introType: $('#intro-type'), introName: $('#intro-name'), introHint: $('#intro-hint'), introCount: $('#intro-count'),
+  intro: $('#intro'), introType: $('#intro-type'), introName: $('#intro-name'), introHint: $('#intro-hint'), introEx: $('#intro-ex'), introExBox: $('#intro-ex-box'), introShowEx: $('#intro-show-ex'), introGo: $('#intro-go'),
   pause: $('#pause'), over: $('#over'), settings: $('#settings'), coach: $('#coach')
 };
 const startStage = new Stage($('#cv-start'), true, () => figureOf(null));
 const gameStage = new Stage($('#cv-game'), false, () => figureOf(null));
 startStage.setVenue(S.uiStage);
 
-const G = { state: 'menu', run: null, mode: 'free', match: null, hl: null, venue: 0, clock: 0, round: 0, streak: 0, rescue: true, hits: 0, tries: 0, cleared: 0, parts: {}, mg: null, introEnd: 0, introStart: 0, resumeTo: null, hlScore: 0, hlTries: 0, combo: 0, tricks: 0, chantT: 0, training: false, rHits: 0, rErr: 0, rQ: 0, rts: [], log: [] };
+const G = { state: 'menu', run: null, mode: 'free', match: null, hl: null, venue: 0, clock: 0, round: 0, streak: 0, rescue: true, hits: 0, tries: 0, cleared: 0, parts: {}, mg: null, introStart: 0, resumeTo: null, hlScore: 0, hlTries: 0, combo: 0, tricks: 0, chantT: 0, training: false, rHits: 0, rErr: 0, rQ: 0, rts: [], log: [] };
 const ALL_GAMES = GAMES.map((g, i) => i);
 
 /* ================= Rückmeldungen ================= */
@@ -47,8 +47,8 @@ function bump() { ui.streak.classList.remove('bump'); void ui.streak.offsetWidth
 
 function showScreen(name) {
   if (name !== 'game') audio.crowdStop();
-  ui.start.hidden = name !== 'start'; ui.game.hidden = name !== 'game'; ui.shop.hidden = name !== 'shop';
-  const st = name === 'start' ? startStage : name === 'game' ? gameStage : shopStage;
+  ui.start.hidden = name !== 'start'; ui.game.hidden = name !== 'game'; ui.shop.hidden = name !== 'shop'; ui.creator.hidden = name !== 'creator';
+  const st = name === 'start' ? startStage : name === 'game' ? gameStage : name === 'creator' ? creatorStage : shopStage;
   requestAnimationFrame(() => { if (st) st.resize(); }); // Leinwände messen 0, solange sie verborgen sind
 }
 
@@ -167,12 +167,24 @@ function venueNote(def) {
 }
 function beginIntro() {
   const def = curDef();
-  G.state = 'intro'; G.introEnd = G.clock + (G.mode === 'highlight' ? 4 : 3); G.introStart = G.clock;
+  G.state = 'intro'; G.introStart = G.clock;
   ui.round.textContent = G.mode === 'highlight' ? 'Highlight' : G.training ? _t('Kopftraining · Übung {a} von {b}', { a: G.round + 1, b: G.match.rounds }) : G.mode === 'match' ? `${G.match.title} · Runde ${G.round + 1}` : `Runde ${G.round + 1}`;
   ui.name.textContent = def.name; ui.progress.textContent = ''; renderBest();
-  ui.introType.textContent = G.mode === 'highlight' ? def.type : `${_t(def.type)} · ${_t('Stufe {n}', { n: curLvl() + 1 })}`; ui.introName.textContent = def.name; ui.introHint.textContent = _t(def.hint) + venueNote(def); ui.introCount.textContent = String(Math.ceil(G.introEnd - G.clock));
-  ui.intro.hidden = false; ui.timer.className = 'timer idle'; ui.fill.style.transform = 'scaleX(1)';
+  ui.introType.textContent = G.mode === 'highlight' ? def.type : `${_t(def.type)} · ${_t('Stufe {n}', { n: curLvl() + 1 })}`; ui.introName.textContent = def.name; ui.introHint.textContent = _t(def.hint) + venueNote(def);
+  /* Beim ersten Mal steht ein kurzes Beispiel dabei, danach auf Wunsch */
+  const gi = GAMES.indexOf(def), firstTime = gi >= 0 && !S.cnt.games.includes(gi);
+  renderIntroEx(def, firstTime);
+  ui.intro.hidden = false; ui.intro.scrollTop = 0; ui.timer.className = 'timer idle'; ui.fill.style.transform = 'scaleX(1)';
+  ui.introGo.textContent = _t('Los');
+  requestAnimationFrame(() => { if (G.state === 'intro') ui.introGo.focus({ preventScroll: true }); });
 }
+function renderIntroEx(def, show) {
+  const ex = def.ex || [];
+  ui.introEx.innerHTML = ex.map(([ic, tx]) => `<li><b aria-hidden="true">${ic}</b><span>${esc(_t(tx))}</span></li>`).join('');
+  ui.introExBox.hidden = !show || !ex.length; ui.introShowEx.hidden = show || !ex.length;
+}
+ui.introShowEx.addEventListener('click', () => { if (G.state === 'intro') renderIntroEx(curDef(), true); });
+ui.introGo.addEventListener('click', () => { if (G.state === 'intro') beginPlay(); });
 function beginPlay() {
   ui.intro.hidden = true;
   G.state = 'play';
@@ -356,7 +368,6 @@ function resumeGame() {
   if (G.state !== 'paused') return;
   audio.unlock();
   ui.pause.hidden = true; G.state = G.resumeTo || 'play'; audio.crowdStart(STAGES[G.venue].crowd);
-  if (G.state === 'intro') G.introEnd = Math.max(G.introEnd, G.clock + 1.5);
 }
 
 /* ---------- Eingaben im Spielfeld ---------- */
@@ -372,7 +383,6 @@ const pointerEnd = (e) => { if (G.mg && G.mg.onUp) G.mg.onUp(e); };
 ui.play.addEventListener('pointerup', pointerEnd);
 ui.play.addEventListener('pointercancel', pointerEnd);
 ui.play.addEventListener('contextmenu', (e) => e.preventDefault());
-ui.intro.addEventListener('pointerdown', (e) => { if (G.state === 'intro' && G.clock - G.introStart > 0.35) { e.preventDefault(); beginPlay(); } });
 
 $('#btn-pause').addEventListener('click', pauseGame);
 $('#btn-resume').addEventListener('click', resumeGame);
@@ -396,9 +406,11 @@ function goBack() {
   if (open('#paywall')) { closePaywall(); return true; }
   if (open('#trophies')) { $('#trophies').hidden = true; return true; }
   if (open('#profile')) { $('#profile').hidden = true; return true; }
+  if (open('#profiles')) { closeProfiles(); return true; }
   if (!ui.coach.hidden) { $('#coach-back').click(); return true; }
   if (!ui.settings.hidden) { closeSettings(); return true; }
   if (!ui.shop.hidden) { closeShop(); return true; }
+  if (!ui.creator.hidden) { closeCreator(); return true; }
   if (!ui.game.hidden) {
     if (G.state === 'play' || G.state === 'intro') { pauseGame(); return true; }
     if (G.state === 'paused') { resumeGame(); return true; }
@@ -454,7 +466,7 @@ function renderStart() {
   $('#st-best').textContent = stats.best;
   $('#st-stars').textContent = totalStars();
   $('#st-rate').textContent = stats.tries ? Math.round((stats.hits / stats.tries) * 100) + ' %' : '–';
-  renderCareer(); renderDaily(); renderTrainCard();
+  renderCareer(); renderDaily(); renderTrainCard(); renderPlayerCard();
   $('#btn-trophies').setAttribute('aria-label', _t('Trophäen: {a} von {b}', { a: TROPHIES.filter((x) => S.trophies[x.id]).length, b: TROPHIES.length }));
 }
 function renderCareer() {
@@ -515,7 +527,7 @@ function refreshLookRows() {
   else if (gl3dBroken) { n.hidden = false; n.textContent = 'Die 3D-Grafik wurde vom Gerät beendet. Bis zum nächsten Start wird die Silhouette gezeigt.'; }
   else n.hidden = true;
 }
-function onLookFallback() { refreshLookRows(); if (!ui.game.hidden || !ui.shop.hidden || !ui.start.hidden) toast('3D-Grafik beendet, weiter als Silhouette', 'warn'); }
+function onLookFallback() { refreshLookRows(); if (!ui.game.hidden || !ui.shop.hidden || !ui.start.hidden || !ui.creator.hidden) toast('3D-Grafik beendet, weiter als Silhouette', 'warn'); }
 function savePlayer() { persist(); }
 function buildCreator() {
   const nameIn = $('#in-name'), numIn = $('#in-number');
@@ -565,6 +577,77 @@ function buildCreator() {
   renderCreator();
 }
 function renderCreator() { for (const r of creator.renders) r(); refreshLookRows(); }
+
+/* Eigener Bildschirm: Vorschau und Auswahl zugleich sichtbar (Tablet nebeneinander) */
+let creatorStage = null, creatorFirst = false;
+function openCreator(first) {
+  creatorFirst = !!first;
+  if (!creatorStage) creatorStage = new Stage($('#cv-creator'), true, () => figureOf(null));
+  creatorStage.setVenue(S.uiStage); creatorStage.rebuild();
+  renderCreator();
+  $('#cr-welcome').hidden = !creatorFirst;
+  $('#cr-welcome').textContent = PROF.ids.length > 1 ? _t('Neuer Spieler! Gestalte deine Figur. Du siehst jede Änderung sofort.') : _t('Willkommen bei KickMind! Gestalte zuerst deinen Spieler. Du siehst jede Änderung sofort. Alles lässt sich später ändern.');
+  $('#cr-done').textContent = creatorFirst ? _t("Los geht's") : _t('Fertig');
+  showScreen('creator');
+  const body = document.querySelector('.cr-body'); if (body) body.scrollTop = 0;
+}
+function closeCreator() {
+  const nameIn = $('#in-name'); if (document.activeElement === nameIn) nameIn.blur();
+  if (!S.created) { S.created = true; persist(); }
+  creatorFirst = false;
+  startStage.rebuild(); gameStage.rebuild();
+  renderStart();
+  showScreen('start');
+}
+$('#btn-creator').addEventListener('click', () => openCreator(false));
+$('#cr-done').addEventListener('click', closeCreator);
+$('#btn-cr-back').addEventListener('click', closeCreator);
+function renderPlayerCard() {
+  const col = look('jersey'), b = $('#pc-badge');
+  b.textContent = player.number; b.style.background = col; b.style.color = luminance(col) > 0.6 ? '#141020' : '#f4f1e6';
+  $('#pc-name').textContent = player.name;
+  $('#pc-sub').textContent = PROF.ids.length > 1 ? _t('Spieler {a} von {b} auf diesem Gerät', { a: PROF.ids.indexOf(PROF.active) + 1, b: PROF.ids.length }) : _t('Figur, Frisur und Farben');
+  $('#btn-profiles').textContent = PROF.ids.length > 1 ? _t('Spieler wechseln') : _t('Spieler hinzufügen');
+}
+
+/* ---------- Spieler wechseln (bis zu 6 auf einem Gerät) ---------- */
+let pfConfirm = null;
+const pfStars = (d) => Object.values(d.career).reduce((a, n) => a + n, 0);
+function renderProfiles() {
+  $('#pf-list').innerHTML = PROF.ids.map((id) => {
+    const d = profileData(id), cur = id === PROF.active, col = LOOKS.jersey.colors[d.player.jersey] || '#888', ink = luminance(col) > 0.6 ? '#141020' : '#f4f1e6';
+    const sub = _t('★ {s} · {c} Münzen', { s: pfStars(d), c: fmt(d.coins) }) + (cur ? ' · ' + _t('spielt gerade') : '');
+    const del = !cur ? `<button type="button" class="pf-del" data-act="del" aria-label="${esc(_t('{n} löschen', { n: d.player.name }))}">✕</button>` : '<span></span>';
+    const conf = pfConfirm === id ? `<div class="pf-confirm"><p>${esc(_t('{n} mit Karriere, Münzen und Kopf-Profil löschen? Das lässt sich nicht rückgängig machen.', { n: d.player.name }))}</p><button type="button" class="btn-ghost" data-act="no">${esc(_t('Abbrechen'))}</button><button type="button" class="btn-ghost danger" data-act="yes">${esc(_t('Löschen'))}</button></div>` : '';
+    return `<li class="pf-item" data-id="${id}"><button type="button" class="pf-pick" data-act="pick" aria-current="${cur}"><span class="pc-badge" style="background:${col};color:${ink}">${d.player.number}</span><span class="pc-txt"><b>${esc(d.player.name)}</b><span class="desc">${esc(sub)}</span></span></button>${del}${conf}</li>`;
+  }).join('');
+  const full = PROF.ids.length >= PROF_MAX;
+  $('#pf-add').hidden = full;
+  $('#pf-msg').textContent = full ? _t('Alle 6 Plätze sind belegt. Lösche einen Spieler, um Platz zu schaffen.') : '';
+  $('#pf-msg').className = 'msg';
+}
+function openProfiles() { pfConfirm = null; closeSettings(); renderProfiles(); $('#profiles').hidden = false; $('#pf-close').focus({ preventScroll: true }); }
+function closeProfiles() { $('#profiles').hidden = true; pfConfirm = null; }
+$('#btn-profiles').addEventListener('click', openProfiles);
+$('#set-profiles').addEventListener('click', openProfiles);
+$('#pf-close').addEventListener('click', closeProfiles);
+$('#pf-list').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = b.closest('.pf-item').dataset.id, act = b.dataset.act;
+  if (act === 'pick') {
+    if (id === PROF.active) { closeProfiles(); return; }
+    if (!switchProfile(id)) { $('#pf-msg').textContent = _t('Der Wechsel hat nicht geklappt. Ist der Speicher voll?'); $('#pf-msg').className = 'msg err'; return; }
+    closeProfiles(); afterLoad(); showScreen('start');
+    toast(_t('Hallo {n}!', { n: player.name }), 'good');
+    if (!S.created) openCreator(true);
+  } else if (act === 'del') { pfConfirm = id; renderProfiles(); }
+  else if (act === 'no') { pfConfirm = null; renderProfiles(); }
+  else if (act === 'yes') { deleteProfile(id); pfConfirm = null; renderProfiles(); renderPlayerCard(); }
+});
+$('#pf-add').addEventListener('click', () => {
+  if (!addProfile()) { $('#pf-msg').textContent = PROF.ids.length >= PROF_MAX ? _t('Alle 6 Plätze sind belegt. Lösche einen Spieler, um Platz zu schaffen.') : _t('Der Wechsel hat nicht geklappt. Ist der Speicher voll?'); $('#pf-msg').className = 'msg err'; return; }
+  closeProfiles(); afterLoad(); openCreator(true);
+});
 function setSound(on) { audio.on = on; S.settings.sound = on; persist(); if (on) audio.unlock(); else audio.crowdStop(); renderCreator(); renderSettingsSound(); }
 
 /* ================= Einstellungen ================= */
@@ -586,7 +669,7 @@ function renderSettingsExtra() {
   $('#set-version').textContent = `KickMind ${APP_VERSION}` + (app ? ` · ${platformId()}` : ' · Browser');
 }
 function openSettings() {
-  renderSettingsSound(); renderSettingsExtra(); $('#set-parent-box').hidden = true; $('#set-parent').hidden = false; setMsg('');
+  renderSettingsSound(); renderSettingsExtra(); $('#set-player').textContent = _t('{n} spielt gerade. {a} von {b} Plätzen belegt.', { n: player.name, a: PROF.ids.length, b: PROF_MAX }); $('#set-parent-box').hidden = true; $('#set-parent').hidden = false; setMsg('');
   $('#set-code-out').hidden = true; $('#set-copy').hidden = true; $('#set-code-in').value = '';
   $('#set-reset-confirm').hidden = true; $('#set-reset').hidden = false;
   ui.settings.hidden = false; $('#set-close').focus({ preventScroll: true });
@@ -623,7 +706,8 @@ $('#set-import').addEventListener('click', () => {
 $('#set-reset').addEventListener('click', () => { $('#set-reset').hidden = true; $('#set-reset-confirm').hidden = false; });
 $('#set-reset-no').addEventListener('click', () => { $('#set-reset').hidden = false; $('#set-reset-confirm').hidden = true; });
 $('#set-reset-yes').addEventListener('click', () => {
-  const keep = defaultSave(); keep.full = S.full; keep.settings.lang = S.settings.lang; keep.settings.webFull = S.settings.webFull; keep.settings.noBuy = S.settings.noBuy; applySave(keep); afterLoad();
+  /* Figur und Einstellungen (gelten fürs ganze Gerät) bleiben, der Fortschritt dieses Spielers wird gelöscht */
+  const keep = defaultSave(); keep.full = S.full; keep.settings = Object.assign({}, S.settings); keep.player = Object.assign({}, S.player); keep.created = true; applySave(keep); afterLoad();
   $('#set-reset').hidden = false; $('#set-reset-confirm').hidden = true;
   setMsg('Spielstand gelöscht. Viel Spaß beim Neustart!', 'ok');
 });
@@ -635,13 +719,11 @@ function frame(now) {
   try {
     if (!ui.start.hidden) { startStage.update(dt); startStage.draw(); }
     else if (!ui.shop.hidden) { if (shopStage) { shopStage.update(dt); shopStage.draw(); } }
+    else if (!ui.creator.hidden) { if (creatorStage) { creatorStage.update(dt); creatorStage.draw(); } }
     else {
       if (G.state !== 'paused') {
         G.clock += dt;
-        if (G.state === 'intro') {
-          const left = G.introEnd - G.clock; ui.introCount.textContent = String(Math.max(1, Math.ceil(left)));
-          if (left <= 0) beginPlay();
-        } else if (G.state === 'play' && G.mg) {
+        if (G.state === 'play' && G.mg) {
           G.mg.update(dt);
           /* Fangesang im Stadion: alle 14 Sekunden klatschen die Ränge */
           if (STAGES[G.venue].crowd >= 0.55 && (G.chantT += dt) > 14) { G.chantT = 0; audio.clapChant(); }
@@ -665,4 +747,5 @@ function frame(now) {
 
 buildCreator();
 renderStart();
+if (!S.created) openCreator(true);
 requestAnimationFrame(frame);
