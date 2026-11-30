@@ -1,0 +1,175 @@
+/* KickMind – Spielstand: ein Schlüssel mit Versionsnummer, Übernahme alter
+   Prototyp-Schlüssel, Prüfung aller Werte beim Laden, Sicherungs-Code. */
+'use strict';
+
+const SAVE_KEY = 'kickmind.save';
+const SAVE_V = 1;
+const HAIR_IDS = HAIRSTYLES.map((h) => h[0]);
+const CAREER_IDS = new Set([...STAGES.flatMap((s) => s.matches.map((m) => m.id)), ...HIGHLIGHTS.map((h) => h.id)]);
+const GAME_COUNT = 16;
+const SKILL_IDS = SKILLS.map((k) => k[0]);
+const TROPHY_IDS = new Set(TROPHIES.map((x) => x.id));
+const toInt = (v, a, b, d) => { const n = parseInt(v, 10); return Number.isFinite(n) ? clamp(n, a, b) : d; };
+
+function defaultSave() {
+  return {
+    v: SAVE_V,
+    player: { name: 'Kicker', number: 10, jersey: 0, shorts: 1, skin: 1, hair: 0, gender: 'm', hairStyle: 'kurz', look: '3d' },
+    stats: { best: 0, games: 0, hits: 0, tries: 0 },
+    coins: 0, earned: 0,
+    owned: SHOP.filter((i) => i.price === 0 && !i.trophy).map((i) => i.id),
+    equip: Object.assign({}, DEFAULT_EQUIP),
+    career: {},
+    settings: { sound: true, lang: 'auto', webFull: true, noBuy: false, twoHand: false },
+    tutorialDone: false,
+    uiStage: 0,
+    full: false,                                  // Vollversion gekauft (nur über den Store)
+    daily: { date: '', count: 0 },                // Tages-Challenge: letzter geschaffter Tag, Anzahl
+    trophies: {},                                 // id -> Tag der Freischaltung
+    cnt: { tricks: 0, clean: 0, games: [], venues: [] },
+    skills: Object.fromEntries(SKILL_IDS.map((k) => [k, { lvl: 0, n: 0 }])),  // Kopf-Profil: Stufe je Fähigkeit (0 bis SKILL_MAX)
+    hist: [],                                     // Verlauf: { d: Tag, s: [Stufen in SKILLS-Reihenfolge], rt: Reaktionszeit ms, rtn: Anzahl }
+    train: { date: '', streak: 0, best: 0, count: 0 }  // Kopftraining: letzter Tag, Serie in Tagen, beste Serie, Anzahl
+  };
+}
+
+/* Nimmt beliebige Daten (alt, neu, kaputt, aus einem Code) und gibt einen gültigen Stand zurück */
+function sanitize(raw) {
+  const d = defaultSave();
+  if (!raw || typeof raw !== 'object') return d;
+  const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+  const rp = obj(raw.player), p = d.player;
+  p.name = String(rp.name == null ? p.name : rp.name).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12) || 'Kicker';
+  p.number = toInt(rp.number, 1, 99, 10);
+  for (const k of Object.keys(LOOKS)) p[k] = toInt(rp[k], 0, LOOKS[k].colors.length - 1, p[k]);
+  p.gender = rp.gender === 'f' ? 'f' : 'm';
+  p.hairStyle = HAIR_IDS.includes(rp.hairStyle) ? rp.hairStyle : (p.gender === 'f' ? 'zopf' : 'kurz');
+  p.look = rp.look === 'sil' ? 'sil' : '3d';
+  const rs = obj(raw.stats);
+  for (const k of Object.keys(d.stats)) d.stats[k] = toInt(rs[k], 0, 1e9, 0);
+  d.stats.hits = Math.min(d.stats.hits, d.stats.tries || d.stats.hits);
+  d.coins = toInt(raw.coins, 0, 9999999, 0);
+  d.earned = Math.max(d.coins, toInt(raw.earned, 0, 99999999, 0));
+  const rt = obj(raw.trophies);
+  for (const id of Object.keys(rt)) if (TROPHY_IDS.has(id)) d.trophies[id] = String(rt[id]).slice(0, 10);
+  if (Array.isArray(raw.owned)) for (const id of raw.owned) if (ITEM[id] && !d.owned.includes(id) && (!ITEM[id].trophy || d.trophies[ITEM[id].trophy])) d.owned.push(id);
+  for (const it of SHOP) if (it.trophy && d.trophies[it.trophy] && !d.owned.includes(it.id)) d.owned.push(it.id);
+  const re = obj(raw.equip);
+  for (const slot of Object.keys(DEFAULT_EQUIP)) {
+    const id = re[slot];
+    if (ITEM[id] && ITEM[id].cat === slot && d.owned.includes(id)) d.equip[slot] = id;
+  }
+  const rc = obj(raw.career);
+  for (const id of Object.keys(rc)) if (CAREER_IDS.has(id)) { const n = toInt(rc[id], 0, 3, 0); if (n) d.career[id] = n; }
+  const rs2 = obj(raw.settings);
+  d.settings.sound = rs2.sound !== false;
+  d.settings.lang = ['de', 'en'].includes(rs2.lang) ? rs2.lang : 'auto';
+  d.settings.webFull = rs2.webFull !== false;
+  d.settings.noBuy = rs2.noBuy === true;
+  d.settings.twoHand = rs2.twoHand === true;
+  d.full = raw.full === true;
+  const rd = obj(raw.daily);
+  d.daily.date = /^\d{4}-\d{2}-\d{2}$/.test(rd.date) ? rd.date : '';
+  d.daily.count = toInt(rd.count, 0, 99999, 0);
+  const rcn = obj(raw.cnt);
+  d.cnt.tricks = toInt(rcn.tricks, 0, 1e9, 0); d.cnt.clean = toInt(rcn.clean, 0, 1e9, 0);
+  d.cnt.games = Array.isArray(rcn.games) ? [...new Set(rcn.games.map((x) => toInt(x, 0, 99, -1)).filter((x) => x >= 0 && x < GAME_COUNT))] : [];
+  d.cnt.venues = Array.isArray(rcn.venues) ? [...new Set(rcn.venues.map((x) => toInt(x, 0, 99, -1)).filter((x) => x >= 0 && x < STAGES.length))] : [];
+  const num = (v, a, b, def) => { const n = parseFloat(v); return Number.isFinite(n) ? clamp(n, a, b) : def; };
+  const rsk = obj(raw.skills);
+  for (const k of SKILL_IDS) { const o = obj(rsk[k]); d.skills[k] = { lvl: Math.round(num(o.lvl, 0, SKILL_MAX, 0) * 100) / 100, n: toInt(o.n, 0, 1e9, 0) }; }
+  const isDay = (x) => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+  if (Array.isArray(raw.hist)) {
+    const seen = new Set();
+    for (const e of raw.hist.slice(-120)) {
+      const o = obj(e); if (!isDay(o.d) || seen.has(o.d) || !Array.isArray(o.s)) continue; seen.add(o.d);
+      d.hist.push({ d: o.d, s: SKILL_IDS.map((k, i) => Math.round(num(o.s[i], 0, SKILL_MAX, 0) * 100) / 100), rt: Math.round(num(o.rt, 0, 5000, 0)), rtn: toInt(o.rtn, 0, 1e6, 0) });
+    }
+    d.hist.sort((a, b) => (a.d < b.d ? -1 : 1));
+  }
+  const rtr = obj(raw.train);
+  d.train = { date: isDay(rtr.date) ? rtr.date : '', streak: toInt(rtr.streak, 0, 1e5, 0), best: toInt(rtr.best, 0, 1e5, 0), count: toInt(rtr.count, 0, 1e6, 0) };
+  d.train.best = Math.max(d.train.best, d.train.streak);
+  d.tutorialDone = raw.tutorialDone === true;
+  d.uiStage = toInt(raw.uiStage, 0, STAGES.length - 1, 0);
+  return d;
+}
+
+/* Prototyp v1–v3 speicherte einzelne Schlüssel: einmalig übernehmen */
+function migrateOld() {
+  const j = (k) => { const t = LS.get('kickmind.' + k); if (t == null) return undefined; try { return JSON.parse(t); } catch (e) { return undefined; } };
+  const player = j('player'), stats = j('stats'), sound = j('sound'), tut = j('tutorialDone');
+  if (player === undefined && stats === undefined && sound === undefined && tut === undefined) return null;
+  return { player, stats, settings: { sound: sound !== false }, tutorialDone: tut === true };
+}
+
+function loadSave() {
+  const txt = LS.get(SAVE_KEY);
+  let raw = null;
+  if (txt) {
+    try { raw = JSON.parse(txt); } catch (e) { LS.set(SAVE_KEY + '.kaputt', txt); raw = null; }
+  }
+  if (!raw) raw = migrateOld();
+  return sanitize(raw);
+}
+
+let S = loadSave();
+let player = S.player;
+let stats = S.stats;
+function persist() { S.v = SAVE_V; return LS.set(SAVE_KEY, JSON.stringify(S)); }
+function applySave(ns) { S = ns; player = S.player; stats = S.stats; audio.on = S.settings.sound; persist(); }
+audio.on = S.settings.sound;
+persist();
+
+/* ---------- Sicherungs-Code (zum Umzug auf ein anderes Gerät) ---------- */
+function codeHash(str) { let h = 2166136261 >>> 0; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); }
+function exportCode() {
+  const b = btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  return 'KM1-' + b + '-' + codeHash(b);
+}
+function importCode(code) {
+  const c = String(code || '').replace(/\s+/g, '');
+  const m = /^KM1-([A-Za-z0-9+/=]+)-([0-9a-z]+)$/.exec(c);
+  if (!m) return { err: 'Das ist kein KickMind-Code. Ein Code beginnt mit KM1-.' };
+  if (codeHash(m[1]) !== m[2]) return { err: 'Der Code ist unvollständig. Kopiere ihn bitte ganz, ohne etwas wegzulassen.' };
+  try { const ns = sanitize(JSON.parse(decodeURIComponent(escape(atob(m[1]))))); ns.full = S.full; return { save: ns }; }
+  catch (e) { return { err: 'Der Code ließ sich nicht lesen. Kopiere ihn bitte noch einmal.' }; }
+}
+
+/* ---------- Aussehen inklusive Kabine ---------- */
+const look = (k) => LOOKS[k].colors[player[k]];
+let tryOn = null; // Anprobe in der Kabine: { slot: itemId }
+function figureOf(over) {
+  const e = (slot) => ITEM[(over && over[slot]) || S.equip[slot]] || ITEM[DEFAULT_EQUIP[slot]];
+  const hairIt = e('hair');
+  return {
+    gender: player.gender, hair: player.hairStyle, hairCol: hairIt.c || look('hair'), dyed: !!hairIt.c, skin: look('skin'),
+    jersey: look('jersey'), shorts: look('shorts'), number: player.number,
+    shoe: e('shoes'), ball: e('ball'), kit: e('kit'), acc: e('acc'), trick: e('trick'), cheer: e('cheer')
+  };
+}
+
+/* ---------- Karriere ---------- */
+const starsOf = (id) => S.career[id] || 0;
+const stageStars = (st) => STAGES[st].matches.reduce((a, m) => a + starsOf(m.id), 0) + starsOf(HIGHLIGHTS[st].id);
+const totalStars = () => STAGES.reduce((a, s, i) => a + stageStars(i), 0);
+const MAX_STAGE_STARS = STAGES[0].matches.length * 3 + 3;
+/* Vollversion: in der App nur nach Kauf; im Browser-Prototyp zum Testen schaltbar */
+const inApp = () => !!window.cordova;
+const isFull = () => S.full || (!inApp() && S.settings.webFull);
+const proLocked = (st) => STAGES[st].pro && !isFull();
+const starUnlocked = (st) => totalStars() >= STAGES[st].need;
+const stageUnlocked = (st) => starUnlocked(st) && !proLocked(st);
+function matchUnlocked(st, m) { return stageUnlocked(st) && (m === 0 || starsOf(STAGES[st].matches[m - 1].id) > 0); }
+function highlightUnlocked(st) { const ms = STAGES[st].matches; return stageUnlocked(st) && starsOf(ms[ms.length - 1].id) > 0; }
+/* Was „Anpfiff“ in einer Kulisse startet */
+function suggestedRun(st) {
+  if (!stageUnlocked(st)) return null;
+  const ms = STAGES[st].matches;
+  const open = ms.find((m) => matchUnlocked(st, m.m) && !starsOf(m.id));
+  if (open) return { mode: 'match', st, m: open.m };
+  if (highlightUnlocked(st) && !starsOf(HIGHLIGHTS[st].id)) return { mode: 'highlight', st };
+  const better = ms.find((m) => starsOf(m.id) < 3);
+  if (better) return { mode: 'match', st, m: better.m };
+  return { mode: 'match', st, m: 0 };
+}

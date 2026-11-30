@@ -1,0 +1,912 @@
+/* KickMind – die 16 Mini-Spiele (Spieltage, Kopftraining, Tages-Challenge) */
+'use strict';
+
+const BALL_SVG = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" fill="#fbfaf5" stroke="#1b1b1b" stroke-width="1.5"/><path d="M20 12.5l6.5 4.7-2.5 7.6h-8l-2.5-7.6z" fill="#1b1b1b"/><path d="M20 12.5V3M26.5 17.2l8.6-2.8M24 24.8l5.3 7.3M16 24.8l-5.3 7.3M13.5 17.2l-8.6-2.8" stroke="#1b1b1b" stroke-width="1.5" fill="none"/></svg>';
+
+/* 1) Zielschuss: tap balls before they vanish, avoid red cards */
+function TargetGame(area, lvl, api) {
+  const need = Math.min(8 + lvl, 18), dur = 15 + Math.min(lvl, 6) * 0.5;
+  const life = Math.max(1.05, 2.0 - lvl * 0.11), every = Math.max(0.42, 0.85 - lvl * 0.05);
+  const pBad = Math.min(0.3, 0.12 + lvl * 0.025), maxOn = lvl < 2 ? 2 : 3;
+  let t = 0, nextSpawn = 0.25, got = 0, items = [], done = false;
+  /* Zwei-Hand-Modus (Einstellungen): Bälle kommen paarweise, links und rechts gleichzeitig */
+  const two = !!(S.settings && S.settings.twoHand);
+  const status = el('div', 'status-line'); status.textContent = two ? 'Links mit links, rechts mit rechts tippen' : 'Bälle antippen, Rote Karten meiden'; area.appendChild(status);
+  if (two) { const ln = el('div', 'half-line'); area.appendChild(ln); }
+  const size = () => { const r = area.getBoundingClientRect(); return { w: r.width, h: r.height, d: clamp(Math.min(r.width, r.height) * (two ? 0.17 : 0.2), 46, 72) * VENUE_MOD.tap }; };
+  function spawn(side) {
+    if (items.length >= (two ? 4 : maxOn)) return;
+    const { w, h, d } = size(); if (w < 10) return;
+    const mx = (d * 0.75) / w, my = (d * 0.75) / h;
+    let fx = 0.5, fy = 0.5;
+    for (let i = 0; i < 14; i++) {
+      fx = side === 0 ? rand(mx, 0.5 - mx) : side === 1 ? rand(0.5 + mx, 1 - mx) : rand(mx, 1 - mx); fy = rand(my, 1 - my - 22 / h);
+      if (items.every((o) => Math.hypot((o.fx - fx) * w, (o.fy - fy) * h) > d * 1.5)) break;
+    }
+    const bad = got > 0 && Math.random() < pBad && !(two && side === 0);
+    const e = bad ? el('div', 'redcard') : el('div', 'target', '<div class="ring"></div>' + BALL_SVG);
+    e.style.setProperty('--d', d + 'px'); e.style.left = fx * 100 + '%'; e.style.top = fy * 100 + '%';
+    area.appendChild(e);
+    items.push({ e, fx, fy, born: t, bad, ring: bad ? null : e.firstChild });
+  }
+  function remove(o, cls) {
+    items = items.filter((i) => i !== o);
+    if (cls) { o.e.classList.add(cls); setTimeout(() => o.e.remove(), 240); } else o.e.remove();
+  }
+  function clearAll() { for (const o of items) o.e.remove(); items = []; nextSpawn = t + 0.7; }
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt;
+      if (t >= dur) { api.timeout(); return; }
+      if (t >= nextSpawn) { if (two) { if (items.length <= 1) { spawn(0); spawn(1); } nextSpawn = t + every * 1.6 * rand(0.85, 1.15); } else { spawn(); nextSpawn = t + every * rand(0.8, 1.2); } }
+      if (VENUE_MOD.wind) { /* Wind am Waldrand: Bälle treiben in Böen seitlich */
+        const { w, d } = size(), push = VENUE_MOD.wind * Math.sin(t * 0.9) * dt / w, m = (d * 0.6) / w;
+        for (const o of items) { o.fx = clamp(o.fx + push, m, 1 - m); o.e.style.left = o.fx * 100 + '%'; }
+      }
+      for (const o of items.slice()) {
+        const age = (t - o.born) / life;
+        if (o.ring) { o.ring.style.transform = `scale(${lerp(1.9, 1, Math.min(age, 1))})`; o.ring.style.opacity = String(lerp(0.25, 1, Math.min(age, 1))); }
+        if (age >= 1) {
+          remove(o);
+          if (!o.bad) { if (api.error('Ball verpasst')) { clearAll(); break; } return; }
+        }
+      }
+    },
+    onDown(x, y) {
+      if (done) return;
+      const { w, h, d } = size(); let best = null, bd = Infinity;
+      for (const o of items) { const dd = Math.hypot(o.fx * w - x, o.fy * h - y); if (dd < bd) { bd = dd; best = o; } }
+      const reach = d / 2 + 16;
+      if (!best || bd > reach) { const m = el('div', 'miss-dot'); m.style.left = x + 'px'; m.style.top = y + 'px'; area.appendChild(m); setTimeout(() => m.remove(), 400); return; }
+      if (best.bad) { best.e.classList.add('hit'); remove(best, 'pop'); if (api.error('Rote Karte erwischt')) clearAll(); return; }
+      const age = (t - best.born) / life;
+      const q = clamp(0.62 * (1 - age) / 0.75 + 0.38 * (1 - bd / reach), 0, 1);
+      remove(best, 'pop'); got++;
+      api.hit(q);
+      if (got >= need) api.complete();
+    },
+    timer: () => ({ left: dur - t, total: dur }),
+    progress: () => `${got} / ${need}`,
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+
+/* 2) Laufweg merken: remember the route, tap it back */
+function MemoryGame(area, lvl, api) {
+  const cols = lvl >= 5 ? 4 : 3, rows = 3, n = cols * rows;
+  const L1 = Math.min(3 + Math.floor(lvl / 2), 7), lens = [L1, L1 + 1];
+  const lit = Math.max(0.32, 0.58 - lvl * 0.03), gap = 0.17;
+  const grid = el('div', 'grid'); grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`; grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+  const cells = []; for (let i = 0; i < n; i++) { const c = el('div', 'cell'); c.dataset.i = i; grid.appendChild(c); cells.push(c); }
+  const status = el('div', 'status-line'); area.appendChild(grid); area.appendChild(status);
+  let t = 0, phase = 'pause', phaseAt = 0, si = 0, seq = [], idx = 0, lastTap = 0, limit = 0, done = false, shown = -1;
+  const makeSeq = (L) => { const s = []; while (s.length < L) { const c = Math.floor(Math.random() * n); if (c !== s[s.length - 1]) s.push(c); } return s; };
+  function flash(i, cls, ms) { const c = cells[i]; c.classList.remove('ok', 'bad'); c.classList.add(cls); setTimeout(() => c.classList.remove(cls), ms); }
+  function beginShow() { seq = makeSeq(lens[si]); idx = 0; phase = 'show'; phaseAt = t; shown = -1; grid.classList.add('showing'); status.textContent = `Merken: Laufweg ${si + 1} von 2`; }
+  phaseAt = -0.4; // short breath before the first route
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt;
+      if (phase === 'pause') { if (t - phaseAt >= 0.6) beginShow(); return; }
+      if (phase === 'show') {
+        const ts = t - phaseAt, k = Math.floor(ts / (lit + gap)), on = ts - k * (lit + gap) < lit;
+        const want = k < seq.length && on ? k : -1;
+        if (want !== shown) { if (shown >= 0) cells[seq[shown]].classList.remove('lit'); if (want >= 0) cells[seq[want]].classList.add('lit'); shown = want; }
+        if (k >= seq.length) { phase = 'input'; phaseAt = t; lastTap = t; limit = 2.5 + seq.length * 1.05; grid.classList.remove('showing'); status.textContent = 'Jetzt nachtippen!'; }
+        return;
+      }
+      if (phase === 'input' && t - phaseAt >= limit) api.timeout();
+    },
+    onDown(x, y, e) {
+      if (done || phase !== 'input') return;
+      const hit = document.elementFromPoint(e.clientX, e.clientY);
+      const c = hit && hit.closest ? hit.closest('.cell') : null; if (!c || !grid.contains(c)) return;
+      const i = +c.dataset.i;
+      cells.forEach((cc) => cc.classList.remove('hint'));
+      if (i === seq[idx]) {
+        const d = t - lastTap; lastTap = t;
+        const q = d < 0.6 ? 0.9 : d < 1.0 ? 0.65 : d < 1.6 ? 0.38 : 0.15;
+        flash(i, 'ok', 220); idx++;
+        api.hit(q);
+        if (done) return;
+        if (idx >= seq.length) {
+          if (si === 1) { api.complete(); return; }
+          si++; phase = 'pause'; phaseAt = t; status.textContent = 'Stark! Nächster Laufweg…';
+        }
+      } else {
+        flash(i, 'bad', 300);
+        if (api.error('Falsches Feld')) { cells[seq[idx]].classList.add('hint'); limit += 2; lastTap = t; }
+      }
+    },
+    timer: () => phase === 'input' ? { left: limit - (t - phaseAt), total: limit } : { left: 1, total: 1, idle: true },
+    progress: () => `Weg ${si + 1}/2 · ${phase === 'input' ? idx : 0}/${lens[si]}`,
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+
+/* 3) Ball führen: keep your finger on the wandering ball */
+function TrackGame(area, lvl, api) {
+  const dur = Math.min(14 + lvl * 0.6, 20), speed = 0.55 + lvl * 0.07, offLimit = 0.9, holdPer = 1.0;
+  const p1 = rand(0, 6.28), p2 = rand(0, 6.28);
+  const lead = el('div', 'lead', '<div class="halo"></div>' + BALL_SVG);
+  const finger = el('div', 'finger'); finger.hidden = true;
+  const status = el('div', 'status-line'); status.textContent = 'Finger auf den Ball legen';
+  area.appendChild(lead); area.appendChild(finger); area.appendChild(status);
+  let t = 0, tt = 0, down = false, pid = null, px = 0, py = 0, hold = 0, distAcc = 0, off = 0, graceUntil = 2.0, grabbed = false, done = false;
+  const geo = () => { const r = area.getBoundingClientRect(); const d = clamp(Math.min(r.width, r.height) * 0.2, 54, 76) * VENUE_MOD.tap; return { w: r.width, h: r.height, d }; };
+  function pos(g) {
+    const mx = (g.d / 2 + 16) / g.w, my = (g.d / 2 + 16) / g.h;
+    const fx = 0.5 + (0.5 - mx) * Math.sin(tt * 1.3 + p1) * Math.cos(tt * 0.37);
+    const fy = 0.47 + (0.47 - my - 12 / g.h) * Math.sin(tt * 1.85 + p2);
+    return { x: fx * g.w, y: fy * g.h };
+  }
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt;
+      if (t >= dur) { api.complete(); return; }
+      if (grabbed) tt += dt * speed * smooth(0, 1.2, t);
+      const g = geo(), p = pos(g);
+      lead.style.setProperty('--d', g.d + 'px'); lead.style.left = p.x + 'px'; lead.style.top = p.y + 'px';
+      const dist = Math.hypot(px - p.x, py - p.y), reach = g.d / 2 + 14;
+      const inside = down && dist <= reach;
+      if (inside) {
+        grabbed = true; off = 0; hold += dt; distAcc += (dist / reach) * dt;
+        if (hold >= holdPer) {
+          const prec = 1 - distAcc / hold; hold = 0; distAcc = 0;
+          api.hit(clamp((prec - 0.2) / 0.6, 0, 1));
+          if (done) return;
+        }
+        status.textContent = 'Dranbleiben!';
+      } else {
+        if (t > graceUntil) off += dt;
+        status.textContent = down ? 'Zurück auf den Ball!' : 'Finger auf den Ball legen';
+        if (off >= offLimit) {
+          off = 0; hold = 0; distAcc = 0;
+          if (!api.error('Ball verloren')) return;
+          graceUntil = t + 1.6;
+        }
+      }
+      lead.classList.toggle('held', inside);
+      lead.classList.toggle('warn', !inside && off > 0.15);
+    },
+    onDown(x, y, e) { if (pid !== null && pid !== e.pointerId) return; pid = e.pointerId; down = true; px = x; py = y; finger.hidden = false; finger.style.left = x + 'px'; finger.style.top = y + 'px'; },
+    onMove(x, y, e) { if (!down || e.pointerId !== pid) return; px = x; py = y; finger.style.left = x + 'px'; finger.style.top = y + 'px'; },
+    onUp(e) { if (e.pointerId !== pid) return; down = false; pid = null; finger.hidden = true; },
+    timer: () => ({ left: dur - t, total: dur }),
+    progress: () => `${Math.max(0, Math.ceil(dur - t))} s`,
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+
+/* 4) Mitspieler finden + 6) Kombi "Farbe merken": colored jerseys drift over the pitch */
+const SHIRT = (col, num) => {
+  const ink = luminance(col) > 0.62 ? '#1b1f33' : '#ffffff';
+  return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M13 4L8 6 2 13l5 5 3-3v22h20V15l3 3 5-5-6-7-5-2q-7 5-14 0z" fill="${col}" stroke="#141020" stroke-width="2" stroke-linejoin="round"/><text x="20" y="30" text-anchor="middle" font-size="13" font-weight="900" font-family="Big Shoulders Display, Impact, sans-serif" fill="${ink}">${num}</text></svg>`;
+};
+function ColorTapGame(area, lvl, api, combo) {
+  const palette = LOOKS.jersey.colors.map((c, i) => ({ c, name: LOOKS.jersey.names[i], i }));
+  const mineIdx = player.jersey;
+  const need = combo ? Math.min(10 + Math.floor(lvl / 2), 16) : Math.min(8 + Math.floor(lvl / 2), 16);
+  const dur = combo ? 20 : 16 + Math.min(lvl, 6) * 0.4;
+  const life = Math.max(1.25, 2.3 - lvl * 0.08), every = Math.max(0.38, 0.72 - lvl * 0.035), maxOn = lvl < 4 ? 3 : 4;
+  const speed = 18 + Math.min(lvl, 10) * 5;
+  let t = 0, nextSpawn = 0.3, got = 0, items = [], done = false, cueUntil = 0;
+  let target = combo ? palette[Math.floor(Math.random() * palette.length)] : palette[mineIdx];
+  const others = () => palette.filter((p) => p.i !== target.i);
+  const status = el('div', 'status-line'); area.appendChild(status);
+  const cue = el('div', 'cue'); cue.hidden = true; area.appendChild(cue);
+  function setStatus() {
+    status.innerHTML = combo ? 'Tippe nur die gemerkte Farbe' : `Nur dein Trikot antippen <span class="chip" style="background:${target.c}"></span>`;
+  }
+  function showCue() {
+    if (combo) {
+      const prev = target.i; let n; do { n = palette[Math.floor(Math.random() * palette.length)]; } while (n.i === prev);
+      target = n;
+    }
+    cue.innerHTML = `<div class="cue-card"><span>Merke dir</span>${SHIRT(target.c, '?')}<b>${target.name}</b></div>`;
+    cue.hidden = false; cueUntil = t + (got === 0 ? 1.6 : 1.2);
+    for (const o of items) o.e.remove(); items = [];
+  }
+  const size = () => { const r = area.getBoundingClientRect(); return { w: r.width, h: r.height, d: clamp(Math.min(r.width, r.height) * 0.2, 52, 74) * VENUE_MOD.tap }; };
+  function spawn() {
+    if (items.length >= maxOn) return;
+    const { w, h, d } = size(); if (w < 10) return;
+    const own = Math.random() < (combo ? 0.5 : 0.55) || items.every((o) => !o.own) && Math.random() < 0.7;
+    const pool = others(); const col = own ? target : pool[Math.floor(Math.random() * pool.length)];
+    let x = 0, y = 0;
+    for (let i = 0; i < 14; i++) { x = rand(d * 0.6, w - d * 0.6); y = rand(d * 0.6, h - d * 0.6 - 22); if (items.every((o) => Math.hypot(o.x - x, o.y - y) > d * 1.3)) break; }
+    const a = rand(0, Math.PI * 2);
+    const e = el('div', 'shirt', SHIRT(col.c, 1 + Math.floor(Math.random() * 23)));
+    e.style.setProperty('--d', d + 'px'); area.appendChild(e);
+    items.push({ e, x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, born: t, own: col.i === target.i });
+  }
+  function remove(o, cls) { items = items.filter((i) => i !== o); if (cls) { o.e.classList.add(cls); setTimeout(() => o.e.remove(), 240); } else o.e.remove(); }
+  function clearAll() { for (const o of items) o.e.remove(); items = []; nextSpawn = t + 0.7; }
+  setStatus();
+  if (combo) showCue();
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt;
+      if (t >= dur) { api.timeout(); return; }
+      if (cueUntil) { if (t < cueUntil) return; cueUntil = 0; cue.hidden = true; nextSpawn = t + 0.2; }
+      if (t >= nextSpawn) { spawn(); nextSpawn = t + every * rand(0.8, 1.2); }
+      const { w, h, d } = size();
+      for (const o of items.slice()) {
+        o.x += (o.vx + VENUE_MOD.wind * Math.sin(t * 0.9)) * dt; o.y += o.vy * dt;
+        if (o.x < d / 2 || o.x > w - d / 2) { o.vx *= -1; o.x = clamp(o.x, d / 2, w - d / 2); }
+        if (o.y < d / 2 || o.y > h - d / 2 - 22) { o.vy *= -1; o.y = clamp(o.y, d / 2, h - d / 2 - 22); }
+        const age = (t - o.born) / life;
+        o.e.style.left = o.x + 'px'; o.e.style.top = o.y + 'px';
+        o.e.style.opacity = String(age > 0.75 ? 1 - (age - 0.75) * 3 : 1);
+        if (age >= 1) {
+          remove(o);
+          if (o.own) { if (api.error(combo ? 'Richtige Farbe verpasst' : 'Mitspieler verpasst')) { clearAll(); break; } return; }
+        }
+      }
+    },
+    onDown(x, y) {
+      if (done || cueUntil) return;
+      const { d } = size(); let best = null, bd = Infinity;
+      for (const o of items) { const dd = Math.hypot(o.x - x, o.y - y); if (dd < bd) { bd = dd; best = o; } }
+      const reach = d / 2 + 14;
+      if (!best || bd > reach) { const m = el('div', 'miss-dot'); m.style.left = x + 'px'; m.style.top = y + 'px'; area.appendChild(m); setTimeout(() => m.remove(), 400); return; }
+      if (!best.own) { remove(best, 'pop'); if (api.error(combo ? 'Falsche Farbe' : 'Gegner angetippt')) clearAll(); return; }
+      const age = (t - best.born) / life;
+      const q = clamp(0.62 * (1 - age) / 0.75 + 0.38 * (1 - bd / reach), 0, 1);
+      remove(best, 'pop'); got++;
+      api.hit(q);
+      if (done) return;
+      if (got >= need) { api.complete(); return; }
+      if (combo && got % 4 === 0) showCue();
+    },
+    timer: () => ({ left: dur - t, total: dur }),
+    progress: () => `${got} / ${need}`,
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+const TeamGame = (area, lvl, api) => ColorTapGame(area, lvl, api, false);
+const ComboGame = (area, lvl, api) => ColorTapGame(area, lvl, api, true);
+
+/* 5) Nummern merken: a scoreboard flashes jersey numbers, tap them back in order */
+function NumberGame(area, lvl, api) {
+  const L1 = Math.min(3 + Math.floor(lvl / 3), 6), lens = [L1, L1 + 1];
+  const showT = Math.max(0.42, 0.75 - lvl * 0.03), gap = 0.15;
+  const board = el('div', 'board'); const pad = el('div', 'pad');
+  const keys = []; for (let n = 1; n <= 9; n++) { const k = el('div', 'key'); k.dataset.n = n; k.textContent = n; pad.appendChild(k); keys[n] = k; }
+  const status = el('div', 'status-line');
+  area.appendChild(board); area.appendChild(pad); area.appendChild(status);
+  let t = 0, phase = 'pause', phaseAt = -0.4, si = 0, seq = [], idx = 0, lastTap = 0, limit = 0, done = false, shown = -2;
+  const makeSeq = (L) => { const pool = [1, 2, 3, 4, 5, 6, 7, 8, 9].sort(() => Math.random() - 0.5); return pool.slice(0, L); };
+  function flash(n, cls, ms) { const k = keys[n]; k.classList.remove('ok', 'bad'); k.classList.add(cls); setTimeout(() => k.classList.remove(cls), ms); }
+  function beginShow() { seq = makeSeq(lens[si]); idx = 0; phase = 'show'; phaseAt = t; shown = -2; pad.classList.add('dim'); status.textContent = `Merken: Folge ${si + 1} von 2`; }
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt;
+      if (phase === 'pause') { if (t - phaseAt >= 0.6) beginShow(); return; }
+      if (phase === 'show') {
+        const ts = t - phaseAt, k = Math.floor(ts / (showT + gap)), on = ts - k * (showT + gap) < showT;
+        const want = k < seq.length ? (on ? k : -1) : -3;
+        if (want !== shown) { shown = want; board.textContent = want >= 0 ? String(seq[want]) : ''; board.classList.toggle('on', want >= 0); }
+        if (k >= seq.length) { phase = 'input'; phaseAt = t; lastTap = t; limit = 2.5 + seq.length * 1.05; pad.classList.remove('dim'); board.textContent = '?'; board.classList.remove('on'); status.textContent = 'Jetzt in Reihenfolge tippen!'; }
+        return;
+      }
+      if (phase === 'input' && t - phaseAt >= limit) api.timeout();
+    },
+    onDown(x, y, e) {
+      if (done || phase !== 'input') return;
+      const hit = document.elementFromPoint(e.clientX, e.clientY);
+      const k = hit && hit.closest ? hit.closest('.key') : null; if (!k || !pad.contains(k)) return;
+      const n = +k.dataset.n;
+      keys.forEach((kk) => kk && kk.classList.remove('hint'));
+      if (n === seq[idx]) {
+        const d = t - lastTap; lastTap = t;
+        const q = d < 0.6 ? 0.9 : d < 1.0 ? 0.65 : d < 1.6 ? 0.38 : 0.15;
+        flash(n, 'ok', 220); idx++; board.textContent = seq.slice(0, idx).join(' ');
+        api.hit(q);
+        if (done) return;
+        if (idx >= seq.length) {
+          if (si === 1) { api.complete(); return; }
+          si++; phase = 'pause'; phaseAt = t; status.textContent = 'Stark! Nächste Folge…';
+        }
+      } else {
+        flash(n, 'bad', 300);
+        if (api.error('Falsche Nummer')) { keys[seq[idx]].classList.add('hint'); limit += 2; lastTap = t; }
+      }
+    },
+    timer: () => phase === 'input' ? { left: limit - (t - phaseAt), total: limit } : { left: 1, total: 1, idle: true },
+    progress: () => `Folge ${si + 1}/2 · ${phase === 'input' ? idx : 0}/${lens[si]}`,
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+
+
+/* ---------- gemeinsame Leinwand für die neuen Mini-Spiele ---------- */
+function mgCanvas(area) {
+  const cv = el('canvas', 'mg-cv'); area.appendChild(cv);
+  const g = cv.getContext('2d'); let W = 0, H = 0, D = 1;
+  return { g, size() { const r = area.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(r.width), h = Math.round(r.height); if (w !== W || h !== H || d !== D) { W = w; H = h; D = d; cv.width = Math.max(1, w * d); cv.height = Math.max(1, h * d); } g.setTransform(D, 0, 0, D, 0, 0); return { w: W, h: H }; } };
+}
+const SHIRT_PATH = typeof Path2D !== 'undefined' ? new Path2D('M13 4L8 6 2 13l5 5 3-3v22h20V15l3 3 5-5-6-7-5-2q-7 5-14 0z') : null;
+function drawShirt(g, x, y, d, col) {
+  if (!SHIRT_PATH) { g.fillStyle = col; g.fillRect(x - d / 2, y - d / 2, d, d); return; }
+  g.save(); g.translate(x - d / 2, y - d / 2); g.scale(d / 40, d / 40); g.fillStyle = col; g.fill(SHIRT_PATH); g.lineWidth = 2.5; g.strokeStyle = '#141020'; g.lineJoin = 'round'; g.stroke(SHIRT_PATH); g.restore();
+}
+function mgBall(g, x, y, r) { g.fillStyle = '#fbfaf5'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.fillStyle = '#1b1b1b'; pent(g, x, y, r * 0.42); g.strokeStyle = '#1b1b1b'; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke(); }
+const rivalColor = () => { const mine = LOOKS.jersey.colors[player.jersey]; return mine === '#e63946' ? '#1f6fd6' : '#e63946'; };
+
+/* 7) Pass in die Lücke: Abwehrkette wandert, tippen, wenn die Lücke vor dem Mitspieler ist */
+function PassGame(area, lvl, api) {
+  const need = Math.min(5 + Math.floor(lvl / 2), 10), dur = 20 + Math.min(lvl, 8) * 0.5;
+  const C = mgCanvas(area), status = el('div', 'status-line'); status.textContent = _t('Tippen, wenn die Lücke vor deinem Mitspieler ist'); area.appendChild(status);
+  let t = 0, got = 0, done = false, gx = 0.2, v = 0, lane = 0.5, fly = null, flash = 0, flashOk = true, lock = 0;
+  const speed = () => 0.32 + Math.min(lvl, 10) * 0.035 + got * 0.012;
+  const geo = () => { const { w, h } = C.size(), d = clamp(Math.min(w, h) * 0.13, 30, 46), gap = d * Math.max(1.55, 2.3 - lvl * 0.06) * VENUE_MOD.tap; return { w, h, d, gap }; };
+  function newLane() { lane = rand(0.22, 0.78); const s = speed(); v = Math.random() < 0.5 ? -s : s; gx = clamp(lane + (v > 0 ? -0.35 : 0.35), 0.1, 0.9); }
+  newLane();
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt; if (t >= dur) { api.timeout(); return; }
+      const { w, h, d, gap } = geo(), g = C.g;
+      const m = (gap / 2) / w; gx += v * dt * (1 + 0.25 * Math.sin(t * 1.7)); if (gx < m) { gx = m; v = Math.abs(v); } if (gx > 1 - m) { gx = 1 - m; v = -Math.abs(v); }
+      if (VENUE_MOD.wind) gx = clamp(gx + VENUE_MOD.wind * Math.sin(t * 0.9) * dt / w * 0.4, m, 1 - m);
+      if (lock > 0) lock -= dt;
+      g.clearRect(0, 0, w, h);
+      const ly = h * 0.5, mateY = h * 0.16, ballY = h * 0.84, lx = lane * w;
+      g.strokeStyle = 'rgba(255,255,255,0.12)'; g.setLineDash([6, 8]); g.lineWidth = 2; g.beginPath(); g.moveTo(lx, ballY); g.lineTo(lx, mateY); g.stroke(); g.setLineDash([]);
+      drawShirt(g, lx, mateY, d * 1.15, LOOKS.jersey.colors[player.jersey]);
+      const rc = rivalColor(), gxp = gx * w, step = d * 1.05;
+      for (let x = gxp - gap / 2 - d / 2; x > -d; x -= step) drawShirt(g, x, ly, d, rc);
+      for (let x = gxp + gap / 2 + d / 2; x < w + d; x += step) drawShirt(g, x, ly, d, rc);
+      if (fly) {
+        fly.t += dt; const k = Math.min(1, fly.t / 0.35), y = lerp(ballY, fly.ok ? mateY : ly, k);
+        mgBall(g, lx, y, d * 0.28);
+        if (k >= 1) { fly = null; if (!done) newLane(); }
+      } else mgBall(g, lx, ballY, d * 0.28);
+      if (flash > 0) { flash -= dt; g.fillStyle = flashOk ? `rgba(63,209,106,${flash})` : `rgba(230,57,70,${flash})`; g.fillRect(0, 0, w, 4); }
+    },
+    onDown() {
+      if (done || fly || lock > 0) return;
+      const { w, gap } = geo(), dx = Math.abs(gx * w - lane * w), half = gap / 2;
+      const ok = dx < half * 0.62;
+      fly = { t: 0, ok }; flash = 0.6; flashOk = ok;
+      if (ok) { got++; api.hit(clamp(1 - dx / (half * 0.62), 0, 1) * 0.75 + 0.25); if (!done && got >= need) api.complete(); }
+      else { lock = 0.5; if (!api.error(_t('Pass abgefangen'))) return; }
+    },
+    timer: () => ({ left: dur - t, total: dur }),
+    progress: () => `${got} / ${need}`,
+    probe: () => ({ dx: Math.abs(gx - lane) * geo().w, ok: geo().gap / 2 * 0.62, fly: !!fly, lock }),
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+
+/* 8) Torwart lesen: der Torwart springt in eine Ecke, schieß schnell in die andere */
+function KeeperReadGame(area, lvl, api) {
+  const need = Math.min(6 + Math.floor(lvl / 3), 10), win = Math.max(0.55, 1.15 - lvl * 0.05), feints = lvl >= 3;
+  const C = mgCanvas(area), status = el('div', 'status-line'); area.appendChild(status);
+  let t = 0, got = 0, done = false, phase = 'wait', phaseT = 0, waitFor = 0, side = 0, feint = 0, shot = null, limit = 0;
+  function nextTry() { phase = 'wait'; phaseT = 0; waitFor = rand(0.7, 1.9); side = 0; feint = feints && Math.random() < 0.35 ? rand(0.25, waitFor - 0.25) : 0; shot = null; status.textContent = _t('Warte, bis der Torwart springt …'); }
+  nextTry();
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt; phaseT += dt;
+      if (phase === 'wait' && phaseT >= waitFor) { phase = 'dive'; phaseT = 0; side = Math.random() < 0.5 ? -1 : 1; limit = win; status.textContent = _t('Jetzt in die freie Ecke tippen!'); }
+      if (phase === 'dive' && phaseT >= limit) { phase = 'out'; phaseT = 0; if (!api.error(_t('Zu langsam'))) return; nextTry(); }
+      if (phase === 'shot' && phaseT >= 0.6) { if (got >= need) { api.complete(); return; } nextTry(); }
+      const { w, h } = C.size(), g = C.g; g.clearRect(0, 0, w, h);
+      const gw = Math.min(w * 0.86, 420), gh = gw * 0.42, x0 = (w - gw) / 2, y0 = h * 0.12;
+      g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(x0, y0, gw, gh);
+      g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 1; for (let x = x0; x < x0 + gw; x += 14) { g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y0 + gh); g.stroke(); } for (let y = y0; y < y0 + gh; y += 14) { g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + gw, y); g.stroke(); }
+      g.strokeStyle = '#f4f2ea'; g.lineWidth = 6; g.beginPath(); g.moveTo(x0, y0 + gh); g.lineTo(x0, y0); g.lineTo(x0 + gw, y0); g.lineTo(x0 + gw, y0 + gh); g.stroke();
+      // Torwart: Wackeln beim Warten, Täuschung, Sprung
+      let kx = w / 2, lean = Math.sin(t * 9) * 0.04;
+      if (phase === 'wait' && feint && phaseT > feint && phaseT < feint + 0.22) lean = 0.28 * Math.sin((phaseT - feint) / 0.22 * Math.PI) * (feint * 10 % 2 > 1 ? 1 : -1);
+      if (phase === 'dive' || phase === 'out' || phase === 'shot') { const k = Math.min(1, (phase === 'dive' ? phaseT : 1) / 0.22); kx = w / 2 + side * k * gw * 0.28; lean = side * k * 0.9; }
+      const ks = gh * 0.9, ky = y0 + gh;
+      g.save(); g.translate(kx, ky); g.rotate(lean);
+      g.fillStyle = '#ffb347'; g.fillRect(-ks * 0.13, -ks * 0.62, ks * 0.26, ks * 0.4);
+      g.fillStyle = '#1b1f33'; g.fillRect(-ks * 0.12, -ks * 0.24, ks * 0.1, ks * 0.24); g.fillRect(ks * 0.02, -ks * 0.24, ks * 0.1, ks * 0.24);
+      g.strokeStyle = '#ffb347'; g.lineWidth = ks * 0.07; g.lineCap = 'round'; g.beginPath(); g.moveTo(-ks * 0.12, -ks * 0.58); g.lineTo(-ks * 0.32, -ks * 0.82); g.moveTo(ks * 0.12, -ks * 0.58); g.lineTo(ks * 0.32, -ks * 0.82); g.stroke();
+      g.fillStyle = '#f4f2ea'; g.beginPath(); g.arc(-ks * 0.33, -ks * 0.84, ks * 0.06, 0, 7); g.arc(ks * 0.33, -ks * 0.84, ks * 0.06, 0, 7); g.fill();
+      g.fillStyle = '#e0ac84'; g.beginPath(); g.arc(0, -ks * 0.74, ks * 0.11, 0, 7); g.fill();
+      g.restore();
+      // Hälften-Hinweise
+      g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(0, y0 + gh + 10, w / 2 - 3, h - y0 - gh - 40); g.fillRect(w / 2 + 3, y0 + gh + 10, w / 2 - 3, h - y0 - gh - 40);
+      g.fillStyle = 'rgba(255,255,255,0.35)'; g.font = `800 ${Math.round(Math.min(w, h) * 0.07)}px "Big Shoulders Display", Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('◀', w * 0.25, y0 + gh + (h - y0 - gh - 30) / 2); g.fillText('▶', w * 0.75, y0 + gh + (h - y0 - gh - 30) / 2);
+      // Ball
+      let bx = w / 2, by = h * 0.8, br = Math.min(w, h) * 0.04;
+      if (shot) { const k = Math.min(1, phaseT / 0.3); bx = lerp(w / 2, w / 2 + shot.dir * gw * 0.36, k); by = lerp(h * 0.8, y0 + gh * 0.45, k); br *= 1 - 0.4 * k; }
+      mgBall(g, bx, by, br);
+    },
+    onDown(x) {
+      if (done || phase === 'shot') return;
+      const { w } = C.size(), dir = x < w / 2 ? -1 : 1;
+      if (phase === 'wait') { phase = 'out'; if (!api.error(_t('Zu früh geschossen'))) return; nextTry(); return; }
+      if (phase !== 'dive') return;
+      if (dir === side) { phase = 'out'; if (!api.error(_t('Torwart gehalten'))) return; nextTry(); return; }
+      const rt = phaseT; phase = 'shot'; phaseT = 0; shot = { dir }; got++;
+      status.textContent = _t('Tor!'); api.hit(clamp(1 - rt / limit, 0, 1) * 0.8 + 0.2);
+    },
+    timer: () => phase === 'dive' ? { left: limit - phaseT, total: limit } : { left: 1, total: 1, idle: true },
+    progress: () => `${got} / ${need}`,
+    probe: () => ({ phase, side, phaseT }),
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+
+/* Gedächtnis-Gerüst für Folgen: zeigen, dann in Reihenfolge nachtippen (Taktiktafel, Echo) */
+function SeqGame(area, lvl, api, cfg) {
+  const lens = cfg.lens, showT = cfg.showT, gap = 0.18;
+  const board = cfg.board ? el('div', 'board') : null, pad = el('div', 'pad ' + (cfg.padCls || ''));
+  pad.style.gridTemplateColumns = `repeat(${cfg.cols}, 1fr)`; pad.style.gridTemplateRows = `repeat(${Math.ceil((cfg.layout || cfg.keys).length / cfg.cols)}, 1fr)`;
+  if (!board) pad.style.top = '10px';
+  const keys = cfg.keys.map((k, i) => { const e = el('div', 'key ' + (k.cls || ''), k.html); e.dataset.i = i; if (k.label) e.setAttribute('aria-label', k.label); return e; });
+  (cfg.layout || keys.map((k, i) => i)).forEach((i) => pad.appendChild(i == null ? el('div', 'key-gap') : keys[i]));
+  const status = el('div', 'status-line');
+  if (board) area.appendChild(board); area.appendChild(pad); area.appendChild(status);
+  let t = 0, phase = 'pause', phaseAt = -0.4, si = 0, seq = [], idx = 0, lastTap = 0, limit = 0, done = false, shown = -2;
+  const makeSeq = (n) => { const s = []; while (s.length < n) { const c = Math.floor(Math.random() * keys.length); if (c !== s[s.length - 1]) s.push(c); } return s; };
+  function flash(i, cls, ms) { const k = keys[i]; k.classList.remove('ok', 'bad', 'lit'); k.classList.add(cls); setTimeout(() => k.classList.remove(cls), ms); }
+  function beginShow() { seq = makeSeq(lens[si]); idx = 0; phase = 'show'; phaseAt = t; shown = -2; if (board) pad.classList.add('dim'); status.textContent = _t(cfg.showText, { n: si + 1 }); }
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt;
+      if (phase === 'pause') { if (t - phaseAt >= 0.7) beginShow(); return; }
+      if (phase === 'show') {
+        const ts = t - phaseAt, k = Math.floor(ts / (showT + gap)), on = ts - k * (showT + gap) < showT;
+        const want = k < seq.length ? (on ? k : -1) : -3;
+        if (want !== shown) {
+          if (shown >= 0 && !board) keys[seq[shown]].classList.remove('lit');
+          shown = want;
+          if (want >= 0) { if (board) { board.innerHTML = cfg.keys[seq[want]].html; board.classList.add('on'); } else keys[seq[want]].classList.add('lit'); if (cfg.onShow) cfg.onShow(seq[want]); }
+          else if (board) { board.innerHTML = ''; board.classList.remove('on'); }
+        }
+        if (k >= seq.length) { phase = 'input'; phaseAt = t; lastTap = t; limit = 3 + seq.length * 1.1; pad.classList.remove('dim'); if (board) { board.textContent = '?'; board.classList.remove('on'); } status.textContent = _t('Jetzt in Reihenfolge tippen!'); }
+        return;
+      }
+      if (phase === 'input' && t - phaseAt >= limit) api.timeout();
+    },
+    onDown(x, y, e) {
+      if (done || phase !== 'input') return;
+      const hit = document.elementFromPoint(e.clientX, e.clientY);
+      const k = hit && hit.closest ? hit.closest('.key') : null; if (!k || !pad.contains(k)) return;
+      const i = +k.dataset.i;
+      keys.forEach((kk) => kk.classList.remove('hint'));
+      if (cfg.onShow) cfg.onShow(i);
+      if (i === seq[idx]) {
+        const d = t - lastTap; lastTap = t;
+        const q = d < 0.6 ? 0.9 : d < 1.0 ? 0.65 : d < 1.6 ? 0.38 : 0.15;
+        flash(i, 'ok', 220); idx++;
+        if (board) board.innerHTML = seq.slice(Math.max(0, idx - 4), idx).map((n) => cfg.keys[n].html).join(' ');
+        api.hit(q);
+        if (done) return;
+        if (idx >= seq.length) {
+          if (si === lens.length - 1) { api.complete(); return; }
+          si++; phase = 'pause'; phaseAt = t; status.textContent = _t('Stark! Gleich kommt die nächste Folge …');
+        }
+      } else {
+        flash(i, 'bad', 300);
+        if (api.error(_t(cfg.errText))) { keys[seq[idx]].classList.add('hint'); limit += 2; lastTap = t; }
+      }
+    },
+    timer: () => phase === 'input' ? { left: limit - (t - phaseAt), total: limit } : { left: 1, total: 1, idle: true },
+    progress: () => _t('Folge {a}/{b} · {c}/{d}', { a: si + 1, b: lens.length, c: phase === 'input' ? idx : 0, d: lens[si] }),
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+const ARROWS = [['↑', 'Nach vorn'], ['→', 'Nach rechts'], ['↓', 'Zurück'], ['←', 'Nach links'], ['↗', 'Vorn rechts'], ['↘', 'Hinten rechts'], ['↙', 'Hinten links'], ['↖', 'Vorn links']];
+/* 9) Taktiktafel: Laufwege als Pfeile merken */
+function TacticsGame(area, lvl, api) {
+  const n = lvl >= 5 ? 8 : 4, L1 = Math.min(3 + Math.floor(lvl / 3), 6);
+  /* Pfeile wie auf einem Kompass, Mitte frei */
+  const grid = n === 8 ? [7, 0, 4, 3, null, 1, 6, 2, 5] : [null, 0, null, 3, null, 1, null, 2, null];
+  const order = grid.filter((i) => i != null);
+  const keys = order.map((i) => ({ html: `<span class="arrow">${ARROWS[i][0]}</span>`, label: _t(ARROWS[i][1]) }));
+  const layout = grid.map((i) => (i == null ? null : order.indexOf(i)));
+  return SeqGame(area, lvl, api, { keys, layout, cols: 3, lens: [L1, L1 + 1], showT: Math.max(0.45, 0.8 - lvl * 0.03), board: true, padCls: 'tactics', showText: 'Merken: Spielzug {n} von 2', errText: 'Falscher Laufweg' });
+}
+/* 10) Echo: Tonfolge merken (Töne mit Farbe und Zahl, auch ohne Ton spielbar) */
+const ECHO = [{ c: '#e63946', f: 392 }, { c: '#1f6fd6', f: 494 }, { c: '#f2c230', f: 587 }, { c: '#25975a', f: 784 }];
+/* Farbe abschwächen (Fläche) bzw. aufhellen (Rand), ohne CSS color-mix() */
+function hexMix(hex, to, k, alpha) { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (to - v) * k)); return alpha == null ? `rgb(${c.join(',')})` : `rgba(${c.join(',')},${alpha})`; }
+function EchoGame(area, lvl, api) {
+  const L1 = Math.min(3 + Math.floor(lvl / 3), 7);
+  const keys = ECHO.map((e, i) => ({ html: `<b>${i + 1}</b>`, cls: 'echo', label: _t('Ton {n}', { n: i + 1 }) }));
+  const g = SeqGame(area, lvl, api, { keys, cols: 2, lens: [L1, L1 + 1], showT: Math.max(0.42, 0.7 - lvl * 0.025), board: false, padCls: 'echo-pad', showText: 'Hör zu: Folge {n} von 2', errText: 'Falscher Ton', onShow: (i) => audio.tone(ECHO[i].f, ECHO[i].f * 1.01, 0.32, 0.12) });
+  area.querySelectorAll('.key.echo').forEach((k, i) => { k.style.setProperty('--c', ECHO[i].c); k.style.setProperty('--cs', hexMix(ECHO[i].c, 0, 0, 0.3)); k.style.setProperty('--cb', hexMix(ECHO[i].c, 255, 0.3)); });
+  return g;
+}
+
+/* ---------- Bausteine für die Kopftraining-Spiele (Leinwand) ---------- */
+const FONT_D = '"Big Shoulders Display", Impact, sans-serif', FONT_B = '"Barlow", "Helvetica Neue", Arial, sans-serif';
+function cvText(g, s, x, y, px, col, weight, font) { g.fillStyle = col || '#f4f1e6'; g.font = `${weight || 800} ${Math.round(px)}px ${font || FONT_D}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y); }
+function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+/* Knopf auf der Leinwand: b = { x, y, w, h, label, state: '' | 'ok' | 'bad' } */
+function cvBtn(g, b) {
+  const bg = b.state === 'ok' ? '#2f8f52' : b.state === 'bad' ? '#a8323c' : '#232a52';
+  rrect(g, b.x, b.y, b.w, b.h, 14); g.fillStyle = bg; g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(244,241,230,0.22)'; g.stroke();
+  cvText(g, b.label, b.x + b.w / 2, b.y + b.h / 2 + 1, Math.min(b.h * 0.42, 30), '#f4f1e6', 800);
+}
+const inBtn = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+/* Rückmeldung am oberen Rand (grün/rot), wie bei „Pass in die Lücke“ */
+function cvFlash(g, w, f) { if (f.t > 0) { g.fillStyle = f.ok ? `rgba(63,209,106,${f.t})` : `rgba(230,57,70,${f.t})`; g.fillRect(0, 0, w, 4); } }
+const myColor = () => LOOKS.jersey.colors[player.jersey];
+
+/* 11) Spieler verfolgen: markierte Mitspieler im Gewusel im Blick behalten */
+function TrackPlayersGame(area, lvl, api) {
+  const k = lvl < 3 ? 2 : lvl < 7 ? 3 : 4, n = Math.min(6 + Math.floor(lvl / 2), 10), trials = 2;
+  const moveT = 3.6 + Math.min(lvl, 8) * 0.25, cueT = 1.6, speed = 70 + Math.min(lvl, 12) * 9;
+  const C = mgCanvas(area), status = el('div', 'status-line'); area.appendChild(status);
+  let t = 0, done = false, phase = 'pause', phaseT = 0, trial = 0, ps = [], picked = 0, limit = 0, lastPick = 0;
+  const fl = { t: 0, ok: true };
+  const geo = () => { const { w, h } = C.size(); return { w, h, d: clamp(Math.min(w, h) * 0.13, 36, 52) * VENUE_MOD.tap }; };
+  function setup() {
+    const { w, h, d } = geo(); ps = [];
+    for (let i = 0; i < n; i++) {
+      let x = 0, y = 0;
+      for (let j = 0; j < 30; j++) { x = rand(d, w - d); y = rand(d, h - d - 26); if (ps.every((p) => Math.hypot(p.x - x, p.y - y) > d * 1.4)) break; }
+      const a = rand(0, Math.PI * 2); ps.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, tgt: i < k, pick: '' });
+    }
+    picked = 0; phase = 'cue'; phaseT = 0;
+    status.textContent = _t('Merk dir die markierten Mitspieler ({n})', { n: k });
+  }
+  function move(dt) {
+    const { w, h, d } = geo();
+    for (const p of ps) {
+      if (Math.random() < dt * 0.8) { const a = Math.atan2(p.vy, p.vx) + rand(-0.9, 0.9); p.vx = Math.cos(a) * speed; p.vy = Math.sin(a) * speed; }
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.x < d / 2) { p.x = d / 2; p.vx = Math.abs(p.vx); } if (p.x > w - d / 2) { p.x = w - d / 2; p.vx = -Math.abs(p.vx); }
+      if (p.y < d / 2) { p.y = d / 2; p.vy = Math.abs(p.vy); } if (p.y > h - d / 2 - 26) { p.y = h - d / 2 - 26; p.vy = -Math.abs(p.vy); }
+    }
+    for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) { // nicht übereinander laufen
+      const a = ps[i], b = ps[j], dx = b.x - a.x, dy = b.y - a.y, dd = Math.hypot(dx, dy) || 1, min = d * 0.95;
+      if (dd < min) { const push = (min - dd) / 2, ux = dx / dd, uy = dy / dd; a.x -= ux * push; a.y -= uy * push; b.x += ux * push; b.y += uy * push; }
+    }
+  }
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt; phaseT += dt; if (fl.t > 0) fl.t -= dt;
+      if (phase === 'pause' && phaseT >= 0.5) setup();
+      else if (phase === 'cue' && phaseT >= cueT) { phase = 'move'; phaseT = 0; status.textContent = _t('Behalte sie im Blick …'); }
+      else if (phase === 'move') { move(dt); if (phaseT >= moveT) { phase = 'pick'; phaseT = 0; limit = 3 + k * 1.2; lastPick = 0; status.textContent = _t('Tippe deine {n} Mitspieler an!', { n: k }); } }
+      else if (phase === 'pick' && phaseT >= limit) { api.timeout(); return; }
+      else if (phase === 'next' && phaseT >= 0.9) { trial++; if (trial >= trials) { api.complete(); return; } phase = 'pause'; phaseT = 0; }
+      const { w, h, d } = geo(), g = C.g; g.clearRect(0, 0, w, h);
+      for (const p of ps) {
+        const show = phase === 'cue' || phase === 'next';
+        if ((show && p.tgt) || p.pick) {
+          g.fillStyle = p.pick === 'bad' ? 'rgba(230,57,70,0.35)' : p.pick === 'ok' ? 'rgba(76,184,111,0.4)' : 'rgba(255,210,63,0.3)';
+          g.beginPath(); g.arc(p.x, p.y, d * 0.72, 0, 7); g.fill();
+          g.strokeStyle = p.pick === 'bad' ? '#e63946' : p.pick === 'ok' ? '#4cb86f' : '#ffd23f'; g.lineWidth = 3; g.stroke();
+        }
+        drawShirt(g, p.x, p.y, d, myColor());
+      }
+      cvFlash(g, w, fl);
+    },
+    onDown(x, y) {
+      if (done || phase !== 'pick') return;
+      const { d } = geo(); let best = null, bd = Infinity;
+      for (const p of ps) { if (p.pick) continue; const dd = Math.hypot(p.x - x, p.y - y); if (dd < bd) { bd = dd; best = p; } }
+      if (!best || bd > d * 0.75) return;
+      if (best.tgt) {
+        best.pick = 'ok'; picked++; fl.t = 0.5; fl.ok = true;
+        const dtp = phaseT - lastPick; lastPick = phaseT;
+        api.hit(dtp < 1.2 ? 0.9 : dtp < 2.2 ? 0.6 : 0.3);
+        if (done) return;
+        if (picked >= k) { phase = 'next'; phaseT = 0; status.textContent = _t('Alle gefunden!'); }
+      } else {
+        best.pick = 'bad'; fl.t = 0.6; fl.ok = false;
+        if (!api.error(_t('Falscher Spieler'))) return;
+        limit += 1.5;
+      }
+    },
+    timer: () => phase === 'pick' ? { left: limit - phaseT, total: limit } : { left: 1, total: 1, idle: true },
+    progress: () => _t('Durchgang {a}/{b}', { a: Math.min(trial + 1, trials), b: trials }),
+    probe: () => ({ phase, ps: ps.map((p) => ({ x: p.x, y: p.y, tgt: p.tgt, pick: p.pick })) }),
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+
+/* 12) Schiri-Pfiff: bei grüner Fahne sofort tippen, bei Gelb und Rot nicht */
+function WhistleGame(area, lvl, api) {
+  const need = Math.min(7 + Math.floor(lvl / 3), 11), win = Math.max(0.5, 1.0 - lvl * 0.04), pGo = 0.7;
+  const C = mgCanvas(area), status = el('div', 'status-line'); status.textContent = _t('Grün: tippen. Gelb und Rot: nicht tippen!'); area.appendChild(status);
+  let t = 0, done = false, got = 0, phase = 'blank', phaseT = 0, wait = 0.9, flag = null, wave = 0;
+  const fl = { t: 0, ok: true };
+  const FL = { go: '#2fbf5a', yellow: '#f2c230', red: '#e63946' };
+  function next() { phase = 'blank'; phaseT = 0; wait = rand(0.55, 1.35); flag = null; }
+  function show() { phase = 'flag'; phaseT = 0; const go = Math.random() < pGo; flag = go ? 'go' : Math.random() < 0.5 ? 'yellow' : 'red'; if (go) audio.tone(1900, 1700, 0.12, 0.05); }
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt; phaseT += dt; wave += dt; if (fl.t > 0) fl.t -= dt;
+      if (phase === 'blank' && phaseT >= wait) show();
+      else if (phase === 'flag' && phaseT >= win) {
+        if (flag === 'go') { fl.t = 0.6; fl.ok = false; if (!api.error(_t('Zu langsam'))) return; }
+        else { fl.t = 0.4; fl.ok = true; }
+        next();
+      } else if (phase === 'done' && phaseT >= 0.25) { if (got >= need) { api.complete(); return; } next(); }
+      const { w, h } = C.size(), g = C.g; g.clearRect(0, 0, w, h);
+      const cx = w / 2, cy = h * 0.46, s = Math.min(w, h * 1.1) * 0.42;
+      g.strokeStyle = '#d9d4c4'; g.lineWidth = Math.max(4, s * 0.04); g.lineCap = 'round';
+      g.beginPath(); g.moveTo(cx - s * 0.35, cy + s * 0.6); g.lineTo(cx - s * 0.35, cy - s * 0.55); g.stroke();
+      if (flag && phase === 'flag') {
+        g.fillStyle = FL[flag]; g.beginPath(); g.moveTo(cx - s * 0.35, cy - s * 0.55);
+        for (let i = 0; i <= 10; i++) { const u = i / 10; g.lineTo(cx - s * 0.35 + u * s * 0.85, cy - s * 0.55 + Math.sin(u * 4 + wave * 9) * s * 0.04); }
+        for (let i = 10; i >= 0; i--) { const u = i / 10; g.lineTo(cx - s * 0.35 + u * s * 0.85, cy - s * 0.05 + Math.sin(u * 4 + wave * 9) * s * 0.04); }
+        g.closePath(); g.fill(); g.lineWidth = 3; g.strokeStyle = '#141020'; g.stroke();
+      } else {
+        g.fillStyle = 'rgba(244,241,230,0.12)'; rrect(g, cx - s * 0.35, cy - s * 0.55, s * 0.85, s * 0.5, 6); g.fill();
+        cvText(g, '?', cx + s * 0.07, cy - s * 0.3, s * 0.3, 'rgba(244,241,230,0.35)');
+      }
+      cvFlash(g, w, fl);
+    },
+    onDown() {
+      if (done) return;
+      if (phase === 'blank') { fl.t = 0.6; fl.ok = false; if (!api.error(_t('Zu früh getippt'))) return; next(); wait += 0.4; return; }
+      if (phase !== 'flag') return;
+      if (flag !== 'go') { fl.t = 0.6; fl.ok = false; if (!api.error(flag === 'red' ? _t('Rote Fahne: nicht tippen') : _t('Gelbe Fahne: nicht tippen'))) return; next(); return; }
+      const rt = phaseT; got++; fl.t = 0.5; fl.ok = true; phase = 'done'; phaseT = 0;
+      if (api.rt) api.rt(rt * 1000);
+      api.hit(clamp(1 - (rt - 0.22) / (win - 0.22), 0, 1) * 0.85 + 0.15);
+    },
+    timer: () => phase === 'flag' ? { left: win - phaseT, total: win } : { left: 1, total: 1, idle: true },
+    progress: () => `${got} / ${need}`,
+    probe: () => ({ phase, flag, phaseT }),
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+
+/* 13) Flugbahn: Wo landet der Ball? Er verschwindet unterwegs. */
+function FlightGame(area, lvl, api) {
+  const need = Math.min(5 + Math.floor(lvl / 3), 8), seen = Math.max(0.3, 0.55 - lvl * 0.02);
+  const C = mgCanvas(area), status = el('div', 'status-line'); area.appendChild(status);
+  let t = 0, done = false, got = 0, phase = 'pause', phaseT = 0, sh = null, guess = null;
+  const fl = { t: 0, ok: true };
+  const geo = () => { const { w, h } = C.size(); return { w, h, gy: h * 0.8, r: clamp(Math.min(w, h) * 0.035, 9, 16), tol: clamp(w * 0.11, 34, 60) * Math.max(0.7, 1.25 - lvl * 0.05) * VENUE_MOD.tap }; };
+  function launch() {
+    const { w, h, gy } = geo(), left = Math.random() < 0.5, x0 = left ? w * 0.08 : w * 0.92, y0 = gy - 4;
+    const land = left ? rand(w * 0.42, w * 0.92) : rand(w * 0.08, w * 0.58), T = rand(1.15, 1.6) - Math.min(lvl, 10) * 0.025;
+    const peak = rand(h * 0.12, h * 0.35), grav = 8 * (y0 - peak) / (T * T), vy = -grav * T / 2;
+    sh = { x0, y0, vx: (land - x0) / T, vy, grav, T, land }; guess = null;
+    phase = 'fly'; phaseT = 0; status.textContent = _t('Wo landet der Ball? Tippe auf die Stelle am Boden.');
+  }
+  const at = (u) => ({ x: sh.x0 + sh.vx * u, y: sh.y0 + sh.vy * u + 0.5 * sh.grav * u * u });
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt; phaseT += dt; if (fl.t > 0) fl.t -= dt;
+      if (phase === 'pause' && phaseT >= 0.6) launch();
+      else if (phase === 'fly' && phaseT >= sh.T + 1.2) { phase = 'show'; phaseT = 0; fl.t = 0.6; fl.ok = false; if (!api.error(_t('Zu spät getippt'))) return; }
+      else if (phase === 'show' && phaseT >= 1.1) { if (got >= need) { api.complete(); return; } phase = 'pause'; phaseT = 0; }
+      const { w, h, gy, r, tol } = geo(), g = C.g; g.clearRect(0, 0, w, h);
+      g.fillStyle = 'rgba(76,184,111,0.18)'; g.fillRect(0, gy, w, h - gy - 30);
+      g.strokeStyle = 'rgba(244,241,230,0.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, gy); g.lineTo(w, gy); g.stroke();
+      if (!sh) return;
+      const vis = phase === 'fly' ? Math.min(phaseT, sh.T * seen) : sh.T;
+      g.strokeStyle = 'rgba(255,210,63,0.35)'; g.setLineDash([4, 7]); g.lineWidth = 2; g.beginPath();
+      for (let u = 0; u <= vis; u += sh.T / 40) { const p = at(u); u ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); } g.stroke(); g.setLineDash([]);
+      if (phase === 'fly' && phaseT < sh.T * seen) { const p = at(phaseT); mgBall(g, p.x, p.y, r); }
+      if (phase === 'show') {
+        const p = at(Math.min(sh.T, sh.T * (seen + (1 - seen) * Math.min(1, phaseT / 0.5)))); mgBall(g, p.x, Math.min(p.y, gy - r), r);
+        g.fillStyle = 'rgba(255,210,63,0.25)'; g.fillRect(sh.land - tol, gy, tol * 2, 8);
+      }
+      if (guess != null) { g.strokeStyle = guess.ok ? '#4cb86f' : '#e63946'; g.lineWidth = 4; g.beginPath(); g.moveTo(guess.x - 12, gy + 12); g.lineTo(guess.x, gy); g.lineTo(guess.x + 12, gy + 12); g.stroke(); }
+      cvFlash(g, w, fl);
+    },
+    onDown(x) {
+      if (done || phase !== 'fly') return;
+      const { tol } = geo(), dx = Math.abs(x - sh.land), ok = dx <= tol;
+      guess = { x, ok }; phase = 'show'; phaseT = 0; fl.t = 0.6; fl.ok = ok;
+      if (ok) { got++; api.hit(clamp(1 - dx / tol, 0, 1) * 0.8 + 0.2); }
+      else if (!api.error(_t('Daneben geschätzt'))) return;
+    },
+    timer: () => phase === 'fly' ? { left: sh.T + 1.2 - phaseT, total: sh.T + 1.2 } : { left: 1, total: 1, idle: true },
+    progress: () => `${got} / ${need}`,
+    probe: () => ({ phase, land: sh ? sh.land : null }),
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+
+/* 14) Rundumblick: in die Mitte schauen und den Mitspieler am Rand erkennen */
+function GlanceGame(area, lvl, api) {
+  const trials = Math.min(6 + Math.floor(lvl / 3), 9), flashT = Math.max(0.16, 0.6 - lvl * 0.04), dual = lvl >= 2, decoys = lvl >= 5 ? Math.min(2 + Math.floor((lvl - 5) / 2), 5) : 0;
+  const C = mgCanvas(area), status = el('div', 'status-line'); area.appendChild(status);
+  let t = 0, done = false, trial = 0, phase = 'pause', phaseT = 0, pos = 0, center = 0, step = 0, limit = 0, others = [], mark = null;
+  const fl = { t: 0, ok: true };
+  const SYM = ['⚽', '👟'], SYMN = ['Ball', 'Schuh'];
+  const spots = () => { const { w, h } = C.size(), rx = w * 0.38, ry = (h - 30) * 0.4, cx = w / 2, cy = (h - 30) / 2; return [...Array(8)].map((_, i) => { const a = -Math.PI / 2 + i * Math.PI / 4; return { x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry }; }); };
+  const btns = () => { const { w, h } = C.size(), bw = Math.min(110, w * 0.26), bh = 52, cy = (h - 30) / 2; return [0, 1].map((i) => ({ x: w / 2 + (i ? 8 : -bw - 8), y: cy - bh / 2, w: bw, h: bh, label: `${SYM[i]} ${_t(SYMN[i])}`, i })); };
+  function begin() {
+    pos = Math.floor(Math.random() * 8); center = Math.floor(Math.random() * 2); others = [];
+    const pool = [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => i !== pos).sort(() => Math.random() - 0.5); others = pool.slice(0, decoys);
+    phase = 'fix'; phaseT = 0; mark = null; step = 0; status.textContent = _t('Schau auf die Mitte');
+  }
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt; phaseT += dt; if (fl.t > 0) fl.t -= dt;
+      if (phase === 'pause' && phaseT >= 0.5) begin();
+      else if (phase === 'fix' && phaseT >= 0.7) { phase = 'flash'; phaseT = 0; }
+      else if (phase === 'flash' && phaseT >= flashT) { phase = 'mask'; phaseT = 0; }
+      else if (phase === 'mask' && phaseT >= 0.18) { phase = 'answer'; phaseT = 0; limit = dual ? 6 : 4; status.textContent = _t('Wo war dein Mitspieler?'); }
+      else if (phase === 'answer' && phaseT >= limit) { api.timeout(); return; }
+      else if (phase === 'next' && phaseT >= 0.7) { trial++; if (trial >= trials) { api.complete(); return; } phase = 'pause'; phaseT = 0; }
+      const { w, h } = C.size(), g = C.g, S = spots(), d = clamp(Math.min(w, h) * 0.12, 32, 48), cx = w / 2, cy = (h - 30) / 2; g.clearRect(0, 0, w, h);
+      for (const p of S) { g.strokeStyle = 'rgba(244,241,230,0.16)'; g.lineWidth = 2; g.beginPath(); g.arc(p.x, p.y, d * 0.62, 0, 7); g.stroke(); }
+      if (phase !== 'answer' || step === 0) { g.fillStyle = 'rgba(244,241,230,0.08)'; g.beginPath(); g.arc(cx, cy, d * 0.9, 0, 7); g.fill(); }
+      if (phase === 'fix') cvText(g, '+', cx, cy, d * 0.9, 'rgba(244,241,230,0.7)');
+      if (phase === 'flash') {
+        cvText(g, SYM[center], cx, cy + 2, d * 0.95, '#fff', 400, 'sans-serif');
+        drawShirt(g, S[pos].x, S[pos].y, d, myColor());
+        for (const o of others) drawShirt(g, S[o].x, S[o].y, d, rivalColor());
+      }
+      if (phase === 'mask') for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(244,241,230,${rand(0.05, 0.25)})`; g.fillRect(rand(0, w), rand(0, h - 30), rand(6, 18), rand(6, 18)); }
+      if (phase === 'answer' && step === 1) for (const b of btns()) cvBtn(g, b);
+      if (mark) { g.strokeStyle = mark.ok ? '#4cb86f' : '#e63946'; g.lineWidth = 4; g.beginPath(); g.arc(S[mark.i].x, S[mark.i].y, d * 0.62, 0, 7); g.stroke(); }
+      if (phase === 'next' || (phase === 'answer' && mark && !mark.ok)) drawShirt(g, S[pos].x, S[pos].y, d * 0.8, myColor());
+      cvFlash(g, w, fl);
+    },
+    onDown(x, y) {
+      if (done || phase !== 'answer') return;
+      const { w, h } = C.size(), S = spots(), d = clamp(Math.min(w, h) * 0.12, 32, 48);
+      if (step === 0) {
+        let bi = -1, bd = Infinity; S.forEach((p, i) => { const dd = Math.hypot(p.x - x, p.y - y); if (dd < bd) { bd = dd; bi = i; } });
+        if (bd > d * 1.1) return;
+        const ok = bi === pos; mark = { i: bi, ok }; fl.t = 0.5; fl.ok = ok;
+        if (ok) api.hit(phaseT < 1.2 ? 0.9 : phaseT < 2.2 ? 0.6 : 0.3);
+        else if (!api.error(_t('Falsche Stelle'))) return;
+        if (done) return;
+        if (dual) { step = 1; status.textContent = _t('Und was war in der Mitte?'); } else { phase = 'next'; phaseT = 0; }
+        return;
+      }
+      const b = btns().find((bb) => inBtn(bb, x, y)); if (!b) return;
+      const ok = b.i === center; fl.t = 0.5; fl.ok = ok;
+      if (ok) api.hit(0.8); else if (!api.error(_t('Mitte falsch erkannt'))) return;
+      if (done) return;
+      phase = 'next'; phaseT = 0;
+    },
+    timer: () => phase === 'answer' ? { left: limit - phaseT, total: limit } : { left: 1, total: 1, idle: true },
+    progress: () => _t('Blick {a}/{b}', { a: Math.min(trial + 1, trials), b: trials }),
+    probe: () => { const S = spots(); return { phase, step, pos: S[pos], center, btn: btns()[center] }; },
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+
+/* 15) Regelwechsel: Trikots nach Team oder nach Nummer sortieren – der Schiri sagt, wonach */
+function SwitchGame(area, lvl, api) {
+  const need = Math.min(10 + Math.floor(lvl / 2), 16), per = Math.max(1.6, 3.4 - lvl * 0.13), keepMax = lvl < 3 ? 4 : lvl < 6 ? 3 : 2;
+  const C = mgCanvas(area), status = el('div', 'status-line'); area.appendChild(status);
+  let t = 0, done = false, got = 0, phase = 'pause', phaseT = 0, rule = 0, keep = 0, item = null, answered = -1, ruleShow = 0;
+  const fl = { t: 0, ok: true };
+  const RULES = [{ name: 'TEAM', col: '#1f6fd6', a: 'Unser Team', b: 'Gegner' }, { name: 'NUMMER', col: '#7a4fd4', a: 'Unter 5', b: 'Über 5' }];
+  const btns = () => { const { w, h } = C.size(), bh = 58, y = h - 30 - bh - 8, bw = (w - 30) / 2; return [{ x: 10, y, w: bw, h: bh, i: 0 }, { x: 20 + bw, y, w: bw, h: bh, i: 1 }]; };
+  function nextItem() {
+    if (keep <= 0) { const nr = got === 0 ? 0 : Math.random() < 0.75 ? 1 - rule : rule; if (nr !== rule || got === 0) ruleShow = 0.6; rule = nr; keep = 1 + Math.floor(Math.random() * keepMax); }
+    keep--;
+    let num; do { num = 1 + Math.floor(Math.random() * 9); } while (num === 5);
+    item = { own: Math.random() < 0.5, num }; answered = -1; phase = 'item'; phaseT = 0;
+    status.textContent = _t('Sortiere nach der Regel oben');
+  }
+  const correct = () => (rule === 0 ? (item.own ? 0 : 1) : (item.num < 5 ? 0 : 1));
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt; phaseT += dt; if (fl.t > 0) fl.t -= dt; if (ruleShow > 0) ruleShow -= dt;
+      if (phase === 'pause' && phaseT >= 0.5) nextItem();
+      else if (phase === 'item' && phaseT >= per + (ruleShow > 0 ? 0.6 : 0)) { fl.t = 0.6; fl.ok = false; phase = 'gap'; phaseT = 0; if (!api.error(_t('Zu langsam'))) return; }
+      else if (phase === 'gap' && phaseT >= 0.35) { if (got >= need) { api.complete(); return; } nextItem(); }
+      const { w, h } = C.size(), g = C.g; g.clearRect(0, 0, w, h);
+      const R = RULES[rule], pulse = ruleShow > 0 ? 1 + ruleShow * 0.25 : 1, rw = Math.min(w * 0.6, 220) * pulse, rh = 44 * pulse;
+      rrect(g, w / 2 - rw / 2, 12, rw, rh, 12); g.fillStyle = R.col; g.fill();
+      cvText(g, _t('Regel: {r}', { r: _t(R.name) }), w / 2, 12 + rh / 2 + 1, 24 * pulse, '#fff');
+      if (item && (phase === 'item' || phase === 'gap')) {
+        const s = Math.min(w * 0.36, (h - 200) * 0.9, 150), cy = 12 + 44 + (h - 30 - 58 - 8 - 56) / 2 + 4;
+        drawShirt(g, w / 2, cy, s, item.own ? myColor() : rivalColor());
+        const ink = luminance(item.own ? myColor() : rivalColor()) > 0.62 ? '#1b1f33' : '#ffffff';
+        cvText(g, String(item.num), w / 2, cy + s * 0.13, s * 0.38, ink, 900);
+      }
+      btns().forEach((b) => cvBtn(g, Object.assign(b, { label: _t(b.i ? R.b : R.a), state: answered === b.i ? (fl.ok ? 'ok' : 'bad') : '' })));
+      cvFlash(g, w, fl);
+    },
+    onDown(x, y) {
+      if (done || phase !== 'item') return;
+      const b = btns().find((bb) => inBtn(bb, x, y)); if (!b) return;
+      answered = b.i; const ok = b.i === correct(); fl.t = 0.5; fl.ok = ok; const rtt = phaseT;
+      phase = 'gap'; phaseT = 0;
+      if (ok) { got++; api.hit(rtt < per * 0.4 ? 0.9 : rtt < per * 0.7 ? 0.6 : 0.3); }
+      else if (!api.error(rule === 0 ? _t('Falsches Team') : _t('Falsche Nummer'))) return;
+    },
+    timer: () => phase === 'item' ? { left: per - phaseT, total: per } : { left: 1, total: 1, idle: true },
+    progress: () => `${got} / ${need}`,
+    probe: () => ({ phase, ans: item ? correct() : -1, btns: btns() }),
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+
+/* 16) Anzeigetafel rechnen: kurze Rechenaufgaben rund ums Spiel */
+function mathTask(lvl) {
+  const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const kinds = lvl < 3 ? ['sum', 'extra'] : lvl < 6 ? ['sum', 'extra', 'diff', 'add'] : ['diff', 'add', 'half2', 'points', 'shots'];
+  const k = kinds[Math.floor(Math.random() * kinds.length)];
+  let a, b, top, q, ans;
+  switch (k) {
+    case 'sum': a = R(0, lvl < 2 ? 4 : 6); b = R(0, lvl < 2 ? 4 : 6); top = `${a} : ${b}`; q = 'Wie viele Tore insgesamt?'; ans = a + b; break;
+    case 'extra': a = R(lvl < 2 ? 40 : 80, lvl < 2 ? 45 : 90); b = R(2, 7); top = `${a}' + ${b}`; q = 'Nachspielzeit: Welche Minute am Ende?'; ans = a + b; break;
+    case 'diff': a = R(3, 9); b = R(0, a - 1); top = `${a} : ${b}`; q = 'Wie viele Tore Vorsprung?'; ans = a - b; break;
+    case 'add': a = R(11, 49); b = R(12, 39); top = `${a}' + ${b}`; q = 'In welcher Minute ist das?'; ans = a + b; break;
+    case 'half2': a = R(52, 89); top = `${a}'`; q = 'Wie viele Minuten der 2. Halbzeit sind gespielt?'; ans = a - 45; break;
+    case 'points': a = R(2, 7); b = R(0, 4); top = LANG === 'en' ? `${a} W · ${b} D` : `${a} S · ${b} U`; q = 'Sieg 3 Punkte, Unentschieden 1: Wie viele Punkte?'; ans = a * 3 + b; break;
+    default: a = R(3, 8); b = R(3, 9); top = `${a} × ${b}`; q = 'Spieler mal Schüsse: Wie viele Schüsse insgesamt?'; ans = a * b;
+  }
+  const opts = new Set([ans]); const near = [1, -1, 2, -2, 10, -10, 3];
+  while (opts.size < 4) { const o = ans + near[Math.floor(Math.random() * near.length)] * (Math.random() < 0.8 ? 1 : 2); if (o >= 0) opts.add(o); }
+  return { top, q, ans, opts: [...opts].sort(() => Math.random() - 0.5) };
+}
+function MathGame(area, lvl, api) {
+  const need = Math.min(6 + Math.floor(lvl / 3), 10), per = Math.max(4.5, 9 - lvl * 0.35);
+  const C = mgCanvas(area), status = el('div', 'status-line'); status.textContent = _t('Tippe das richtige Ergebnis'); area.appendChild(status);
+  let t = 0, done = false, got = 0, phase = 'pause', phaseT = 0, task = null, answered = -1;
+  const fl = { t: 0, ok: true };
+  const btns = () => { const { w, h } = C.size(), bh = 56, bw = (w - 30) / 2, y2 = h - 30 - bh - 6, y1 = y2 - bh - 10; return [0, 1, 2, 3].map((i) => ({ x: i % 2 ? 20 + bw : 10, y: i < 2 ? y1 : y2, w: bw, h: bh, i })); };
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt; phaseT += dt; if (fl.t > 0) fl.t -= dt;
+      if (phase === 'pause' && phaseT >= 0.4) { task = mathTask(lvl); answered = -1; phase = 'ask'; phaseT = 0; }
+      else if (phase === 'ask' && phaseT >= per) { phase = 'gap'; phaseT = 0; fl.t = 0.6; fl.ok = false; if (!api.error(_t('Zu langsam'))) return; }
+      else if (phase === 'gap' && phaseT >= 0.7) { if (got >= need) { api.complete(); return; } phase = 'pause'; phaseT = 0; }
+      const { w, h } = C.size(), g = C.g; g.clearRect(0, 0, w, h);
+      if (!task) return;
+      const bt = btns(), by = bt[0].y, bw = Math.min(w - 20, 360), bh = Math.min(96, (by - 20) * 0.55);
+      rrect(g, w / 2 - bw / 2, 10, bw, bh, 12); g.fillStyle = '#0b0d1a'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#ffd23f'; g.stroke();
+      cvText(g, task.top, w / 2, 10 + bh / 2 + 2, bh * 0.55, '#ffd23f', 900);
+      g.font = `700 ${Math.round(clamp(w * 0.045, 14, 19))}px ${FONT_B}`; g.fillStyle = '#f4f1e6'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const qtxt = _t(task.q), words = qtxt.split(' '), lines = []; let cur = '';
+      for (const wd of words) { const tryS = cur ? cur + ' ' + wd : wd; if (g.measureText(tryS).width > w - 30 && cur) { lines.push(cur); cur = wd; } else cur = tryS; } lines.push(cur);
+      const qy = 10 + bh + (by - 10 - bh) / 2 - (lines.length - 1) * 11; lines.forEach((l, i) => g.fillText(l, w / 2, qy + i * 22));
+      bt.forEach((b) => cvBtn(g, Object.assign(b, { label: String(task.opts[b.i]), state: phase === 'gap' && (task.opts[b.i] === task.ans ? 'ok' : answered === b.i ? 'bad' : '') || '' })));
+      cvFlash(g, w, fl);
+    },
+    onDown(x, y) {
+      if (done || phase !== 'ask') return;
+      const b = btns().find((bb) => inBtn(bb, x, y)); if (!b) return;
+      answered = b.i; const ok = task.opts[b.i] === task.ans, rtt = phaseT; fl.t = 0.5; fl.ok = ok; phase = 'gap'; phaseT = 0;
+      if (ok) { got++; api.hit(rtt < per * 0.35 ? 0.9 : rtt < per * 0.65 ? 0.6 : 0.3); }
+      else if (!api.error(_t('Falsch gerechnet'))) return;
+    },
+    timer: () => phase === 'ask' ? { left: per - phaseT, total: per } : { left: 1, total: 1, idle: true },
+    progress: () => `${got} / ${need}`,
+    probe: () => ({ phase, btn: task ? btns()[task.opts.indexOf(task.ans)] : null }),
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+
+
+const GAMES = [
+  { skill: 'augehand', name: 'Zielschuss', type: 'Auge-Hand', hint: 'Tippe die Bälle an, bevor der gelbe Ring sie erreicht. Je schneller und genauer, desto schöner der Trick. Rote Karten nicht berühren!', make: TargetGame },
+  { skill: 'gedaechtnis', name: 'Laufweg merken', type: 'Gedächtnis', hint: 'Präge dir den Laufweg über das Feld ein und tippe ihn in derselben Reihenfolge nach. Zwei Wege pro Runde.', make: MemoryGame },
+  { skill: 'augehand', name: 'Ball führen', type: 'Auge-Hand', hint: 'Lege den Finger auf den Ball und folge ihm, bis die Zeit abläuft. Jede Sekunde am Ball zählt als Kontakt.', make: TrackGame },
+  { skill: 'reaktion', name: 'Mitspieler finden', type: 'Auge-Hand', hint: 'Trikots flitzen über den Platz. Tippe nur die in deiner Trikotfarbe an, bevor sie verblassen. Gegner nicht berühren!', make: TeamGame },
+  { skill: 'gedaechtnis', name: 'Nummern merken', type: 'Gedächtnis', hint: 'Die Anzeigetafel zeigt Rückennummern nacheinander. Tippe sie danach in derselben Reihenfolge. Zwei Folgen pro Runde.', make: NumberGame },
+  { skill: 'konzentration', name: 'Farbwechsel', type: 'Kombi', hint: 'Merk dir die gezeigte Farbe und tippe nur Trikots in dieser Farbe. Die Farbe wechselt alle paar Treffer, dann wird sie kurz neu gezeigt.', make: ComboGame },
+  { skill: 'timing', name: 'Pass in die Lücke', type: 'Timing', hint: 'Die Abwehrkette wandert hin und her. Tippe, sobald die Lücke genau zwischen Ball und Mitspieler liegt. Je mittiger, desto schöner.', make: PassGame },
+  { skill: 'reaktion', name: 'Torwart lesen', type: 'Reaktion', hint: 'Warte, bis der Torwart in eine Ecke springt, und tippe dann schnell auf die andere Seite. Vorsicht: Manchmal täuscht er an!', make: KeeperReadGame },
+  { skill: 'gedaechtnis', name: 'Taktiktafel', type: 'Gedächtnis', hint: 'Der Trainer zeigt einen Spielzug aus Pfeilen. Merk ihn dir und tippe die Pfeile in derselben Reihenfolge nach.', make: TacticsGame },
+  { skill: 'gedaechtnis', name: 'Echo', type: 'Gedächtnis', hint: 'Vier Felder spielen eine Tonfolge mit Farbe und Zahl. Tippe sie danach in derselben Reihenfolge nach. Klappt auch ohne Ton.', make: EchoGame },
+  { skill: 'konzentration', name: 'Spieler verfolgen', type: 'Konzentration', hint: 'Einige Mitspieler leuchten kurz auf. Dann laufen alle durcheinander. Behalte die markierten im Blick und tippe sie danach an.', make: TrackPlayersGame },
+  { skill: 'reaktion', name: 'Schiri-Pfiff', type: 'Reaktion', hint: 'Der Schiri hebt eine Fahne. Bei Grün tippst du so schnell du kannst irgendwo aufs Feld. Bei Gelb und Rot tippst du nicht!', make: WhistleGame },
+  { skill: 'timing', name: 'Flugbahn', type: 'Timing', hint: 'Der Ball fliegt los und verschwindet unterwegs. Tippe auf die Stelle am Boden, an der er landen wird.', make: FlightGame },
+  { skill: 'konzentration', name: 'Rundumblick', type: 'Konzentration', hint: 'Schau auf die Mitte. Kurz taucht am Rand dein Mitspieler auf. Tippe danach, wo er war. Später fragt der Trainer auch, was in der Mitte war.', make: GlanceGame },
+  { skill: 'denken', name: 'Regelwechsel', type: 'Denken', hint: 'Oben steht die Regel. TEAM: Sortiere nach unserem Team oder dem Gegner. NUMMER: Sortiere nach unter oder über 5. Die Regel wechselt immer wieder!', make: SwitchGame },
+  { skill: 'denken', name: 'Anzeigetafel rechnen', type: 'Denken', hint: 'Die Anzeigetafel zeigt eine kurze Aufgabe rund ums Spiel. Tippe das richtige Ergebnis, bevor die Zeit abläuft.', make: MathGame }
+];

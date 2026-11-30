@@ -1,0 +1,178 @@
+/* KickMind – feste Daten: Aussehen, Kulissen, Spieltage, Highlights, Kabine */
+'use strict';
+
+const LOOKS = {
+  jersey: { label: 'Trikot', colors: ['#e63946', '#1f6fd6', '#f2c230', '#25975a', '#7a4fd4', '#f1efe8'], names: ['Rot', 'Blau', 'Gelb', 'Grün', 'Lila', 'Weiß'] },
+  shorts: { label: 'Hose', colors: ['#f1efe8', '#1b1f33', '#1f6fd6', '#e63946'], names: ['Weiß', 'Dunkel', 'Blau', 'Rot'] },
+  skin:   { label: 'Hautton', colors: ['#f3d2b3', '#e0ac84', '#c68654', '#8d5a35', '#5a3a22'], names: ['Hell', 'Mittelhell', 'Mittel', 'Dunkel', 'Sehr dunkel'] },
+  hair:   { label: 'Haare', colors: ['#21160f', '#6b4423', '#d9a441', '#6e7279', '#c2462e', '#9a6338'], names: ['Schwarz', 'Braun', 'Blond', 'Silbergrau', 'Rot', 'Hellbraun'] }
+};
+const HAIRSTYLES = [['kurz', 'Kurz'], ['buzz', 'Buzzcut'], ['locken', 'Locken'], ['afro', 'Afro'], ['zopf', 'Pferdeschwanz'], ['dutt', 'Dutt'], ['zoepfe', 'Zwei Zöpfe'], ['iro', 'Iro']];
+/* Fähigkeiten fürs Kopf-Profil: jedes Mini-Spiel übt genau eine (GAMES[i].skill) */
+const SKILLS = [['reaktion', 'Reaktion'], ['augehand', 'Auge-Hand'], ['timing', 'Timing'], ['gedaechtnis', 'Gedächtnis'], ['konzentration', 'Konzentration'], ['denken', 'Denken']];
+const SKILL_MAX = 15;
+const PARTS = ['foot', 'thigh', 'knee', 'shoulder', 'head'];
+const PART_LABEL = { foot: 'Fuß', thigh: 'Oberschenkel', knee: 'Knie', shoulder: 'Schulter', head: 'Kopf' };
+
+/* ================= Kulissen =================
+   need: Sterne insgesamt, ab denen die Kulisse offen ist.
+   pro: gehört zur Vollversion (In-App-Kauf); im Browser-Prototyp zum Testen offen.
+   sil/three: Lichtstimmung für Silhouette und 3D-Figur.
+   scene: Kulissen-Bau, fx: Wetter und Effekte, crowd: Lautstärke des Publikums (0 bis 1). */
+const STAGES = [
+  { short: 'Bolzplatz', scene: 0, fx: 'none', crowd: 0, name: 'Bolzplatz im Viertel', desc: 'Zwischen Zaun und Schotter', need: 0, pro: false,
+    sil: { sky: ['#14103a', '#3d2468', '#b9486a', '#ff8a4f', '#ffc46b'], sun: '#ffe2a6', skyline: '#2a1840', ground: ['#2a1631', '#0c0818'], glow: '255,160,90', rim: '#ffb56b', lights: true },
+    three: { sky: ['#3d5fa8', '#8fa6d6', '#f6b38a', '#f9d39b'], fog: '#e8b796', near: 14, far: 34, ground: '#b58e66', speck: ['rgba(90,62,38,0.35)', 'rgba(240,215,180,0.3)'], hemi: ['#cfe0ff', '#8a6646', 0.85], sun: ['#ffd7a3', 1.55], exp: 1.05 } },
+  { short: 'Waldrand', scene: 1, fx: 'leaves', crowd: 0.25, name: 'Sportplatz am Waldrand', desc: 'Wind in den Bäumen, erste Zuschauer', need: 12, pro: false,
+    sil: { sky: ['#173a5e', '#3f7aa3', '#8fc1c9', '#f1d98a', '#ffe9a8'], sun: '#fff1c2', skyline: '#1d3b2c', ground: ['#1f3a22', '#0b160d'], glow: '255,220,140', rim: '#ffe7a8', lights: false },
+    three: { sky: ['#4f86c6', '#9cc6e8', '#f3e2b0', '#f7ecc8'], fog: '#cfe3d6', near: 14, far: 36, ground: '#6f9a4c', speck: ['rgba(40,70,30,0.35)', 'rgba(170,210,120,0.3)'], hemi: ['#dff0ff', '#5d7a3c', 0.9], sun: ['#fff0cf', 1.6], exp: 1.05 } },
+  { short: 'Stadion', scene: 2, fx: 'flood', crowd: 0.55, name: 'Städtisches Stadion', desc: 'Flutlicht, Tribünen und Fangesänge', need: 30, pro: true,
+    sil: { sky: ['#05081a', '#0d1640', '#1e2d6b', '#3a4f9a', '#6d7fc2'], sun: '#c9d6ff', skyline: '#0a0f2a', ground: ['#14301f', '#050c08'], glow: '160,190,255', rim: '#bcd0ff', lights: true },
+    three: { sky: ['#070b22', '#14214f', '#2d3f7d', '#4a5f9e'], fog: '#1d2a55', near: 12, far: 30, ground: '#3f7d3c', speck: ['rgba(20,50,20,0.35)', 'rgba(120,190,110,0.25)'], hemi: ['#9fb6ff', '#1c2a1c', 0.6], sun: ['#f3f6ff', 1.9], exp: 1.1 } },
+  { short: 'Nationalstadion', scene: 3, fx: 'rain', crowd: 0.75, name: 'Nationalstadion', desc: 'Regen und volle Ränge, Ziele etwas kleiner', need: 52, pro: true,
+    sil: { sky: ['#120a2e', '#3a1d6b', '#7b3b8f', '#d4608a', '#ffb070'], sun: '#ffd1a0', skyline: '#1f1240', ground: ['#1d2a1c', '#090d08'], glow: '255,150,120', rim: '#ffc09a', lights: true },
+    three: { sky: ['#3a2a7a', '#8a5fb0', '#f08f8f', '#ffc78f'], fog: '#d99aa0', near: 14, far: 34, ground: '#4c8a45', speck: ['rgba(30,60,30,0.35)', 'rgba(150,210,130,0.25)'], hemi: ['#e8d6ff', '#4a3a50', 0.85], sun: ['#ffc8a0', 1.6], exp: 1.05 } },
+  { short: 'Final-Arena', scene: 4, fx: 'confetti', crowd: 1, name: 'Final-Arena', desc: 'Konfetti und das lauteste Publikum', need: 76, pro: true,
+    sil: { sky: ['#05040f', '#141033', '#2a1f55', '#6b4a2a', '#d4a03a'], sun: '#ffe08a', skyline: '#100b24', ground: ['#1a2414', '#060806'], glow: '255,210,110', rim: '#ffd98a', lights: true },
+    three: { sky: ['#0a0820', '#1d1748', '#4a3a5a', '#b88a3c'], fog: '#2a2240', near: 12, far: 30, ground: '#3a7a3a', speck: ['rgba(20,50,20,0.35)', 'rgba(120,190,110,0.25)'], hemi: ['#ffe9b0', '#1a1a10', 0.7], sun: ['#fff2c8', 2.0], exp: 1.1 } }
+];
+
+/* ================= Spieltage =================
+   games: Indizes in GAMES (minigames.js). Gewonnen ist ein Spieltag, wenn alle Mini-Spiele des Programms geschafft sind.
+   Sterne: 1 = Ziel erreicht, +1 Trefferquote ≥ quote, +1 ohne Rettung. */
+const MD_TEMPLATES = [
+  { title: 'Aufwärmen', games: [0, 11, 2], hint: 'Auge-Hand und Reaktion' },
+  { title: 'Auge-Hand-Training', games: [0, 6, 3], hint: 'Auge-Hand und Timing' },
+  { title: 'Kopfarbeit', games: [1, 15, 9], hint: 'Gedächtnis und Denken' },
+  { title: 'Gemischtes Training', games: [10, 1, 7, 4], hint: 'Gemischt' },
+  { title: 'Tempo-Tag', games: [11, 7, 12, 3], hint: 'Reaktion und Timing' },
+  { title: 'Taktik-Tag', games: [8, 14, 9, 5], hint: 'Gedächtnis und Denken' },
+  { title: 'Langer Atem', games: [0, 13, 2, 6, 10, 15], hint: 'Alle Arten' },
+  { title: 'Pokalspiel', games: [5, 12, 0, 7, 14, 4], hint: 'Alle Arten', pokal: true }
+];
+STAGES.forEach((s, st) => {
+  s.matches = MD_TEMPLATES.map((t, m) => ({
+    id: `s${st}m${m}`, st, m, title: t.title, hint: t.hint, games: t.games, pokal: !!t.pokal,
+    rounds: t.games.length, lvl: st * 2 + Math.floor(m / 3), quote: Math.min(0.9, 0.75 + st * 0.03)
+  }));
+});
+
+/* ================= Highlights =================
+   Nach dem Pokalspiel jeder Kulisse wartet ein Highlight. Sterne zählen mit. */
+const HIGHLIGHTS = [
+  { kind: 'torwand', name: 'Torwandschießen', type: 'Highlight', hint: 'Sechs Schüsse auf die Torwand. Tippe einmal, um die Richtung festzulegen, und ein zweites Mal für die Höhe. Unten links und oben rechts sind die Löcher.', shots: 6, thr: [1, 2, 4], unit: 'Treffer' },
+  { kind: 'latte', name: 'Lattenschießen', type: 'Highlight', hint: 'Fünf Versuche: Wische vom Ball nach oben. Die Richtung bestimmt das Ziel, die Länge des Wischens die Höhe. Triff die Latte!', shots: 5, thr: [1, 2, 4], unit: 'Lattentreffer' },
+  { kind: 'slalom', name: 'Slalomlauf', type: 'Highlight', hint: 'Führe den Ball durch die Tore. Lege den Finger aufs Feld und schiebe nach links und rechts. Jedes Tor zählt, Stangen kosten Zeit.', gates: 12, thr: [6, 9, 11], unit: 'Tore' },
+  { kind: 'elfer', name: 'Elfmeter schießen', type: 'Highlight', hint: 'Fünf Elfmeter. Tippe auf die Stelle im Tor, auf die du schießen willst. Der Torwart springt, die Ecken sind am sichersten, aber knapp am Pfosten.', shots: 5, thr: [2, 3, 5], unit: 'Tore' },
+  { kind: 'keeper', name: 'Elfmeter halten', type: 'Highlight', hint: 'Jetzt stehst du im Tor. Achte auf den Anlauf und tippe die Torecke an, in die der Ball fliegt, bevor er drin ist.', shots: 5, thr: [1, 2, 4], unit: 'Paraden' }
+];
+HIGHLIGHTS.forEach((h, st) => { h.id = `s${st}h`; h.st = st; });
+
+/* ================= Kabine =================
+   Preise fest, nie zufällig. Münzen gibt es nur durchs Spielen. */
+const TIERS = { basis: 'Basis', selten: 'Selten', episch: 'Episch', legende: 'Legendär' };
+const SHOP_CATS = [['shoes', 'Schuhe'], ['ball', 'Bälle'], ['kit', 'Trikots'], ['hair', 'Haare'], ['acc', 'Extras'], ['trick', 'Tricks'], ['cheer', 'Jubel']];
+const SHOP = [
+  { id: 's_classic', cat: 'shoes', name: 'Klassik', price: 0, tier: 'basis', c: '#24252f', a: null, desc: 'Schwarze Schuhe mit Streifen in Trikotfarbe.' },
+  { id: 's_white', cat: 'shoes', name: 'Schneeweiß', price: 100, tier: 'basis', c: '#eceae4', a: '#1f6fd6', desc: 'Weiß mit blauem Streifen.' },
+  { id: 's_red', cat: 'shoes', name: 'Feuerrot', price: 150, tier: 'basis', c: '#d8342b', a: '#ffffff', desc: 'Rot mit weißem Streifen.' },
+  { id: 's_neon', cat: 'shoes', name: 'Neon', price: 400, tier: 'selten', c: '#d7ff2f', a: '#1b1f33', desc: 'Leuchtgelb, nicht zu übersehen.' },
+  { id: 's_street', cat: 'shoes', name: 'Straßen-Sneaker', price: 500, tier: 'selten', c: '#f2efe6', a: '#e63946', desc: 'Hoher Schaft, roter Akzent.' },
+  { id: 's_retro', cat: 'shoes', name: 'Retro-Leder', price: 600, tier: 'selten', c: '#5b3a22', a: '#e9d9b8', desc: 'Braunes Leder wie früher.' },
+  { id: 's_glitter', cat: 'shoes', name: 'Glitzer', price: 1200, tier: 'episch', c: '#b9a3ff', a: '#ffffff', shine: true, desc: 'Schimmert bei jedem Kontakt.' },
+  { id: 's_lava', cat: 'shoes', name: 'Lava', price: 2800, tier: 'legende', c: '#2a1210', a: '#ff6a1a', glow: '#ff5a10', desc: 'Glühende Sohlen und Funken in Orange.' },
+
+  { id: 'b_classic', cat: 'ball', name: 'Klassik', price: 0, tier: 'basis', base: '#f7f5ee', patch: '#141418', desc: 'Der Ball vom Bolzplatz.' },
+  { id: 'b_blue', cat: 'ball', name: 'Blau-Weiß', price: 100, tier: 'basis', base: '#f7f5ee', patch: '#1f6fd6', desc: 'Weiß mit blauen Flecken.' },
+  { id: 'b_retro', cat: 'ball', name: 'Retro-Leder', price: 200, tier: 'basis', base: '#c08a4f', patch: '#6b4423', desc: 'Schwerer Lederball, nur optisch.' },
+  { id: 'b_street', cat: 'ball', name: 'Straßenball', price: 450, tier: 'selten', base: '#e2552f', patch: '#1b1b1b', desc: 'Orange und griffig.' },
+  { id: 'b_beach', cat: 'ball', name: 'Strandball', price: 500, tier: 'selten', base: '#ffffff', patch: '#e63946', multi: ['#e63946', '#f2c230', '#1f6fd6', '#25975a'], desc: 'Bunt wie im Urlaub.' },
+  { id: 'b_neon', cat: 'ball', name: 'Neon', price: 1100, tier: 'episch', base: '#d7ff2f', patch: '#ff2fa8', glow: '#d7ff2f', desc: 'Grellgelb mit pinken Flecken, leuchtet leicht.' },
+  { id: 'b_night', cat: 'ball', name: 'Nachtball', price: 1400, tier: 'episch', base: '#bff8ff', patch: '#1d4a6b', glow: '#7ef9ff', desc: 'Leuchtet im Dunkeln, ideal unter Flutlicht.' },
+  { id: 'b_comet', cat: 'ball', name: 'Komet', price: 3000, tier: 'legende', base: '#fff3c4', patch: '#d89a1c', glow: '#ffd23f', trail: '#ffb347', desc: 'Goldener Ball mit Feuerschweif.' },
+
+  { id: 'k_plain', cat: 'kit', name: 'Einfarbig', price: 0, tier: 'basis', pattern: 'plain', desc: 'Schlicht in deiner Trikotfarbe.' },
+  { id: 'k_stripes', cat: 'kit', name: 'Längsstreifen', price: 150, tier: 'basis', pattern: 'stripes', desc: 'Breite Streifen von oben nach unten.' },
+  { id: 'k_hoops', cat: 'kit', name: 'Ringel', price: 200, tier: 'basis', pattern: 'hoops', desc: 'Quergestreift wie früher.' },
+  { id: 'k_sash', cat: 'kit', name: 'Schärpe', price: 450, tier: 'selten', pattern: 'sash', desc: 'Ein schräges Band über die Brust.' },
+  { id: 'k_half', cat: 'kit', name: 'Zweifarbig', price: 500, tier: 'selten', pattern: 'half', desc: 'Halb Trikotfarbe, halb Kontrast.' },
+  { id: 'k_fade', cat: 'kit', name: 'Verlauf', price: 1000, tier: 'episch', pattern: 'fade', desc: 'Fließender Farbverlauf nach unten.' },
+  { id: 'k_stars', cat: 'kit', name: 'Sternenhimmel', price: 1300, tier: 'episch', pattern: 'stars', desc: 'Kleine Sterne auf dunklem Grund.' },
+  { id: 'k_gold', cat: 'kit', name: 'Gold-Edition', price: 2600, tier: 'legende', pattern: 'gold', c2: '#e8b931', desc: 'Goldene Ringe für die große Bühne.' },
+
+  { id: 'h_none', cat: 'hair', name: 'Eigene Farbe', price: 0, tier: 'basis', c: null, desc: 'Die Haarfarbe aus „Dein Spieler“.' },
+  { id: 'h_pink', cat: 'hair', name: 'Pink', price: 200, tier: 'basis', c: '#ff5fa2', desc: 'Knallpink gefärbt.' },
+  { id: 'h_blue', cat: 'hair', name: 'Eisblau', price: 200, tier: 'basis', c: '#4fa3ff', desc: 'Kühles Blau.' },
+  { id: 'h_platin', cat: 'hair', name: 'Platin', price: 400, tier: 'selten', c: '#f1ecd9', desc: 'Fast weiß gebleicht.' },
+  { id: 'h_green', cat: 'hair', name: 'Giftgrün', price: 400, tier: 'selten', c: '#3fd16a', desc: 'Grün wie der Rasen.' },
+
+  { id: 'a_none', cat: 'acc', name: 'Ohne', price: 0, tier: 'basis', kind: 'none', desc: 'Kein Zubehör.' },
+  { id: 'a_band', cat: 'acc', name: 'Stirnband', price: 150, tier: 'basis', kind: 'band', c: '#f1efe8', desc: 'Hält Haare und Schweiß aus dem Gesicht.' },
+  { id: 'a_wrist', cat: 'acc', name: 'Schweißbänder', price: 250, tier: 'basis', kind: 'wrist', c: '#f1efe8', desc: 'An beiden Handgelenken.' },
+  { id: 'a_captain', cat: 'acc', name: 'Kapitänsbinde', price: 600, tier: 'selten', kind: 'captain', c: '#ffd23f', desc: 'Gelbe Binde am linken Arm.' },
+
+  /* Tricks: kommen nach 5 „Perfekt“ in Folge, jeder Trick bringt Bonus-Münzen */
+  { id: 't_around', cat: 'trick', name: 'Weltumrundung', price: 0, tier: 'basis', kind: 'around', c: '#7fd1ff', desc: 'Der Fuß kreist einmal um den Ball.' },
+  { id: 't_rainbow', cat: 'trick', name: 'Regenbogen', price: 500, tier: 'selten', kind: 'rainbow', c: '#ff8ad8', desc: 'Mit der Hacke von hinten über den Kopf nach vorn.' },
+  { id: 't_neck', cat: 'trick', name: 'Nackenstopp', price: 900, tier: 'episch', kind: 'neck', c: '#ffd23f', desc: 'Der Ball bleibt kurz im Nacken liegen.' },
+  { id: 't_spin', cat: 'trick', name: 'Pirouette', price: 1600, tier: 'legende', kind: 'spin', c: '#b48cff', desc: 'Ball hoch, einmal um die eigene Achse drehen, weiter.' },
+
+  /* Jubel nach gewonnenem Spieltag, geschafftem Highlight oder neuem Rekord */
+  { id: 'j_fist', cat: 'cheer', name: 'Faust hoch', price: 0, tier: 'basis', kind: 'fist', c: '#ffd23f', desc: 'Die Faust in die Luft, ein kleiner Sprung.' },
+  { id: 'j_plane', cat: 'cheer', name: 'Flugzeug', price: 300, tier: 'basis', kind: 'plane', c: '#7fd1ff', desc: 'Arme ausbreiten und eine Kurve fliegen.' },
+  { id: 'j_bow', cat: 'cheer', name: 'Verbeugung', price: 400, tier: 'basis', kind: 'bow', c: '#f1efe8', desc: 'Höflich verbeugen, wie nach einer Vorstellung.' },
+  { id: 'j_heart', cat: 'cheer', name: 'Herz-Hände', price: 600, tier: 'selten', kind: 'heart', c: '#ff5f7e', desc: 'Mit den Händen ein Herz über dem Kopf.' },
+  { id: 'j_dance', cat: 'cheer', name: 'Tänzchen', price: 1000, tier: 'episch', kind: 'dance', c: '#3fd16a', desc: 'Hüfte links, Hüfte rechts, Arme im Takt.' },
+  { id: 'j_slide', cat: 'cheer', name: 'Knierutscher', price: 2000, tier: 'legende', kind: 'slide', c: '#ff9b4f', desc: 'Auf die Knie, Arme weit auf.' },
+
+  /* Nur über Trophäen zu haben, nicht käuflich */
+  { id: 's_gold', cat: 'shoes', name: 'Goldener Schuh', price: 0, trophy: 'rec100', tier: 'legende', c: '#e8b931', a: '#fff3c4', shine: true, desc: 'Für eine Serie von 100 Kontakten.' },
+  { id: 'b_star', cat: 'ball', name: 'Sternenball', price: 0, trophy: 'stars_all', tier: 'legende', base: '#1b1f33', patch: '#ffd23f', glow: '#ffd23f', desc: 'Für alle Sterne der Karriere.' },
+  { id: 'k_champ', cat: 'kit', name: 'Meister-Trikot', price: 0, trophy: 'final', tier: 'legende', pattern: 'gold', c2: '#e8b931', desc: 'Für den Sieg im Pokalspiel der Final-Arena.' },
+  { id: 'j_cup', cat: 'cheer', name: 'Pokal stemmen', price: 0, trophy: 'daily7', tier: 'episch', kind: 'cup', c: '#e8b931', desc: 'Für 7 geschaffte Tages-Challenges.' },
+  { id: 'h_brain', cat: 'hair', name: 'Neon-Denker', price: 0, trophy: 'train7', tier: 'episch', c: '#b06bff', desc: 'Leuchtlila für 7 Tage Kopftraining in Folge.' }
+];
+/* ================= Trophäen =================
+   Erfolge ohne Druck: nichts verfällt, nichts muss täglich erledigt werden. */
+const TROPHIES = [
+  { id: 'streak10', g: 'Serie', name: 'Warmgespielt', desc: '10 Kontakte in Serie' },
+  { id: 'streak25', g: 'Serie', name: 'Ballgefühl', desc: '25 Kontakte in Serie' },
+  { id: 'streak50', g: 'Serie', name: 'Klebefuß', desc: '50 Kontakte in Serie' },
+  { id: 'rec100', g: 'Serie', name: 'Hundert!', desc: '100 Kontakte in Serie', reward: 's_gold' },
+  { id: 'head10', g: 'Serie', name: 'Kopfballstark', desc: '10 Kopfbälle in einem Lauf' },
+  { id: 'trick1', g: 'Tricks', name: 'Erster Trick', desc: 'Einen Trick zeigen (5-mal Perfekt in Folge)' },
+  { id: 'tricks25', g: 'Tricks', name: 'Trickkiste', desc: '25 Tricks insgesamt' },
+  { id: 'tricks100', g: 'Tricks', name: 'Zauberfuß', desc: '100 Tricks insgesamt' },
+  { id: 'md1', g: 'Karriere', name: 'Erster Sieg', desc: 'Einen Spieltag gewinnen' },
+  { id: 'clean5', g: 'Karriere', name: 'Ohne Netz', desc: '5 Spieltage ohne Rettung gewinnen' },
+  { id: 'three10', g: 'Karriere', name: 'Sternensammler', desc: '10 Spieltage mit 3 Sternen' },
+  { id: 'stars50', g: 'Karriere', name: '50 Sterne', desc: '50 Sterne in der Karriere' },
+  { id: 'stars100', g: 'Karriere', name: '100 Sterne', desc: '100 Sterne in der Karriere' },
+  { id: 'stars_all', g: 'Karriere', name: 'Alle Sterne', desc: 'Alle Sterne aller Kulissen', reward: 'b_star' },
+  { id: 'stage0', g: 'Kulissen', name: 'Bolzplatz-König', desc: 'Alle Spieltage am Bolzplatz gewonnen' },
+  { id: 'stage1', g: 'Kulissen', name: 'Waldläufer', desc: 'Alle Spieltage am Waldrand gewonnen' },
+  { id: 'stage2', g: 'Kulissen', name: 'Flutlicht-Held', desc: 'Alle Spieltage im Stadion gewonnen' },
+  { id: 'stage3', g: 'Kulissen', name: 'Regenspieler', desc: 'Alle Spieltage im Nationalstadion gewonnen' },
+  { id: 'stage4', g: 'Kulissen', name: 'Finalist', desc: 'Alle Spieltage in der Final-Arena gewonnen' },
+  { id: 'final', g: 'Kulissen', name: 'Meister', desc: 'Das Pokalspiel der Final-Arena gewinnen', reward: 'k_champ' },
+  { id: 'venues', g: 'Kulissen', name: 'Weltenbummler', desc: 'In allen fünf Kulissen gespielt' },
+  { id: 'hl1', g: 'Highlights', name: 'Showtime', desc: 'Ein Highlight schaffen' },
+  { id: 'hl_all', g: 'Highlights', name: 'Alleskönner', desc: 'Alle fünf Highlights schaffen' },
+  { id: 'hl3', g: 'Highlights', name: 'Perfekte Show', desc: 'Ein Highlight mit 3 Sternen' },
+  { id: 'games', g: 'Mini-Spiele', name: 'Neugierig', desc: 'Alle 16 Mini-Spiele gespielt' },
+  { id: 'train1', g: 'Kopftraining', name: 'Erste Einheit', desc: 'Ein Kopftraining abschließen' },
+  { id: 'train7', g: 'Kopftraining', name: 'Wochenserie', desc: '7 Tage in Folge trainieren', reward: 'h_brain' },
+  { id: 'train30', g: 'Kopftraining', name: 'Trainingsweltmeister', desc: '30 Kopftrainings abschließen' },
+  { id: 'skill5', g: 'Kopftraining', name: 'Rundum stark', desc: 'Alle Fähigkeiten auf Stufe 5' },
+  { id: 'skill10', g: 'Kopftraining', name: 'Kopfmonster', desc: 'Eine Fähigkeit auf Stufe 10' },
+  { id: 'daily1', g: 'Tages-Challenge', name: 'Heute dabei', desc: 'Eine Tages-Challenge schaffen' },
+  { id: 'daily7', g: 'Tages-Challenge', name: 'Sieben Tage', desc: '7 Tages-Challenges schaffen (egal wann)', reward: 'j_cup' },
+  { id: 'daily30', g: 'Tages-Challenge', name: 'Dauerbrenner', desc: '30 Tages-Challenges schaffen' },
+  { id: 'buy1', g: 'Kabine', name: 'Shopping', desc: 'Etwas in der Kabine kaufen' },
+  { id: 'items10', g: 'Kabine', name: 'Voller Spind', desc: '10 Sachen in der Kabine besitzen' },
+  { id: 'items25', g: 'Kabine', name: 'Sammler', desc: '25 Sachen in der Kabine besitzen' },
+  { id: 'coins1k', g: 'Kabine', name: 'Sparschwein', desc: '1.000 Münzen erspielt' },
+  { id: 'coins10k', g: 'Kabine', name: 'Schatzkiste', desc: '10.000 Münzen erspielt' }
+];
+const ITEM = Object.fromEntries(SHOP.map((i) => [i.id, i]));
+const DEFAULT_EQUIP = { shoes: 's_classic', ball: 'b_classic', kit: 'k_plain', hair: 'h_none', acc: 'a_none', trick: 't_around', cheer: 'j_fist' };
