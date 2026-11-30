@@ -1,0 +1,312 @@
+/* KickMind – Ablauftest im echten Browser (läuft in beiden Workflows)
+   Vorher im Repo-Ordner: python3 -m http.server 8765
+   Dann:                  node smoketest.js
+   Prüft Start (Deutsch und Englisch), Anleitung, alle Mini-Spiele und
+   Highlights, Spieltag gewinnen und verlieren, Tages-Challenge, Trophäen,
+   Kabine, Vollversion in der App (gesperrt, Kaufseite, Elternfrage),
+   Elternbereich, Spielstand-Code, Zurück-Taste, Pause beim App-Wechsel,
+   Layout auf kleinen Displays, Rechtstexte und Namen ohne Code-Ausführung. */
+"use strict";
+const fs = require("fs");
+const { chromium } = require("playwright");
+
+const ROOT = process.env.BASE || "http://localhost:8765";
+const APP = ROOT + "/www/index.html";
+const SHOTS = "smoketest-shots";
+let fehler = 0;
+const ok = (c, m) => { if (c) console.log("✓ " + m); else { fehler++; console.error("✗ " + m); } };
+
+(async () => {
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+  const errors = [];
+  const watch = page => {
+    page.on("pageerror", e => errors.push(String(e)));
+    page.on("console", m => { if (m.type() === "error" && !/cordova\.js|404|Failed to load resource|WebGL|GPU stall/.test(m.text())) errors.push(m.text()); });
+    page.on("dialog", d => { errors.push("Browser-Dialog: " + d.message()); d.dismiss(); });
+  };
+  const open = async (opts = {}) => {
+    const ctx = await browser.newContext({ viewport: opts.viewport || { width: 390, height: 844 }, locale: opts.locale || "de-DE" });
+    if (opts.app) await ctx.addInitScript(() => { window.cordova = { platformId: "android" }; }); // App-Hülle ohne Store
+    const page = await ctx.newPage(); watch(page);
+    await page.goto(APP);
+    await page.evaluate(save => { localStorage.clear(); if (save) localStorage.setItem("kickmind.save", JSON.stringify(save)); }, opts.save || null);
+    await page.goto(APP); await page.waitForTimeout(600);
+    return { ctx, page };
+  };
+  const noOverflow = async (page, label) => {
+    const w = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    ok(w <= 0, `${label}: kein waagerechtes Scrollen (${w}px)`);
+  };
+  const vis = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); return !!e && !e.hidden && e.getClientRects().length > 0; }, sel);
+  const txt = (page, sel) => page.evaluate(s => (document.querySelector(s) || {}).textContent || "", sel);
+  /* Ganzen Spieltag über die Spiel-Schnittstelle gewinnen (jede Runde: Treffer, dann geschafft) */
+  const winRun = page => page.evaluate(async () => {
+    for (let r = 0; r < 12 && G.mode === "match" && (G.state === "intro" || G.state === "play"); r++) {
+      if (G.state === "intro") beginPlay();
+      for (let i = 0; i < 4 && G.state === "play"; i++) api.hit(0.9);
+      if (G.state === "play") api.complete();
+      await new Promise(res => setTimeout(res, 30));
+    }
+    return G.state;
+  });
+
+  /* ---------- Erster Start, Anleitung ---------- */
+  {
+    const { ctx, page } = await open();
+    ok(await page.evaluate(() => LANG) === "de", "Deutsch bei deutschem Gerät");
+    ok((await txt(page, "#btn-start")).includes("Anpfiff"), "Startseite: Anpfiff sichtbar");
+    ok(await vis(page, "#daily-card") && /Mini-Spiele/.test(await txt(page, "#daily-sub")), "Tages-Challenge auf der Startseite");
+    await page.screenshot({ path: `${SHOTS}/01-start.png` });
+    await noOverflow(page, "Startseite");
+    await page.click("#btn-start"); await page.waitForTimeout(300);
+    ok(await vis(page, "#coach"), "Erster Anpfiff zeigt die Anleitung");
+    const steps = await page.evaluate(() => COACH.length);
+    for (let i = 0; i < steps; i++) await page.click("#coach-next");
+    ok(!(await vis(page, "#coach")) && await page.evaluate(() => G.state === "intro" && S.tutorialDone), "Nach der Anleitung startet Spieltag 1");
+    ok(await page.evaluate(() => G.match && G.match.m === 0 && G.match.rounds === 3), "Spieltag 1 hat 3 Mini-Spiele");
+    ok(await winRun(page) === "won", "Spieltag gewonnen, wenn alle Mini-Spiele geschafft sind");
+    await page.waitForTimeout(2700);
+    ok(await vis(page, "#over") && /gewonnen/i.test(await txt(page, "#t-over")), "Ergebnis zeigt „Spieltag gewonnen“");
+    ok(await page.evaluate(() => S.career.s0m0 === 3 && S.trophies.md1), "3 Sterne gespeichert, Trophäe „Erster Sieg“");
+    ok((await txt(page, "#btn-next")).includes("Nächster Spieltag"), "Weiter bietet den nächsten Spieltag an");
+    await page.screenshot({ path: `${SHOTS}/02-gewonnen.png` });
+    /* verlieren */
+    await page.click("#btn-next"); await page.waitForTimeout(200);
+    await page.evaluate(() => { beginPlay(); api.complete(); });
+    await page.waitForTimeout(100);
+    await page.evaluate(() => { beginPlay(); api.error("Ball verpasst"); api.error("Ball verpasst"); });
+    await page.waitForTimeout(2600);
+    ok(await page.evaluate(() => G.state === "over") && /1 von 3/.test(await txt(page, "#over-next")), "Verloren nach 1 von 3 Mini-Spielen, mit Hinweis");
+    /* Pause beim App-Wechsel */
+    await page.click("#btn-again"); await page.waitForTimeout(150);
+    await page.evaluate(() => beginPlay());
+    await page.evaluate(() => document.dispatchEvent(new Event("pause")));
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    ok(await page.evaluate(() => G.state === "paused"), "Spiel pausiert beim App-Wechsel");
+    await page.keyboard.press("Escape");
+    ok(await page.evaluate(() => G.state === "play"), "Zurück setzt die Pause fort");
+    await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+    await ctx.close();
+  }
+
+  /* ---------- Alle Mini-Spiele und Highlights laufen ---------- */
+  {
+    const { ctx, page } = await open({ save: { tutorialDone: true } });
+    const res = await page.evaluate(async () => {
+      const out = [];
+      for (let gi = 0; gi < GAMES.length; gi++) for (const lvl of [0, 9]) {
+        startRun({ mode: "free", st: 0 }); G.state = "play"; ui.intro.hidden = true; ui.play.innerHTML = "";
+        const mg = G.mg = GAMES[gi].make(ui.play, lvl, api);
+        for (let i = 0; i < 240 && G.mg === mg; i++) { mg.update(1 / 30); if (i % 17 === 0 && mg.onDown) { const r = ui.play.getBoundingClientRect(); mg.onDown(r.width / 2, r.height / 2, { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 1 }); if (mg.onUp) mg.onUp({ pointerId: 1 }); } }
+        out.push(typeof mg.progress() === "string" && mg.timer().total > 0);
+        endMiniGame(); G.state = "menu";
+      }
+      for (let h = 0; h < HIGHLIGHTS.length; h++) {
+        startRun({ mode: "free", st: 0 }); G.state = "play"; G.mode = "highlight"; G.hl = HIGHLIGHTS[h]; ui.play.innerHTML = "";
+        const mg = G.mg = HL_MAKE[G.hl.kind](ui.play, G.hl, api);
+        for (let i = 0; i < 200 && G.mg === mg; i++) mg.update(1 / 30);
+        out.push(true); endMiniGame(); G.state = "menu";
+      }
+      return out;
+    });
+    ok(res.length === 37 && res.every(Boolean), "Alle 16 Mini-Spiele (leicht und schwer) und 5 Highlights laufen ohne Fehler");
+    await ctx.close();
+  }
+
+  /* ---------- Kopftraining, Kopf-Profil, Zwei-Hand-Modus ---------- */
+  {
+    const { ctx, page } = await open({ save: { tutorialDone: true } });
+    ok(await vis(page, "#train-card") && /Übungen/.test(await txt(page, "#train-sub")) && /Fokus/.test(await txt(page, "#train-focus")), "Kopftraining auf der Startseite");
+    await page.click("#btn-train"); await page.waitForTimeout(200);
+    const plan = await page.evaluate(() => ({ mode: G.mode, n: G.match.rounds, games: G.match.games, rescue: ui.rescue.hidden, skills: G.match.games.map(g => GAMES[g].skill) }));
+    ok(plan.mode === "training" && plan.n === 6 && new Set(plan.games).size === 6 && plan.rescue, "Kopftraining: 6 verschiedene Übungen, keine Rettung");
+    const train = await page.evaluate(async () => {
+      const wait = (ms) => new Promise(r => setTimeout(r, ms));
+      const log = [];
+      for (let r = 0; r < 6; r++) {
+        for (let k = 0; k < 40 && G.state !== "intro"; k++) await wait(50);
+        beginPlay();
+        if (r === 1) { api.error("Test"); log.push(G.state); }          // Fehler: nur diese Übung ist vorbei
+        else if (r === 2) { api.timeout(); }
+        else { for (let i = 0; i < 3; i++) api.hit(0.9); api.complete(); }
+        await wait(30);
+      }
+      for (let k = 0; k < 40 && ui.over.hidden; k++) await wait(100);
+      return { state: G.state, log, title: $("#t-over").textContent, reason: $("#over-reason").textContent, crit: $("#over-crit").textContent, coins: $("#over-coins").textContent, count: S.train.count, streak: S.train.streak, hist: S.hist.length, lv: SKILL_IDS.map(k => S.skills[k].lvl), troph: !!S.trophies.train1 };
+    });
+    ok(train.log[0] === "between" && train.state === "won", "Kopftraining: Fehler beendet nur die Übung, Training läuft weiter");
+    ok(/Kopftraining geschafft/.test(train.title) && /4 von 6 Übungen/.test(train.reason) && /Stufe/.test(train.crit), "Kopftraining: Ergebnis mit Stufen je Fähigkeit");
+    ok(/Kopftraining heute/.test(train.coins) && train.count === 1 && train.streak === 1 && train.hist === 1 && train.troph, "Kopftraining: Münzen, Serie, Verlauf und Trophäe");
+    ok(train.lv.some(v => v > 0), "Kopftraining: Stufen steigen nach geschafften Übungen");
+    await page.screenshot({ path: `${SHOTS}/08-training-ergebnis.png` });
+    const again = await page.evaluate(async () => { startRun({ mode: "training" }); for (let r = 0; r < 6; r++) { for (let k = 0; k < 40 && G.state !== "intro"; k++) await new Promise(x => setTimeout(x, 50)); beginPlay(); api.hit(0.9); api.complete(); await new Promise(x => setTimeout(x, 30)); } for (let k = 0; k < 40 && ui.over.hidden; k++) await new Promise(x => setTimeout(x, 100)); return { coins: $("#over-coins").textContent, count: S.train.count, streak: S.train.streak }; });
+    ok(!/Kopftraining heute/.test(again.coins) && again.count === 2 && again.streak === 1, "Zweites Training am selben Tag: keine Extra-Münzen, Serie bleibt");
+    const streak = await page.evaluate(async () => {
+      const y = new Date(Date.now() - 86400000); S.train.date = todayStr(y); S.train.streak = 6;
+      startRun({ mode: "training" }); for (let r = 0; r < 6; r++) { for (let k = 0; k < 40 && G.state !== "intro"; k++) await new Promise(x => setTimeout(x, 50)); beginPlay(); api.hit(0.9); api.complete(); await new Promise(x => setTimeout(x, 30)); }
+      for (let k = 0; k < 40 && ui.over.hidden; k++) await new Promise(x => setTimeout(x, 100));
+      return { streak: S.train.streak, t7: !!S.trophies.train7, item: S.owned.includes("h_brain") };
+    });
+    ok(streak.streak === 7 && streak.t7 && streak.item, "7 Tage in Folge: Trophäe Wochenserie mit Belohnung");
+    // Profil mit Wochenrückblick (alter Stand, Reaktionszeiten)
+    await page.evaluate(() => {
+      $("#btn-menu").click();
+      const d = (n) => todayStr(new Date(Date.now() - n * 86400000));
+      S.hist = [{ d: d(9), s: [0, 0, 0, 0, 0, 0], rt: 520, rtn: 20 }, { d: d(2), s: [1, 1, 1, 1, 1, 1], rt: 450, rtn: 20 }, ...S.hist.filter(e => e.d === todayStr())];
+      S.skills.reaktion.lvl = 3.4; histToday(); persist(); renderStart();
+    });
+    await page.click("#btn-profile"); await page.waitForTimeout(200);
+    const prof = await page.evaluate(() => ({ vis: !$("#profile").hidden, items: $("#prof-list").children.length, radar: !!$("#prof-radar svg"), legend: !$("#prof-legend").hidden, week: $("#prof-week").textContent }));
+    ok(prof.vis && prof.items === 6 && prof.radar && prof.legend, "Kopf-Profil: Netzdiagramm, 6 Fähigkeiten, Vergleich mit letzter Woche");
+    ok(/Reaktion: 3 Stufen höher/.test(prof.week) && /% schneller/.test(prof.week), "Wochenrückblick: Stufen und Reaktionszeit " + prof.week.slice(0, 80));
+    await page.screenshot({ path: `${SHOTS}/09-profil.png`, fullPage: false });
+    await noOverflow(page, "Kopf-Profil");
+    await page.keyboard.press("Escape"); ok(await page.evaluate(() => $("#profile").hidden), "Zurück schließt das Kopf-Profil");
+    // Reaktionszeit aus dem Schiri-Pfiff landet im Verlauf
+    const rt = await page.evaluate(async () => { startRun({ mode: "free", st: 0 }); beginPlay(); const before = histToday().rtn; api.rt(400); api.rt(380); gameOver("Test", true); return histToday().rtn - before; });
+    ok(rt === 2, "Reaktionszeiten werden für den Wochenrückblick gespeichert");
+    // Zwei-Hand-Modus
+    await page.evaluate(() => { $("#btn-menu").click(); openSettings(); });
+    await page.click('#set-twohand button[data-v="1"]');
+    const two = await page.evaluate(() => { closeSettings(); startRun({ mode: "free", st: 0 }); G.round = 0; beginPlay(); for (let i = 0; i < 30; i++) G.mg.update(1 / 30); const r = { on: S.settings.twoHand, line: !!ui.play.querySelector(".half-line"), balls: ui.play.querySelectorAll(".target").length }; gameOver("Test", true); return r; });
+    ok(two.on && two.line && two.balls >= 2, "Zwei-Hand-Modus: Mittellinie und Bälle paarweise");
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await open({ locale: "en-GB", save: { tutorialDone: true, hist: [{ d: "2026-01-01", s: [1, 1, 1, 1, 1, 1], rt: 500, rtn: 5 }] } });
+    await page.click("#btn-profile"); await page.waitForTimeout(200);
+    const leftover = await page.evaluate(() => { const rx = /\b(und|nicht|Stufe|Tage|Fähigkeit\w*|Übung\w*|Kopf\w*)\b|[äöüß]/; const out = []; for (const sel of ["#train-card", "#profile"]) { const tw = document.createTreeWalker($(sel), NodeFilter.SHOW_TEXT); let n; while ((n = tw.nextNode())) { const t = n.data.trim(); if (t && rx.test(t)) out.push(t.slice(0, 50)); } } return out; });
+    ok(!leftover.length, "Englisch: Kopftraining und Profil ohne deutsche Reste " + leftover.slice(0, 5).join(" | "));
+    await ctx.close();
+  }
+
+  /* ---------- Tages-Challenge, Trophäen, Kabine ---------- */
+  {
+    const { ctx, page } = await open({ save: { tutorialDone: true, coins: 5000 } });
+    await page.click("#btn-daily"); await page.waitForTimeout(200);
+    ok(await page.evaluate(() => G.daily && G.match.rounds === 4), "Tages-Challenge startet mit 4 Mini-Spielen");
+    ok(await winRun(page) === "won", "Tages-Challenge geschafft");
+    await page.waitForTimeout(2700);
+    ok(await page.evaluate(() => S.daily.count === 1 && S.daily.date === todayStr() && S.trophies.daily1), "Tag gezählt, Trophäe „Heute dabei“");
+    ok(/Tages-Challenge/.test(await txt(page, "#over-coins")) && await page.evaluate(() => $("#btn-next").hidden), "40 Münzen für die Tages-Challenge, kein „Weiter“");
+    const coins = await page.evaluate(() => S.coins);
+    await page.click("#btn-again"); await page.waitForTimeout(100); await winRun(page); await page.waitForTimeout(2700);
+    ok(await page.evaluate(() => S.daily.count === 1) && !/Tages-Challenge/.test(await txt(page, "#over-coins")), "Zweiter Lauf am selben Tag zählt nicht doppelt");
+    ok(await page.evaluate(() => { const a = dailyDef("2026-12-24"), b = dailyDef("2026-12-24"), c = dailyDef("2026-12-25"); return JSON.stringify(a) === JSON.stringify(b) && (a.st !== c.st || a.games.join() !== c.games.join()); }), "Tages-Challenge: gleicher Tag gleich, anderer Tag anders");
+    void coins;
+    await page.evaluate(() => { $("#btn-menu").click(); });
+    await page.click("#btn-trophies"); await page.waitForTimeout(150);
+    ok(/von 38 Trophäen/.test(await txt(page, "#tro-count")) && await page.evaluate(() => document.querySelectorAll("#tro-list li.on").length >= 2), "Trophäenschrank zeigt geschaffte Trophäen");
+    await page.screenshot({ path: `${SHOTS}/03-trophaeen.png` });
+    await page.click("#tro-close");
+    await page.click("#btn-shop"); await page.waitForTimeout(400);
+    await page.click('#shop-cats button[data-c="cheer"]');
+    await page.click('.item[data-id="j_cup"]');
+    ok(await page.isDisabled("#btn-buy") && /Trophäe/.test(await txt(page, "#btn-buy")), "Trophäen-Sache ist nicht kaufbar");
+    await page.click('.item[data-id="j_plane"]'); await page.click("#btn-buy");
+    ok(/bestätigen/.test(await txt(page, "#btn-buy")), "Kauf braucht eine Bestätigung");
+    await page.click("#btn-buy");
+    ok(await page.evaluate(() => S.owned.includes("j_plane") && S.equip.cheer === "j_plane" && S.trophies.buy1), "Jubel gekauft, angelegt, Trophäe „Shopping“");
+    await page.screenshot({ path: `${SHOTS}/04-kabine.png` });
+    await noOverflow(page, "Kabine");
+    await page.keyboard.press("Escape");
+    ok(await vis(page, "#screen-start"), "Zurück schließt die Kabine");
+    await ctx.close();
+  }
+
+  /* ---------- In der App: Vollversion gesperrt, Kaufseite, Elternfrage ---------- */
+  {
+    const career = {}; for (let st = 0; st < 2; st++) for (let m = 0; m < 8; m++) career[`s${st}m${m}`] = 3; career.s0h = 3; career.s1h = 3;
+    const { ctx, page } = await open({ app: true, save: { tutorialDone: true, career } });
+    ok(await page.evaluate(() => inApp() && !isFull() && proLocked(2) && !stageUnlocked(2) && stageUnlocked(1)), "App ohne Kauf: Stadien gesperrt, Waldrand offen");
+    ok((await txt(page, "#btn-daily")).includes("Vollversion"), "Tages-Challenge verweist auf die Vollversion");
+    await page.evaluate(() => { S.uiStage = 2; renderStart(); });
+    ok(/Vollversion/.test(await txt(page, "#stage-note")), "Gesperrte Kulisse erklärt die Vollversion");
+    await page.click("#btn-start"); await page.waitForTimeout(150);
+    ok(await vis(page, "#paywall") && await page.isDisabled("#pw-buy"), "Kaufseite öffnet; ohne Store ist Kaufen gesperrt");
+    await page.screenshot({ path: `${SHOTS}/05-vollversion.png` });
+    await page.evaluate(() => { iap.ready = true; renderPaywall(); });
+    await page.click("#pw-buy"); await page.waitForTimeout(100);
+    ok(await vis(page, "#gate"), "Vor dem Kauf kommt die Elternfrage");
+    await page.fill("#gate-in", "1"); await page.click("#gate-ok");
+    ok(await vis(page, "#gate") && /stimmt/.test(await txt(page, "#gate-msg")), "Falsche Antwort hält auf");
+    await page.click("#gate-no");
+    ok(!(await vis(page, "#gate")), "Elternfrage lässt sich abbrechen");
+    await page.evaluate(() => setFull());
+    ok(await page.evaluate(() => S.full && stageUnlocked(2) && isFull()), "Nach dem Kauf sind die Stadien offen");
+    await page.evaluate(() => closePaywall());
+    await page.evaluate(() => { S.full = false; persist(); });
+    await page.click("#btn-settings");
+    ok(await page.evaluate(() => $("#set-webfull-row").hidden), "In der App kein Test-Schalter für die Vollversion");
+    await page.click("#set-parent");
+    const a = await page.evaluate(() => gateAns); await page.fill("#gate-in", String(a)); await page.click("#gate-ok");
+    ok(await vis(page, "#set-parent-box"), "Elternbereich öffnet nach richtiger Antwort");
+    await page.click('#set-nobuy button[data-v="1"]');
+    ok(await page.evaluate(() => S.settings.noBuy) && !(await vis(page, "#set-full")), "Kaufknöpfe ausgeblendet");
+    await page.click("#set-close");
+    await page.evaluate(() => openPaywall());
+    ok(!(await vis(page, "#pw-buy")) && /ausgeschaltet/.test(await txt(page, "#pw-msg")), "Kaufseite ohne Kaufknopf, wenn Eltern Käufe ausschalten");
+    await page.evaluate(() => closePaywall());
+    /* Zurück-Taste */
+    await page.evaluate(() => { document.dispatchEvent(new Event("deviceready")); openSettings(); document.dispatchEvent(new Event("backbutton")); });
+    ok(!(await vis(page, "#settings")), "Zurück-Taste schließt die Einstellungen");
+    await page.evaluate(() => document.dispatchEvent(new Event("backbutton")));
+    ok(/noch einmal/.test(await txt(page, "#toast")), "Auf der Startseite: Hinweis vor dem Beenden");
+    await ctx.close();
+  }
+
+  /* ---------- Spielstand-Code und Namen ---------- */
+  {
+    const { ctx, page } = await open({ save: { tutorialDone: true, coins: 777, player: { name: "<img src=x onerror=alert(1)>" } } });
+    ok(await page.evaluate(() => !/[<>]/.test(player.name)), "Spielername ohne spitze Klammern");
+    await page.click("#btn-settings"); await page.click("#set-export");
+    const code = await page.evaluate(() => $("#set-code-out").value);
+    ok(/^KM1-/.test(code), "Sicherungs-Code wird angezeigt");
+    await page.click("#set-reset"); await page.click("#set-reset-yes");
+    ok(await page.evaluate(() => S.coins === 0), "Neu anfangen löscht den Stand");
+    await page.fill("#set-code-in", code); await page.click("#set-import");
+    ok(await page.evaluate(() => S.coins === 777), "Code stellt den Stand wieder her");
+    await page.fill("#set-code-in", "KM1-kaputt"); await page.click("#set-import");
+    ok(/Code/.test(await txt(page, "#set-msg")) && await page.evaluate(() => S.coins === 777), "Kaputter Code ändert nichts");
+    for (const [sel, file] of [["#lnk-imp", "impressum.html"], ["#lnk-dat", "datenschutz.html"], ["#lnk-lic", "lizenzen.html"]]) ok((await page.getAttribute(sel, "href")) === file, `Link auf ${file}`);
+    await page.click("#lnk-dat"); await page.waitForTimeout(300);
+    ok(/Datenschutzerklärung/.test(await page.textContent("h1")), "Datenschutz öffnet in der App");
+    await page.click("a.back"); await page.waitForTimeout(600);
+    ok(await page.evaluate(() => typeof S === "object" && S.coins === 777), "Zurück führt in die App, Stand bleibt");
+    await ctx.close();
+  }
+
+  /* ---------- Englisch und kleine Displays ---------- */
+  for (const [w, h, loc] of [[360, 740, "en-GB"], [320, 568, "de-DE"], [768, 1024, "en-US"]]) {
+    const { ctx, page } = await open({ viewport: { width: w, height: h }, locale: loc, save: { tutorialDone: true } });
+    const en = loc.startsWith("en");
+    ok(await page.evaluate(() => LANG) === (en ? "en" : "de"), `${w}px: Sprache ${en ? "Englisch" : "Deutsch"} automatisch`);
+    if (en) ok((await txt(page, "#btn-start")).includes("Kick-off") && (await txt(page, "#t-daily")).includes("Daily"), "Englische Startseite");
+    await noOverflow(page, `${w}px Startseite`);
+    await page.screenshot({ path: `${SHOTS}/06-start-${w}.png` });
+    await page.click("#btn-start"); await page.waitForTimeout(400);
+    await noOverflow(page, `${w}px Spiel`);
+    await page.evaluate(() => beginPlay()); await page.waitForTimeout(300);
+    const pb = await page.evaluate(() => { const r = ui.play.getBoundingClientRect(); return [r.width, r.height]; });
+    ok(pb[0] >= 280 && pb[1] >= 180, `${w}px: Spielfläche groß genug (${Math.round(pb[0])}×${Math.round(pb[1])})`);
+    await page.screenshot({ path: `${SHOTS}/07-spiel-${w}.png` });
+    if (en) {
+      const leftover = await page.evaluate(() => { const rx = /\b(und|nicht|Spieltag|Münzen|Runde|Tippe|Sterne)\b|[äöüß]/; const out = []; const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = tw.nextNode())) { if (n.parentElement.closest("script,style,textarea")) continue; const t = n.data.trim(); if (t && rx.test(t) && !/Deutsch/.test(t)) out.push(t.slice(0, 50)); } return out; });
+      ok(!leftover.length, "Englisch: keine deutschen Reste im Spiel " + leftover.slice(0, 5).join(" | "));
+    }
+    await ctx.close();
+  }
+  /* Sprache umschalten */
+  {
+    const { ctx, page } = await open({ save: { tutorialDone: true } });
+    await page.click("#btn-settings"); await page.click('#set-lang button[data-v="en"]'); await page.waitForTimeout(800);
+    ok(await page.evaluate(() => LANG === "en" && S.settings.lang === "en") && (await txt(page, "#btn-start")).includes("Kick-off"), "Sprache auf Englisch umgestellt und gespeichert");
+    await ctx.close();
+  }
+
+  ok(errors.length === 0, "Keine Fehler in der Konsole" + (errors.length ? ":\n  " + errors.join("\n  ") : ""));
+  await browser.close();
+  console.log(fehler ? `\n${fehler} Fehler` : "\nAlles in Ordnung");
+  process.exit(fehler ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

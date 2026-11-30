@@ -1,0 +1,16 @@
+{
+  "name": "kickmind",
+  "private": true,
+  "description": "Prüfwerkzeuge für KickMind. Die App selbst braucht keine Pakete und keinen Build-Schritt.",
+  "scripts": {
+    "validate": "node validate.js",
+    "test": "node smoketest.js",
+    "start": "python3 -m http.server 8765",
+    "prototype": "python3 tools/make-prototype.py",
+    "legal": "python3 tools/make-legal.py",
+    "icons": "python3 make-icons.py"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
