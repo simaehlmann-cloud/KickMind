@@ -1,0 +1,372 @@
+name: Build KickMind (iOS)
+
+# Aufbau wie bei SneakPlay: Prüfkette auf Linux, Build auf macOS, Upload nach
+# App Store Connect (TestFlight) nur bei manuellem Start ("Run workflow").
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  # macOS-Läufer werden je Minute zehnfach abgerechnet – ein Fehler soll auf
+  # dem günstigen Linux-Läufer auffallen, bevor der teure überhaupt startet.
+  pruefungen:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v5
+
+      - name: Node einrichten
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Prüfwerkzeuge installieren
+        run: |
+          set -e
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Prüfungen
+        run: |
+          set -e
+          node validate.js
+          python3 -m http.server 8765 > /dev/null 2>&1 &
+          sleep 2
+          node smoketest.js
+
+  build:
+    needs: pruefungen
+    # Festgepinnt, nicht macos-latest: "latest" wandert ohne Vorwarnung auf
+    # eine neue Xcode-Fassung.
+    runs-on: macos-26
+
+    env:
+      APP_ID: de.kickmind.app
+      APP_NAME: KickMind
+      CORDOVA_CLI: '13.0.0'
+      CORDOVA_IOS: '8.1.1'
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v5
+
+      - name: Node einrichten
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      # Uploads werden nur mit hinreichend neuem SDK angenommen. Diese Zeile
+      # ist der Ort, an dem das jährlich nachgezogen wird.
+      - name: Xcode auswählen
+        run: |
+          set -e
+          ls /Applications | grep -i '^Xcode' || true
+          APP=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$APP" ] || { echo "Kein Xcode 26 auf diesem Läufer gefunden."; exit 1; }
+          sudo xcode-select -switch "$APP"
+          xcodebuild -version
+
+      # Icons werden hier neu erzeugt: so ist sicher, dass sie keinen
+      # Alphakanal tragen (Transparenz wird beim Upload abgelehnt).
+      - name: Icons und Startbild erzeugen
+        run: |
+          set -e
+          python3 -m pip install --quiet --break-system-packages Pillow || pip3 install --quiet Pillow
+          python3 make-icons.py
+          python3 - <<'PY'
+          from PIL import Image
+          im = Image.open("res/ios/icon-1024.png")
+          assert im.size == (1024, 1024), im.size
+          assert im.mode == "RGB", "icon-1024.png hat einen Alphakanal: " + im.mode
+          print("Store-Icon: 1024×1024, ohne Alphakanal")
+          PY
+
+      - name: Cordova installieren
+        run: npm install -g "cordova@${CORDOVA_CLI}"
+
+      - name: Cordova-Projekt aufbauen
+        run: |
+          set -e
+          cordova create build "$APP_ID" "$APP_NAME"
+          cp config.xml build/config.xml
+
+          # Build-Nummer: Jede hochgeladene Nummer ist bei Apple dauerhaft belegt.
+          # Bei manuellem Start zählt sie deshalb automatisch hoch:
+          # Wert aus der config.xml + laufende Nummer dieses Workflows.
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            BASIS=$(grep -o 'ios-CFBundleVersion="[0-9]*"' config.xml | cut -d'"' -f2)
+            NR=$(( BASIS + ${{ github.run_number }} ))
+            perl -pi -e "s/ios-CFBundleVersion=\"[0-9]*\"/ios-CFBundleVersion=\"$NR\"/" build/config.xml
+            echo "Build-Nummer für diesen Upload: $NR (config.xml $BASIS + Lauf ${{ github.run_number }})"
+          fi
+          mkdir -p build/res/ios build/res/android
+          cp res/ios/* build/res/ios/
+          cp res/android/* build/res/android/
+          cp -r hooks build/hooks
+
+          # Die App steht vollständig in www/ (docs/ ist nur die Pages-Infoseite).
+          rm -rf build/www/*
+          cp -r www/. build/www/
+
+          grep -o 'id="[^"]*"' build/config.xml | head -1
+          grep -o '<name>[^<]*</name>' build/config.xml | head -1
+
+          cd build
+          mkdir -p platforms
+          cordova platform add "ios@${CORDOVA_IOS}"
+          # Vorbereiten löst hooks/ios-orientation.js aus (iPad-Ausrichtungen).
+          cordova prepare ios
+          cordova plugin ls
+
+      # Die config.xml erklärt nur die Absicht. Was Xcode baut, steht in der
+      # erzeugten Info.plist und Projektdatei. Jeder Punkt hier wäre sonst erst
+      # in App Store Connect oder in TestFlight aufgefallen.
+      - name: Erzeugtes Projekt bestätigen
+        working-directory: build
+        run: |
+          set -e
+          PLIST=$(find platforms/ios -maxdepth 3 -name '*-Info.plist' | head -1)
+          [ -n "$PLIST" ] || { echo "::error::Keine Info.plist im erzeugten Projekt gefunden."; exit 1; }
+          PBX=$(find platforms/ios -name project.pbxproj | head -1)
+          echo "--- Info.plist: $PLIST ---"
+
+          holen() {
+            /usr/libexec/PlistBuddy -c "Print :$1" "$PLIST" 2>/dev/null || echo "FEHLT"
+          }
+          # cordova-ios 8 schreibt für Kennung und Versionen nur Xcode-Variablen
+          # in die Plist; die Werte stehen in project.pbxproj.
+          aufloesen() {
+            local wert="$1" schluessel="$2"
+            case "$wert" in
+              FEHLT|*'$('*)
+                if [ -n "$PBX" ]; then
+                  wert=$(grep -m1 -o "$schluessel = [^;]*;" "$PBX" | sed 's/.*= *//; s/;$//; s/^"//; s/"$//')
+                fi
+                [ -n "$wert" ] || wert=FEHLT
+                ;;
+            esac
+            echo "$wert"
+          }
+
+          BUNDLE=$(aufloesen "$(holen CFBundleIdentifier)" PRODUCT_BUNDLE_IDENTIFIER)
+          VERSION=$(aufloesen "$(holen CFBundleShortVersionString)" MARKETING_VERSION)
+          BUILDNR=$(aufloesen "$(holen CFBundleVersion)" CURRENT_PROJECT_VERSION)
+          KRYPTO=$(holen ITSAppUsesNonExemptEncryption)
+
+          SOLL_VERSION=$(grep -o ' version="[^"]*"' config.xml | head -1 | cut -d'"' -f2)
+          SOLL_BUILD=$(grep -o 'ios-CFBundleVersion="[^"]*"' config.xml | cut -d'"' -f2)
+
+          echo "Bundle-ID:        $BUNDLE"
+          echo "Version / Build:  $VERSION / $BUILDNR  (config.xml: $SOLL_VERSION / $SOLL_BUILD)"
+          echo "Export-Erklärung: $KRYPTO"
+
+          FEHLER=0
+          [ "$BUNDLE" = "$APP_ID" ] || { echo "::error::Bundle-ID ist '$BUNDLE', erwartet '$APP_ID'."; FEHLER=1; }
+          [ "$VERSION" = "$SOLL_VERSION" ] || { echo "::error::Version ist '$VERSION', config.xml sagt '$SOLL_VERSION'."; FEHLER=1; }
+          [ "$BUILDNR" = "$SOLL_BUILD" ] || { echo "::error::Build-Nummer ist '$BUILDNR', config.xml sagt '$SOLL_BUILD'."; FEHLER=1; }
+          [ "$KRYPTO" = "false" ] || { echo "::error::ITSAppUsesNonExemptEncryption fehlt – jeder Upload fragt sonst nach."; FEHLER=1; }
+
+          # KickMind nutzt weder Kamera noch Fotos noch Ort. Steht doch ein
+          # solcher Schlüssel in der Plist, hat ein Plugin ihn eingetragen.
+          for K in NSCameraUsageDescription NSPhotoLibraryUsageDescription NSLocationWhenInUseUsageDescription NSMicrophoneUsageDescription NSUserTrackingUsageDescription; do
+            W=$(holen $K)
+            [ "$W" = "FEHLT" ] || { echo "::warning::$K ist gesetzt, obwohl KickMind das nicht nutzt."; }
+          done
+
+          # iPhone und iPad (target-device universal). Der iPad-Upload verlangt
+          # alle vier Ausrichtungen, sonst lehnt App Store Connect ihn ab.
+          if grep -q 'TARGETED_DEVICE_FAMILY = "1,2"' "$PBX"; then
+            echo "Gerätefamilie:    iPhone und iPad"
+          else
+            echo "::error::Das Projekt zielt nicht auf iPhone und iPad. target-device=universal in der config.xml prüfen."; FEHLER=1
+          fi
+          ORI_PHONE=$(/usr/libexec/PlistBuddy -c "Print :UISupportedInterfaceOrientations" "$PLIST" 2>/dev/null | grep -c UIInterfaceOrientation || true)
+          ORI_PAD=$(/usr/libexec/PlistBuddy -c "Print :UISupportedInterfaceOrientations~ipad" "$PLIST" 2>/dev/null | grep -c UIInterfaceOrientation || true)
+          echo "Ausrichtungen:    iPhone $ORI_PHONE, iPad $ORI_PAD"
+          [ "$ORI_PAD" = "4" ] || { echo "::error::iPad braucht alle vier Ausrichtungen (hooks/ios-orientation.js)."; FEHLER=1; }
+          [ "$ORI_PHONE" = "1" ] || { echo "::error::iPhone soll nur hochkant laufen (hooks/ios-orientation.js)."; FEHLER=1; }
+          if /usr/libexec/PlistBuddy -c "Print :UIRequiresFullScreen" "$PLIST" >/dev/null 2>&1; then
+            echo "::warning::UIRequiresFullScreen ist gesetzt – auf dem iPad ohne Split View."
+          fi
+
+          for P in cordova-plugin-purchase cordova-plugin-statusbar; do
+            cordova plugin ls | grep -q "^$P" && echo "Plugin $P installiert" || { echo "::error::Plugin $P fehlt."; FEHLER=1; }
+          done
+          if grep -q 'StoreKit.framework' "$PBX"; then
+            echo "StoreKit:         eingebunden"
+          else
+            echo "::warning::StoreKit.framework nicht in der Projektdatei gefunden – im Build-Protokoll prüfen."
+          fi
+
+          # cordova-ios 8 legt ein eigenes PrivacyInfo.xcprivacy mit leerem
+          # NSPrivacyAccessedAPITypes an. Unseres nennt den Grund CA92.1 und
+          # ersetzt es an Ort und Stelle (zwei Manifeste wären mehrdeutig).
+          MANIFESTE=$(find platforms/ios -name PrivacyInfo.xcprivacy -not -path '*/Plugins/*' | wc -l | tr -d ' ')
+          echo "Privacy-Manifeste der App: $MANIFESTE"
+          if [ "$MANIFESTE" -eq 0 ]; then
+            echo "::error::Kein PrivacyInfo.xcprivacy im Projekt. Der Upload würde zurückgewiesen."
+            FEHLER=1
+          else
+            for M in $(find platforms/ios -name PrivacyInfo.xcprivacy -not -path '*/Plugins/*'); do
+              if ! grep -q '<string>CA92.1</string>' "$M"; then
+                echo "Ersetze mitgeliefertes Manifest: $M"
+                cp ../res/ios/PrivacyInfo.xcprivacy "$M"
+              fi
+              grep -q '<string>CA92.1</string>' "$M" || { echo "::error::$M ohne Zugriffsgrund."; FEHLER=1; }
+            done
+          fi
+          exit $FEHLER
+
+      # Ohne Zertifikat läuft trotzdem ein Build – er beweist, dass der
+      # Quelltext samt Plugins übersetzt. Nur hochladen lässt er sich nicht.
+      - name: Unsigniert bauen (Kompilierbarkeit nachweisen)
+        working-directory: build
+        run: cordova build ios --debug --emulator
+
+      # ---- Signierter Build für den Store ----
+      # Repository-Secrets (Settings -> Secrets and variables -> Actions):
+      #   IOS_CERTIFICATE_P12_BASE64   Distribution-Zertifikat samt Schlüssel (.p12, base64)
+      #                                – dasselbe wie bei SneakPlay ist erlaubt
+      #   IOS_CERTIFICATE_PASSWORD     Passwort dieses .p12
+      #   IOS_PROVISIONING_PROFILE     App-Store-Profil für de.kickmind.app (base64) – NEU
+      #   IOS_TEAM_ID                  optional – sonst aus dem Profil
+      #   IOS_SIGNING_IDENTITY         optional – sonst "Apple Distribution"
+      - name: Signierschlüssel einrichten
+        id: signieren
+        env:
+          ZERT_B64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+          ZERT_PW: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          PROFIL_B64: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+        run: |
+          set -e
+          if [ -z "$ZERT_B64" ] || [ -z "$PROFIL_B64" ]; then
+            echo "vorhanden=false" >> "$GITHUB_OUTPUT"
+            echo "Kein Zertifikat hinterlegt – signierter Build wird übersprungen."
+            exit 0
+          fi
+
+          saeubern() {
+            printf '%s' "$1" | sed '1s/^\xEF\xBB\xBF//' | tr -d ' \t\r\n' | base64 -d
+          }
+          ZERT="$RUNNER_TEMP/dist.p12"
+          PROFIL="$RUNNER_TEMP/profil.mobileprovision"
+          saeubern "$ZERT_B64"   > "$ZERT"
+          saeubern "$PROFIL_B64" > "$PROFIL"
+          [ -s "$ZERT" ]   || { echo "::error::Das Zertifikat ließ sich nicht dekodieren."; exit 1; }
+          [ -s "$PROFIL" ] || { echo "::error::Das Profil ließ sich nicht dekodieren."; exit 1; }
+
+          # Das Profil muss zu KickMind gehören. Ein SneakPlay-Profil würde
+          # sonst erst beim Signieren mit einer schwer lesbaren Meldung scheitern.
+          PROFIL_PLIST=$(security cms -D -i "$PROFIL")
+          PROFIL_APP=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' /dev/stdin <<< "$PROFIL_PLIST")
+          echo "Profil gilt für: $PROFIL_APP"
+          case "$PROFIL_APP" in
+            *".$APP_ID") ;;
+            *) echo "::error::Das Profil gehört zu '$PROFIL_APP', nicht zu $APP_ID. Für KickMind ein eigenes App-Store-Profil anlegen (VEROEFFENTLICHEN.md)."; exit 1 ;;
+          esac
+
+          BUND="$RUNNER_TEMP/signieren.keychain-db"
+          BUND_PW=$(uuidgen)
+          security create-keychain -p "$BUND_PW" "$BUND"
+          security set-keychain-settings -lut 21600 "$BUND"
+          security unlock-keychain -p "$BUND_PW" "$BUND"
+          security import "$ZERT" -P "$ZERT_PW" -A -t cert -f pkcs12 -k "$BUND"
+          # Ohne diese Zeile fragt codesign in einem Dialog – auf einem Läufer
+          # ohne Bildschirm läuft der Build dann in den Zeitablauf.
+          security set-key-partition-list -S apple-tool:,apple: -k "$BUND_PW" "$BUND" > /dev/null
+          security list-keychain -d user -s "$BUND" login.keychain-db
+
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' /dev/stdin <<< "$PROFIL_PLIST")
+          cp "$PROFIL" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          echo "Profil installiert: $UUID"
+
+          rm -f "$ZERT" "$PROFIL"
+          echo "profil_uuid=$UUID" >> "$GITHUB_OUTPUT"
+          echo "profil_team=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' /dev/stdin <<< "$PROFIL_PLIST")" >> "$GITHUB_OUTPUT"
+          echo "vorhanden=true" >> "$GITHUB_OUTPUT"
+
+      - name: Signiert bauen (IPA für den Store)
+        if: steps.signieren.outputs.vorhanden == 'true'
+        working-directory: build
+        env:
+          TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+          IDENTITAET: ${{ secrets.IOS_SIGNING_IDENTITY }}
+          PROFIL_UUID: ${{ steps.signieren.outputs.profil_uuid }}
+          PROFIL_TEAM: ${{ steps.signieren.outputs.profil_team }}
+        run: |
+          set -e
+          # Team-ID und Identität sind optional: Fehlen sie, gelten die Team-ID
+          # aus dem Profil und die allgemeine Identität „Apple Distribution“.
+          TEAM_ID="${TEAM_ID:-$PROFIL_TEAM}"
+          IDENTITAET="${IDENTITAET:-Apple Distribution}"
+          echo "Team-ID: $TEAM_ID · Identität: $IDENTITAET"
+          cat > build.json <<JSON
+          {
+            "ios": {
+              "release": {
+                "codeSignIdentity": "$IDENTITAET",
+                "developmentTeam": "$TEAM_ID",
+                "provisioningProfile": "$PROFIL_UUID",
+                "packageType": "app-store",
+                "automaticProvisioning": false
+              }
+            }
+          }
+          JSON
+          cordova build ios --release --device
+          rm -f build.json
+          IPA=$(find platforms/ios/build -name '*.ipa' | head -1)
+          [ -n "$IPA" ] || { echo "::error::Keine IPA gefunden."; exit 1; }
+          echo "IPA: $IPA"
+
+      - name: IPA hochladen
+        if: steps.signieren.outputs.vorhanden == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: KickMind-ios-ipa
+          path: build/platforms/ios/build/**/*.ipa
+          if-no-files-found: error
+
+      # ---- Upload nach App Store Connect / TestFlight ----
+      # Drei weitere Secrets (dieselben Werte wie bei SneakPlay sind erlaubt,
+      # der Schlüssel gilt für das ganze Konto):
+      #   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8
+      # Nur bei manuellem Start. Die Build-Nummer zählt dabei automatisch hoch
+      # (siehe „Cordova-Projekt aufbauen“), ein Anheben von Hand ist nicht nötig.
+      - name: In App Store Connect hochladen
+        if: steps.signieren.outputs.vorhanden == 'true' && github.event_name == 'workflow_dispatch'
+        working-directory: build
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -e
+          if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_KEY_P8" ]; then
+            echo "Keine App-Store-Connect-Schlüssel hinterlegt – Upload übersprungen."
+            echo "Die IPA liegt trotzdem als Artefakt bereit."
+            exit 0
+          fi
+          mkdir -p "$HOME/private_keys"
+          printf '%s\n' "$ASC_KEY_P8" > "$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+
+          IPA=$(find platforms/ios/build -name '*.ipa' | head -1)
+          [ -n "$IPA" ] || { echo "::error::Keine IPA gefunden."; exit 1; }
+          echo "Lade hoch: $IPA"
+
+          # Erst prüfen, dann senden: findet Plist- und Icon-Probleme, bevor
+          # eine Build-Nummer verbraucht ist.
+          xcrun altool --validate-app -f "$IPA" -t ios \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          xcrun altool --upload-app -f "$IPA" -t ios \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+
+          rm -f "$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          echo "Hochgeladen. Nach 5–30 Minuten Verarbeitung erscheint der Build unter TestFlight."
+
+      - name: Schlüsselbund entfernen
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signieren.keychain-db" || true
