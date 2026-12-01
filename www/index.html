@@ -139,9 +139,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flood); out
 .hud-side { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
 .hud-best { font-family: var(--display); font-weight: 800; font-size: 18px; font-variant-numeric: tabular-nums; }
 .hud-best.beaten { color: var(--flood); }
-.rescue { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--chalk-dim); }
+.rescue { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--chalk-dim); }
 .rescue i { width: 10px; height: 10px; border-radius: 50%; background: var(--grass); box-shadow: 0 0 8px var(--grass); }
-.rescue.used i { background: transparent; border: 2px solid var(--chalk-dim); box-shadow: none; }
+.rescue i:last-of-type { margin-right: 2px; }
+.rescue i.used { background: transparent; border: 2px solid var(--chalk-dim); box-shadow: none; }
 .trick-bar { position: absolute; top: 10px; right: max(10px, env(safe-area-inset-right, 0px)); display: flex; align-items: center; gap: 4px; padding: 5px 8px; border-radius: 999px; background: rgba(10,12,28,0.55); z-index: 2; pointer-events: none; }
 .trick-bar span { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--chalk-dim); margin-right: 2px; }
 .trick-bar i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--chalk-dim); }
@@ -626,7 +627,7 @@ button.pro-badge { border: 0; cursor: pointer; }
       </div>
       <div class="hud-side">
         <div><span id="hud-best-label" class="hud-label">Rekord </span><span id="hud-best" class="hud-best">0</span></div>
-        <div id="hud-rescue" class="rescue" title="Einmal pro Lauf rettet dich ein Notkontakt"><i></i>Rettung</div>
+        <div id="hud-rescue" class="rescue" title="Drei Versuche pro Mini-Spiel"><i></i><i></i><i></i>Versuche</div>
       </div>
     </header>
 
