@@ -16,7 +16,7 @@ const SHOTS = "smoketest-shots";
 let fehler = 0;
 const ok = (c, m) => { if (c) console.log("✓ " + m); else { fehler++; console.error("✗ " + m); } };
 
-const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Trikot-Paare", 22: "Dribbel-Parcours" };
+const GNAMES = { 6: "Pass in die Lücke", 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Trikot-Paare", 22: "Dribbel-Parcours" };
 (async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
   const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -95,7 +95,8 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     await page.click("#btn-next"); await page.waitForTimeout(200);
     await page.evaluate(() => { beginPlay(); api.complete(); });
     await page.waitForTimeout(100);
-    await page.evaluate(() => { beginPlay(); api.error("Ball verpasst"); api.error("Ball verpasst"); });
+    const tries = await page.evaluate(() => { beginPlay(); const r = []; api.error("Ball verpasst"); r.push(G.state, G.lives, document.querySelectorAll("#hud-rescue i.used").length); api.error("Ball verpasst"); r.push(G.state, G.lives); api.error("Ball verpasst"); r.push(G.state); return r.join(); });
+    ok(tries === "play,2,1,play,1,over", "Drei Versuche pro Mini-Spiel: erst der dritte Fehler lässt den Ball fallen (" + tries + ")");
     await page.waitForTimeout(2600);
     ok(await page.evaluate(() => G.state === "over") && /1 von 3/.test(await txt(page, "#over-next")), "Verloren nach 1 von 3 Mini-Spielen, mit Hinweis");
     /* Pause beim App-Wechsel */
@@ -160,7 +161,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     const { ctx, page } = await open({ save: { tutorialDone: true } });
     const out = await page.evaluate(() => {
       const res = {};
-      for (const [gi, lvl] of [[18, 0], [18, 9], [19, 0], [19, 6], [20, 0], [20, 9], [21, 0], [21, 6], [22, 0], [22, 2]]) {
+      for (const [gi, lvl] of [[6, 0], [6, 9], [18, 0], [18, 9], [19, 0], [19, 6], [20, 0], [20, 9], [21, 0], [21, 6], [22, 0], [22, 2]]) {
         startRun({ mode: "free", st: 0 }); G.state = "play"; ui.intro.hidden = true; ui.play.innerHTML = "";
         let fin = null, errs = 0; const A = { hit() {}, error() { errs++; return true; }, timeout() { fin = "timeout"; }, complete() { fin = "complete"; }, rt() {} };
         const mg = GAMES[gi].make(ui.play, lvl, A); let tt = 0, down = false, swiped = false;
@@ -176,6 +177,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
             const pts = []; for (let i = 0; i <= 40; i++) { const v = i / 40, w = 1 - v; pts.push({ x: w * w * x0 + 2 * v * w * x1 + v * v * x2, y: w * w * y0 + 2 * v * w * y1 + v * v * y2 }); }
             mg.onDown(pts[0].x, pts[0].y); for (const q of pts.slice(1)) mg.onMove(q.x, q.y); mg.onUp(); swiped = true;
           }
+          if (gi === 6 && !pr.fly && pr.lock <= 0 && pr.dx < pr.ok * 0.9) mg.onDown(0, 0);
           if (gi === 20 && !pr.up && pr.t >= pr.arr - 0.012) mg.onDown(0, 0);
           if (gi === 21 && pr.phase === "play" && !pr.busy) { const d = pr.cards.filter((c) => !c.gone && c.down); const a = d[0], b = a && d.find((c) => c !== a && c.p === a.p); if (a && b) { mg.onDown(a.x, a.y); mg.onDown(b.x, b.y); } }
           if (gi === 22 && pr.phase === "play" && pr.gate) { const { ball, gate, prev } = pr; const up = prev && ball.y > prev.y - 26; const tx = up ? ball.x : gate.x, ty = up ? prev.y - 34 : Math.abs(ball.x - gate.x) > 4 && ball.y > gate.y ? gate.y + 34 : gate.y - 34; if (!down) { mg.onDown(tx, ty); down = true; } else mg.onMove(tx, ty); }
@@ -230,6 +232,9 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
       $("#btn-menu").click(); openAlbum(); r.album = document.querySelectorAll("#alb-list .sticker.on").length >= 2 && document.querySelectorAll("#alb-list .sticker").length === STICKERS.length; $("#album").hidden = true;
       return r;
     });
+    const star3 = await page.evaluate(async () => { startRun({ mode: "match", st: 0, m: 1 }); G.event = null; beginIntro(); beginPlay(); api.error("a"); api.error("b"); api.complete(); for (let i = 1; i < G.match.rounds; i++) { beginPlay(); api.hit(0.9); api.complete(); } const a = G.errs; await new Promise((r) => setTimeout(r, 2600)); const t = $("#over-crit").textContent; const s2 = G.state; startRun({ mode: "match", st: 0, m: 1 }); G.event = null; beginIntro(); beginPlay(); api.error("a"); api.error("b"); api.complete(); beginPlay(); api.error("c"); api.complete(); for (let i = 2; i < G.match.rounds; i++) { beginPlay(); api.complete(); } await new Promise((r) => setTimeout(r, 2600)); return { a, s2, t, crit3: document.querySelectorAll("#over-crit li.ok").length, errs: G.errs }; });
+    ok(star3.a === 2 && star3.s2 === "won" && /2 Fehler/.test(star3.t) && star3.errs === 3 && star3.crit3 < 3, "Dritter Stern: höchstens 2 Fehler im Spieltag");
+    await page.click("#btn-menu");
     ok(ev.bonus && ev.wonAfterBonusFail, "Nachspielzeit: Bonusrunde nach dem Sieg, ein Fehler dort kostet den Sieg nicht");
     ok(ev.coach, "Trainer-Spruch auf der Auswertung");
     ok(ev.derby, "Derby: doppelte Münzen in der Abrechnung");
@@ -300,22 +305,23 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     ok(await vis(page, "#train-card") && /Übungen/.test(await txt(page, "#train-sub")) && /Fokus/.test(await txt(page, "#train-focus")), "Kopftraining auf der Startseite");
     await page.click("#btn-train"); await page.waitForTimeout(200);
     const plan = await page.evaluate(() => ({ mode: G.mode, n: G.match.rounds, games: G.match.games, rescue: ui.rescue.hidden, skills: G.match.games.map(g => GAMES[g].skill) }));
-    ok(plan.mode === "training" && plan.n === 6 && new Set(plan.games).size === 6 && plan.rescue, "Kopftraining: 6 verschiedene Übungen, keine Rettung");
+    ok(plan.mode === "training" && plan.n === 6 && new Set(plan.games).size === 6 && !plan.rescue, "Kopftraining: 6 verschiedene Übungen, Versuche sichtbar");
     const train = await page.evaluate(async () => {
       const wait = (ms) => new Promise(r => setTimeout(r, ms));
       const log = [];
       for (let r = 0; r < 6; r++) {
         for (let k = 0; k < 40 && G.state !== "intro"; k++) await wait(50);
         beginPlay();
-        if (r === 1) { api.error("Test"); log.push(G.state); }          // Fehler: nur diese Übung ist vorbei
-        else if (r === 2) { api.timeout(); }
+        if (r === 1) { api.error("Test"); log.push(G.state); api.error("Test"); api.error("Test"); log.push(G.state); }   // erst der dritte Fehler beendet die Übung
+        else if (r === 2) { api.timeout(); log.push(G.state); await wait(1000); log.push(G.state, GAMES.indexOf(curDef()) === G.match.games[2]); api.timeout(); await wait(1000); api.timeout(); }
         else { for (let i = 0; i < 3; i++) api.hit(0.9); api.complete(); }
         await wait(30);
       }
       for (let k = 0; k < 40 && ui.over.hidden; k++) await wait(100);
       return { state: G.state, log, title: $("#t-over").textContent, reason: $("#over-reason").textContent, crit: $("#over-crit").textContent, coins: $("#over-coins").textContent, count: S.train.count, streak: S.train.streak, hist: S.hist.length, lv: SKILL_IDS.map(k => S.skills[k].lvl), troph: !!S.trophies.train1 };
     });
-    ok(train.log[0] === "between" && train.state === "won", "Kopftraining: Fehler beendet nur die Übung, Training läuft weiter");
+    ok(train.log[0] === "play" && train.log[1] === "between" && train.state === "won", "Kopftraining: erst der dritte Fehler beendet die Übung, Training läuft weiter");
+    ok(train.log[2] === "between" && train.log[3] === "play" && train.log[4] === true, "Zeit um: dasselbe Mini-Spiel startet mit einem Versuch weniger neu");
     ok(/Kopftraining geschafft/.test(train.title) && /4 von 6 Übungen/.test(train.reason) && /Stufe/.test(train.crit), "Kopftraining: Ergebnis mit Stufen je Fähigkeit");
     ok(/Kopftraining heute/.test(train.coins) && train.count === 1 && train.streak === 1 && train.hist === 1 && train.troph, "Kopftraining: Münzen, Serie, Verlauf und Trophäe");
     ok(train.lv.some(v => v > 0), "Kopftraining: Stufen steigen nach geschafften Übungen");
