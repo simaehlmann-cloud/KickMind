@@ -443,6 +443,21 @@ Object.assign(EN, {
   'Pokalsieger!': 'Cup winners!', 'Pausen-Hinweis nach Minuten Spielzeit am Stück': 'Break reminder after minutes of continuous play', 'Pausen-Hinweis': 'Break reminder', 'Wochenrückblick (bleibt auf diesem Gerät)': 'Weekly review (stays on this device)'
 });
 
+/* Drei Versuche pro Mini-Spiel, Pass in die Lücke */
+Object.assign(EN, {
+  'Die Abwehrkette wandert hin und her. Tippe, wenn die Lücke vor dem Ball steht und er durchpasst. Zu früh getippt: Der Pass wird abgefangen. Je mittiger, desto schöner.': 'The defensive line moves back and forth. Tap when the gap is in front of the ball and it fits through. Tap too early and the pass is intercepted. The more central, the better.',
+  'Tippe, wenn der Ball durch die Lücke passt. Auf den ersten Stufen leuchtet die Passlinie dann grün.': 'Tap when the ball fits through the gap. On the first levels the passing line lights up green then.',
+  'Zu früh getippt: Der Pass wird abgefangen.': 'Tapped too early: the pass is intercepted.',
+  'Tippe, wenn die Lücke vor dem Ball steht': 'Tap when the gap is in front of the ball',
+  '5 Spieltage ohne Fehler gewinnen': 'Win 5 matchdays without a mistake',
+  '{r}. Letzter Versuch!': '{r}. Last try!', '{r}. Noch {n} Versuche': '{r}. {n} tries left',
+  'Zeit um. Letzter Versuch!': 'Time\'s up. Last try!', 'Zeit um. Noch {n} Versuche': 'Time\'s up. {n} tries left',
+  'Versuche übrig: {n} von {m}': 'Tries left: {n} of {m}', 'Versuche': 'Tries', 'Drei Versuche pro Mini-Spiel': 'Three tries per mini-game',
+  'Höchstens 2 Fehler (deine: {n})': 'At most 2 mistakes (yours: {n})',
+  'Ein Fehler oder abgelaufene Zeit kostet einen Versuch. Jedes Mini-Spiel hat drei Versuche (grüne Punkte oben rechts). Erst wenn alle weg sind, fällt der Ball.': 'A mistake or running out of time costs a try. Every mini-game has three tries (green dots top right). Only when all are gone does the ball drop.',
+  'Ein Spieltag besteht aus mehreren Mini-Spielen. Schaffst du alle, gibt es einen Stern, dazu je einen für hohe Trefferquote und für höchstens 2 Fehler im ganzen Spieltag. Für jeden Kontakt gibt es Münzen, in der Kabine kaufst du davon Schuhe, Bälle und mehr.': 'A matchday is made of several mini-games. Complete them all for a star, plus one each for a high hit rate and for at most 2 mistakes in the whole matchday. Every touch earns coins, which you spend in the locker room on boots, balls and more.'
+});
+
 /* ---------- Übersetzen ---------- */
 const TR_TPL = Object.keys(EN).filter((k) => k.includes('{')).map((k) => {
   const names = [], lit = k.replace(/\{(\w+)\}/g, '').length;

@@ -14,7 +14,7 @@ const startStage = new Stage($('#cv-start'), true, () => figureOf(null));
 const gameStage = new Stage($('#cv-game'), false, () => figureOf(null));
 startStage.setVenue(S.uiStage);
 
-const G = { state: 'menu', run: null, mode: 'free', match: null, hl: null, venue: 0, clock: 0, round: 0, streak: 0, rescue: true, hits: 0, tries: 0, cleared: 0, parts: {}, mg: null, introStart: 0, resumeTo: null, hlScore: 0, hlTries: 0, combo: 0, tricks: 0, chantT: 0, training: false, rHits: 0, rErr: 0, rQ: 0, rts: [], log: [] };
+const G = { state: 'menu', run: null, mode: 'free', match: null, hl: null, venue: 0, clock: 0, round: 0, streak: 0, lives: 3, errs: 0, hits: 0, tries: 0, cleared: 0, parts: {}, mg: null, introStart: 0, resumeTo: null, hlScore: 0, hlTries: 0, combo: 0, tricks: 0, chantT: 0, training: false, rHits: 0, rErr: 0, rQ: 0, rts: [], log: [] };
 const ALL_GAMES = GAMES.map((g, i) => i);
 
 /* ================= Rückmeldungen ================= */
@@ -24,7 +24,18 @@ function toast(text, kind) {
   void ui.toast.offsetWidth; ui.toast.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { ui.toast.className = 'toast'; }, 1500);
 }
-function renderRescue() { ui.rescue.hidden = G.mode === 'highlight' || G.mode === 'training'; ui.rescue.classList.toggle('used', !G.rescue); ui.rescue.setAttribute('aria-label', G.rescue ? 'Rettung verfügbar' : 'Rettung verbraucht'); }
+/* Drei Versuche pro Mini-Spiel: erst der dritte Fehler lässt den Ball fallen */
+const LIVES = 3;
+function renderRescue() {
+  ui.rescue.hidden = G.mode === 'highlight' || G.bonus;
+  ui.rescue.querySelectorAll('i').forEach((d, k) => d.classList.toggle('used', k >= G.lives));
+  ui.rescue.setAttribute('aria-label', _t('Versuche übrig: {n} von {m}', { n: G.lives, m: LIVES }));
+}
+/* Zeit um, aber noch Versuche übrig: dasselbe Mini-Spiel startet neu */
+function retryRound() {
+  endMiniGame(); G.state = 'between';
+  setTimeout(() => { if (G.state === 'between') beginPlay(); }, 900);
+}
 function renderBest() {
   if (G.mode === 'match' || G.mode === 'training') { ui.best.textContent = `${Math.min(G.round + 1, G.match.rounds)}/${G.match.rounds}`; ui.best.classList.remove('beaten'); return; }
   if (G.mode === 'highlight') { ui.best.textContent = `${G.hlTries}/${G.hl.shots || G.hl.gates}`; ui.best.classList.remove('beaten'); return; }
@@ -74,27 +85,27 @@ const api = {
   error(reason) {
     if (G.state !== 'play') return false;
     if (G.bonus) { G.tries++; G.combo = 0; renderTrickBar(); bonusEnd(false); return false; }
-    G.tries++; G.combo = 0; G.rErr++; renderTrickBar();
-    if (G.training) { trainFail(reason); return false; }
-    if (G.rescue) {
-      G.rescue = false; renderRescue(); gameStage.rescue();
-      toast(`${reason}. Rettung genutzt!`, 'warn'); audio.tone(420, 260, 0.2, 0.12); buzz(60);
+    G.tries++; G.combo = 0; G.rErr++; G.errs++; G.lives--; renderTrickBar(); renderRescue();
+    if (G.lives > 0) {
+      gameStage.rescue();
+      toast(G.lives === 1 ? _t('{r}. Letzter Versuch!', { r: reason }) : _t('{r}. Noch {n} Versuche', { r: reason, n: G.lives }), 'warn'); audio.tone(420, 260, 0.2, 0.12); buzz(60);
       return true;
     }
+    if (G.training) { trainFail(reason); return false; }
     gameOver(reason);
     return false;
   },
   timeout() {
     if (G.state !== 'play') return;
     if (G.bonus) { bonusEnd(false); return; }
-    if (G.training) { trainFail(_t('Zeit um')); return; }
-    if (G.rescue) {
-      G.rescue = false; renderRescue(); gameStage.rescue();
-      toast('Zeit um. Rettung genutzt!', 'warn'); audio.tone(420, 260, 0.2, 0.12); buzz(60);
-      roundResult(false);
-      roundDone();
+    G.tries++; G.combo = 0; G.errs++; G.lives--; renderTrickBar(); renderRescue();
+    if (G.lives > 0) {
+      gameStage.rescue();
+      toast(G.lives === 1 ? _t('Zeit um. Letzter Versuch!') : _t('Zeit um. Noch {n} Versuche', { n: G.lives }), 'warn'); audio.tone(420, 260, 0.2, 0.12); buzz(60);
+      retryRound();
       return;
     }
+    if (G.training) { trainFail(_t('Zeit um')); return; }
     gameOver('Die Zeit ist abgelaufen');
   },
   complete() {
@@ -161,7 +172,7 @@ function startRun(opts) {
   G.match = plan || daily || (opts.mode === 'match' ? STAGES[opts.st].matches[opts.m] : null);
   if (!S.cnt.venues.includes(G.venue)) S.cnt.venues.push(G.venue);
   G.hl = opts.mode === 'highlight' ? HIGHLIGHTS[opts.st] : null;
-  Object.assign(G, { state: 'intro', clock: 0, round: 0, streak: 0, rescue: true, hits: 0, tries: 0, cleared: 0, parts: {}, mg: null, hlScore: 0, hlTries: 0, combo: 0, tricks: 0, chantT: 0, rHits: 0, rErr: 0, rQ: 0, rts: [], log: [], event: null, bonus: false, bonusDone: false, bonusOk: false, stickers: [] });
+  Object.assign(G, { state: 'intro', clock: 0, round: 0, streak: 0, lives: LIVES, errs: 0, hits: 0, tries: 0, cleared: 0, parts: {}, mg: null, hlScore: 0, hlTries: 0, combo: 0, tricks: 0, chantT: 0, rHits: 0, rErr: 0, rQ: 0, rts: [], log: [], event: null, bonus: false, bonusDone: false, bonusOk: false, stickers: [] });
   G.event = rollEvent(opts, daily);
   const fx = STAGES[G.venue].fx;
   VENUE_MOD.tap = fx === 'rain' || (G.event && G.event.kind === 'rain') ? 0.88 : 1;
@@ -226,7 +237,7 @@ function beginPlay() {
   G.mg = G.mode === 'highlight' ? HL_MAKE[G.hl.kind](ui.play, G.hl, api) : curDef().make(ui.play, curLvl(), api);
 }
 function endMiniGame() { if (G.mg) { const m = G.mg; G.mg = null; m.destroy(); } }
-function nextRound() { endMiniGame(); G.round++; beginIntro(); }
+function nextRound() { endMiniGame(); G.round++; G.lives = LIVES; renderRescue(); beginIntro(); }
 /* Ende einer Runde: im Spieltag nach dem letzten Mini-Spiel gewonnen, sonst weiter */
 function roundDone() { if (G.match && G.round + 1 >= G.match.rounds) { if (G.training) winTraining(); else if (G.event && G.event.kind === 'stoppage' && !G.bonusDone) startBonus(); else winMatch(); } else nextRound(); }
 /* Spieltag-Ereignisse: Derby (doppelte Münzen), Regenspiel (kleinere Ziele), Nachspielzeit (Bonusrunde nach dem Sieg) */
@@ -304,7 +315,7 @@ function settle(res) {
   S.cnt.tricks += G.tricks;
   addReactionTimes(G.rts); G.rts = [];
   if (res.training && !G.match.practice && finishTraining()) lines.push([_t('Kopftraining heute'), TRAIN_COINS]);
-  if (res.won && G.match && !G.training && G.rescue) S.cnt.clean++;
+  if (res.won && G.match && !G.training && !G.daily && G.errs === 0) S.cnt.clean++;
   if (G.daily && res.won && !dailyDoneToday()) { S.daily = { date: todayStr(), count: S.daily.count + 1 }; lines.push([_t('Tages-Challenge'), DAILY_COINS]); }
   if (res.record) lines.push(['Neuer Rekord', 25]);
   if (res.won && G.bonusOk) { lines.push([_t('Nachspielzeit-Bonus'), 30]); award('e_stop'); }
@@ -337,7 +348,7 @@ function winMatch() {
   gameStage.celebrate(figureOf(null).cheer.kind); audio.crowdSwell(1, 2.6);
   const cup = G.match.pokal && !G.daily; if (cup) showCup();
   const quote = G.tries ? G.hits / G.tries : 1;
-  const crit = [true, quote >= G.match.quote, G.rescue];
+  const crit = [true, quote >= G.match.quote, G.errs <= 2];
   const res = settle({ won: true, stars: crit.filter(Boolean).length, crit, quote });
   fillOver(res);
   setTimeout(() => { if (G.state === 'won') { hideCup(); ui.over.hidden = false; $('#btn-next').hidden ? $('#btn-again').focus({ preventScroll: true }) : $('#btn-next').focus({ preventScroll: true }); } }, cup ? 3600 : 2400);
@@ -400,7 +411,7 @@ function fillOver(res) {
   const crit = $('#over-crit');
   if (match) {
     const q = G.match.quote, quote = G.tries ? G.hits / G.tries : 0;
-    const items = [[`Alle ${G.match.rounds} Mini-Spiele geschafft`, res.won], [`Trefferquote ab ${Math.round(q * 100)} % (deine: ${G.tries ? Math.round(quote * 100) + ' %' : '–'})`, res.won && quote >= q], ['Ohne Rettung', res.won && G.rescue]];
+    const items = [[`Alle ${G.match.rounds} Mini-Spiele geschafft`, res.won], [`Trefferquote ab ${Math.round(q * 100)} % (deine: ${G.tries ? Math.round(quote * 100) + ' %' : '–'})`, res.won && quote >= q], [_t('Höchstens 2 Fehler (deine: {n})', { n: G.errs }), res.won && G.errs <= 2]];
     crit.innerHTML = items.map(([t, ok]) => `<li class="${ok ? 'ok' : ''}">${ok ? '★' : '☆'} ${esc(t)}</li>`).join('');
     crit.hidden = false;
   } else if (trn) {
@@ -523,8 +534,8 @@ document.addEventListener('deviceready', () => {
 const COACH = [
   { icon: '1', title: 'Mini-Spiele lösen', text: 'Jede Runde ist ein kurzes Mini-Spiel auf Zeit. Jeder Treffer ist ein Ballkontakt für deinen Spieler, und deine Serie wächst.' },
   { icon: '»', title: 'Schnell = schöner Trick', text: 'Triffst du schnell und genau, gibt es Kopf oder Schulter. Knappe Treffer landen nur auf dem Fuß. Fünfmal „Perfekt“ in Folge, und dein Spieler zeigt einen Trick (Punkte oben rechts im Bild).' },
-  { icon: '!', title: 'Ball nicht fallen lassen', text: 'Ein Fehler oder abgelaufene Zeit, und der Ball fällt. Einmal pro Lauf rettet dich die Rettung (grüner Punkt oben rechts).' },
-  { icon: '★', title: 'Sterne und Münzen', text: 'Ein Spieltag besteht aus mehreren Mini-Spielen. Schaffst du alle, gibt es einen Stern, dazu je einen für hohe Trefferquote und ein Spiel ohne Rettung. Für jeden Kontakt gibt es Münzen, in der Kabine kaufst du davon Schuhe, Bälle und mehr.' },
+  { icon: '!', title: 'Ball nicht fallen lassen', text: 'Ein Fehler oder abgelaufene Zeit kostet einen Versuch. Jedes Mini-Spiel hat drei Versuche (grüne Punkte oben rechts). Erst wenn alle weg sind, fällt der Ball.' },
+  { icon: '★', title: 'Sterne und Münzen', text: 'Ein Spieltag besteht aus mehreren Mini-Spielen. Schaffst du alle, gibt es einen Stern, dazu je einen für hohe Trefferquote und für höchstens 2 Fehler im ganzen Spieltag. Für jeden Kontakt gibt es Münzen, in der Kabine kaufst du davon Schuhe, Bälle und mehr.' },
   { icon: '🧠', title: 'Kopftraining und Profil', text: 'Das Kopftraining übt jeden Tag in drei Minuten deine schwächsten Fähigkeiten: Reaktion, Auge-Hand, Timing, Gedächtnis, Konzentration und Denken. Die Übungen werden mit dir schwerer. Im Kopf-Profil siehst du deine Stufen und was sich in der Woche verbessert hat.' },
   { icon: '🏆', title: 'Tages-Challenge und Trophäen', text: 'Jeden Tag wartet eine neue Tages-Challenge mit Extra-Münzen. Im Trophäenschrank (Pokal oben) siehst du, was du schon geschafft hast. Manche Trophäen bringen Sachen, die man nicht kaufen kann.' }
 ];

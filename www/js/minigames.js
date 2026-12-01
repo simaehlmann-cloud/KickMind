@@ -358,10 +358,11 @@ const rivalColor = () => { const mine = LOOKS.jersey.colors[player.jersey]; retu
 /* 7) Pass in die Lücke: Abwehrkette wandert, tippen, wenn die Lücke vor dem Mitspieler ist */
 function PassGame(area, lvl, api) {
   const need = Math.min(5 + Math.floor(lvl / 2), 10), dur = 20 + Math.min(lvl, 8) * 0.5;
-  const C = mgCanvas(area), status = el('div', 'status-line'); status.textContent = _t('Tippen, wenn die Lücke vor deinem Mitspieler ist'); area.appendChild(status);
+  const C = mgCanvas(area), status = el('div', 'status-line'); status.textContent = _t('Tippe, wenn die Lücke vor dem Ball steht'); area.appendChild(status);
+  const help = lvl < 3; // erste Stufen: Passlinie leuchtet grün, solange der Pass gelingt
   let t = 0, got = 0, done = false, gx = 0.2, v = 0, lane = 0.5, fly = null, flash = 0, flashOk = true, lock = 0;
   const speed = () => 0.32 + Math.min(lvl, 10) * 0.035 + got * 0.012;
-  const geo = () => { const { w, h } = C.size(), d = clamp(Math.min(w, h) * 0.13, 30, 46), gap = d * Math.max(1.55, 2.3 - lvl * 0.06) * VENUE_MOD.tap; return { w, h, d, gap }; };
+  const geo = () => { const { w, h } = C.size(), d = clamp(Math.min(w, h) * 0.13, 30, 72), gap = d * Math.max(1.55, 2.3 - lvl * 0.06) * VENUE_MOD.tap; return { w, h, d, gap, ok: gap / 2 - d * 0.28 * 0.6 }; };
   function newLane() { lane = rand(0.22, 0.78); const s = speed(); v = Math.random() < 0.5 ? -s : s; gx = clamp(lane + (v > 0 ? -0.35 : 0.35), 0.1, 0.9); }
   newLane();
   return {
@@ -374,7 +375,8 @@ function PassGame(area, lvl, api) {
       if (lock > 0) lock -= dt;
       g.clearRect(0, 0, w, h);
       const ly = h * 0.5, mateY = h * 0.16, ballY = h * 0.84, lx = lane * w;
-      g.strokeStyle = 'rgba(255,255,255,0.12)'; g.setLineDash([6, 8]); g.lineWidth = 2; g.beginPath(); g.moveTo(lx, ballY); g.lineTo(lx, mateY); g.stroke(); g.setLineDash([]);
+      const open = help && !fly && lock <= 0 && Math.abs(gx - lane) * w < geo().ok;
+      g.strokeStyle = open ? 'rgba(63,209,106,0.95)' : 'rgba(255,255,255,0.12)'; g.setLineDash([6, 8]); g.lineWidth = open ? 4 : 2; g.beginPath(); g.moveTo(lx, ballY); g.lineTo(lx, mateY); g.stroke(); g.setLineDash([]);
       drawShirt(g, lx, mateY, d * 1.15, LOOKS.jersey.colors[player.jersey]);
       const rc = rivalColor(), gxp = gx * w, step = d * 1.05;
       for (let x = gxp - gap / 2 - d / 2; x > -d; x -= step) drawShirt(g, x, ly, d, rc);
@@ -388,15 +390,16 @@ function PassGame(area, lvl, api) {
     },
     onDown() {
       if (done || fly || lock > 0) return;
-      const { w, gap } = geo(), dx = Math.abs(gx * w - lane * w), half = gap / 2;
-      const ok = dx < half * 0.62;
+      /* zählt, sobald der Ball sichtbar durch die Lücke passt (Lückenrand minus halber Ball) */
+      const { w, ok: tol } = geo(), dx = Math.abs(gx * w - lane * w);
+      const ok = dx < tol;
       fly = { t: 0, ok }; flash = 0.6; flashOk = ok;
-      if (ok) { got++; api.hit(clamp(1 - dx / (half * 0.62), 0, 1) * 0.75 + 0.25); if (!done && got >= need) api.complete(); }
+      if (ok) { got++; api.hit(clamp(1 - dx / tol, 0, 1) * 0.75 + 0.25); if (!done && got >= need) api.complete(); }
       else { lock = 0.5; if (!api.error(_t('Pass abgefangen'))) return; }
     },
     timer: () => ({ left: dur - t, total: dur }),
     progress: () => `${got} / ${need}`,
-    probe: () => ({ dx: Math.abs(gx - lane) * geo().w, ok: geo().gap / 2 * 0.62, fly: !!fly, lock }),
+    probe: () => ({ dx: Math.abs(gx - lane) * geo().w, ok: geo().ok, fly: !!fly, lock }),
     destroy() { done = true; area.innerHTML = ''; }
   };
 }
@@ -1598,7 +1601,7 @@ const GAMES = [
   { skill: 'reaktion', name: 'Mitspieler finden', type: 'Auge-Hand', hint: 'Trikots flitzen über den Platz. Tippe nur die in deiner Trikotfarbe an, bevor sie verblassen. Gegner nicht berühren!', ex: [['👕', 'Trikots in deiner Farbe sind deine Mitspieler.'], ['👆', 'Tippe nur die in deiner Farbe an.'], ['🚫', 'Trikots in anderen Farben: Finger weg.']], make: TeamGame },
   { skill: 'gedaechtnis', name: 'Nummern merken', type: 'Gedächtnis', hint: 'Die Anzeigetafel zeigt Rückennummern nacheinander. Tippe sie danach in derselben Reihenfolge. Zwei Folgen pro Runde.', ex: [['🔢', 'Die Tafel zeigt zum Beispiel 7, dann 3, dann 9.'], ['👆', 'Danach tippst du 7, 3, 9.']], make: NumberGame },
   { skill: 'konzentration', name: 'Farbwechsel', type: 'Kombi', hint: 'Merk dir die gezeigte Farbe und tippe nur Trikots in dieser Farbe. Die Farbe wechselt alle paar Treffer, dann wird sie kurz neu gezeigt.', ex: [['🎨', 'Oben wird eine Farbe gezeigt, zum Beispiel Blau.'], ['👆', 'Tippe nur blaue Trikots an.'], ['🔄', 'Wird eine neue Farbe gezeigt, gilt ab dann nur die.']], make: ComboGame },
-  { skill: 'timing', name: 'Pass in die Lücke', type: 'Timing', hint: 'Die Abwehrkette wandert hin und her. Tippe, sobald die Lücke genau zwischen Ball und Mitspieler liegt. Je mittiger, desto schöner.', ex: [['↔️', 'Die Abwehrkette wandert hin und her.'], ['👆', 'Tippe, wenn die Lücke genau zwischen Ball und Mitspieler steht.']], make: PassGame },
+  { skill: 'timing', name: 'Pass in die Lücke', type: 'Timing', hint: 'Die Abwehrkette wandert hin und her. Tippe, wenn die Lücke vor dem Ball steht und er durchpasst. Zu früh getippt: Der Pass wird abgefangen. Je mittiger, desto schöner.', ex: [['↔️', 'Die Abwehrkette wandert hin und her.'], ['👆', 'Tippe, wenn der Ball durch die Lücke passt. Auf den ersten Stufen leuchtet die Passlinie dann grün.'], ['✋', 'Zu früh getippt: Der Pass wird abgefangen.']], make: PassGame },
   { skill: 'reaktion', name: 'Torwart lesen', type: 'Reaktion', hint: 'Warte, bis der Torwart in eine Ecke springt, und tippe dann schnell auf die andere Seite. Vorsicht: Manchmal täuscht er an!', ex: [['🧤', 'Der Torwart springt nach links.'], ['👉', 'Tippe schnell auf die rechte Seite.'], ['✋', 'Springt er nicht richtig, sondern täuscht nur an: warten.']], make: KeeperReadGame },
   { skill: 'gedaechtnis', name: 'Taktiktafel', type: 'Gedächtnis', hint: 'Der Trainer zeigt einen Spielzug aus Pfeilen. Merk ihn dir und tippe die Pfeile in derselben Reihenfolge nach.', ex: [['➡️', 'Pfeile erscheinen nacheinander auf der Tafel.'], ['👆', 'Danach tippst du dieselben Pfeile in derselben Reihenfolge.']], make: TacticsGame },
   { skill: 'gedaechtnis', name: 'Echo', type: 'Gedächtnis', hint: 'Vier Felder spielen eine Tonfolge mit Farbe und Zahl. Tippe sie danach in derselben Reihenfolge nach. Klappt auch ohne Ton.', ex: [['🔊', 'Felder leuchten nacheinander auf, zum Beispiel 2, 4, 1.'], ['👆', 'Danach tippst du 2, 4, 1.']], make: EchoGame },

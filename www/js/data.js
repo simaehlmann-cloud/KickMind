@@ -39,7 +39,7 @@ const STAGES = [
 
 /* ================= Spieltage =================
    games: Indizes in GAMES (minigames.js). Gewonnen ist ein Spieltag, wenn alle Mini-Spiele des Programms geschafft sind.
-   Sterne: 1 = Ziel erreicht, +1 Trefferquote ≥ quote, +1 ohne Rettung. */
+   Sterne: 1 = Ziel erreicht, +1 Trefferquote ≥ quote, +1 höchstens 2 Fehler. */
 const MD_TEMPLATES = [
   { title: 'Aufwärmen', games: [0, 17, 2], hint: 'Auge-Hand und Reaktion' },
   { title: 'Auge-Hand-Training', games: [16, 6, 3], hint: 'Auge-Hand und Timing' },
@@ -144,7 +144,7 @@ const TROPHIES = [
   { id: 'tricks25', g: 'Tricks', name: 'Trickkiste', desc: '25 Tricks insgesamt' },
   { id: 'tricks100', g: 'Tricks', name: 'Zauberfuß', desc: '100 Tricks insgesamt' },
   { id: 'md1', g: 'Karriere', name: 'Erster Sieg', desc: 'Einen Spieltag gewinnen' },
-  { id: 'clean5', g: 'Karriere', name: 'Ohne Netz', desc: '5 Spieltage ohne Rettung gewinnen' },
+  { id: 'clean5', g: 'Karriere', name: 'Ohne Netz', desc: '5 Spieltage ohne Fehler gewinnen' },
   { id: 'three10', g: 'Karriere', name: 'Sternensammler', desc: '10 Spieltage mit 3 Sternen' },
   { id: 'stars50', g: 'Karriere', name: '50 Sterne', desc: '50 Sterne in der Karriere' },
   { id: 'stars100', g: 'Karriere', name: '100 Sterne', desc: '100 Sterne in der Karriere' },
