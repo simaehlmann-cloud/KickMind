@@ -159,10 +159,15 @@ function trainPlan() {
   const st = stageUnlocked(S.uiStage) && !['rain', 'leaves'].includes(STAGES[S.uiStage].fx) ? S.uiStage : 0;
   return { id: null, training: true, st, m: -1, title: _t('Kopftraining'), hint: '', games: best, rounds: best.length, lvl: 0, quote: 0, pokal: false, focus: need.slice(0, 2) };
 }
+const PRACTICE_ROUNDS = 3, KICK_GAME = 16, TIER_LVL = [2, 7, 12];
+function practicePlan(gi, tier) {
+  const st = stageUnlocked(S.uiStage) && !['rain', 'leaves'].includes(STAGES[S.uiStage].fx) ? S.uiStage : 0;
+  return { id: null, training: true, practice: true, st, m: -1, title: _t('Üben'), hint: '', games: Array(PRACTICE_ROUNDS).fill(gi), rounds: PRACTICE_ROUNDS, lvl: 0, quote: 0, pokal: false, lvlFix: tier == null ? null : TIER_LVL[tier] };
+}
 /* Tagesstand im Verlauf anlegen oder aktualisieren */
 function histToday() {
   const d = todayStr(); let e = S.hist[S.hist.length - 1];
-  if (!e || e.d !== d) { e = { d, s: [], rt: 0, rtn: 0 }; S.hist.push(e); if (S.hist.length > 120) S.hist.splice(0, S.hist.length - 120); }
+  if (!e || e.d !== d) { e = { d, s: [], rt: 0, rtn: 0, pt: 0 }; S.hist.push(e); if (S.hist.length > 120) S.hist.splice(0, S.hist.length - 120); }
   e.s = SKILL_IDS.map((k) => S.skills[k].lvl);
   return e;
 }
@@ -193,13 +198,14 @@ function finishTraining() {
   return first;
 }
 /* Wochenrückblick: Stand von vor 7 Tagen (oder dem ältesten Tag danach) gegen heute */
-function weekReview() {
-  const d = todayStr(), H = S.hist;
+function weekReview(src) {
+  src = src || S;
+  const d = todayStr(), H = src.hist;
   if (!H.length) return { lines: [], ready: false };
   let old = null; for (const e of H) if (dayDiff(e.d, d) >= 7) old = e;
   const ready = !!old; if (!old) old = H[0];
   const lines = [];
-  SKILL_IDS.forEach((k, i) => { const diff = Math.floor(S.skills[k].lvl) - Math.floor(old.s[i]); if (diff > 0) lines.push(diff === 1 ? _t('{s}: 1 Stufe höher', { s: skillName(k) }) : _t('{s}: {n} Stufen höher', { s: skillName(k), n: diff })); });
+  SKILL_IDS.forEach((k, i) => { const diff = Math.floor(src.skills[k].lvl) - Math.floor(old.s[i]); if (diff > 0) lines.push(diff === 1 ? _t('{s}: 1 Stufe höher', { s: skillName(k) }) : _t('{s}: {n} Stufen höher', { s: skillName(k), n: diff })); });
   const avg = (arr) => { const n = arr.reduce((a, e) => a + e.rtn, 0); return n ? arr.reduce((a, e) => a + e.rt * e.rtn, 0) / n : 0; };
   const now = avg(H.filter((e) => dayDiff(e.d, d) < 7)), before = avg(H.filter((e) => dayDiff(e.d, d) >= 7 && dayDiff(e.d, d) < 14));
   if (now && before) {
@@ -250,10 +256,13 @@ function openProfile() {
   $('#prof-legend').hidden = !old;
   const last = H.filter((e) => dayDiff(e.d, d) < 14);
   $('#prof-list').innerHTML = SKILL_IDS.map((k, i) => {
-    const s = S.skills[k], frac = (s.lvl - Math.floor(s.lvl)) * 100, names = gamesOfSkill(k).map((g) => _t(GAMES[g].name)).join(' · ');
+    const s = S.skills[k], frac = (s.lvl - Math.floor(s.lvl)) * 100;
     return `<li><div class="pl-top"><b>${esc(skillName(k))}</b><span class="pl-lvl">${esc(_t('Stufe {n}', { n: skillStufe(k) }))}</span></div>`
       + `<div class="pl-bar" role="img" aria-label="${esc(_t('Fortschritt zur nächsten Stufe: {p} %', { p: Math.round(frac) }))}"><i style="width:${Math.round(frac)}%"></i></div>`
-      + `<div class="pl-bot"><small>${esc(names)}</small>${sparkSvg(last.map((e) => e.s[i]))}</div></li>`;
+      + `<div class="pl-bot"><small>${esc(_t('Verlauf der letzten zwei Wochen'))}</small>${sparkSvg(last.map((e) => e.s[i]))}</div>`
+      + `<div class="pl-games">${gamesOfSkill(k).map((g) => g === KICK_GAME
+        ? `<span class="tiers">${esc(_t(GAMES[g].name))}${KICK_TIERS.map((tt, ti) => `<button type="button" data-g="${g}" data-tier="${ti}" aria-label="${esc(_t('{g} üben, Gegner: {t}', { g: _t(GAMES[g].name), t: _t(tt.name) }))}">${esc(_t(tt.name))}</button>`).join('')}</span>`
+        : `<button type="button" data-g="${g}" aria-label="${esc(_t('{g} üben', { g: _t(GAMES[g].name) }))}">${esc(_t(GAMES[g].name))}</button>`).join('')}</div></li>`;
   }).join('');
   $('#prof-week').innerHTML = wr.lines.length ? wr.lines.map((l) => `<li>${esc(l)}</li>`).join('') : `<li>${esc(wr.ready ? _t('Diese Woche keine neue Stufe. Mit dem Kopftraining geht es schneller voran.') : _t('Nach einer Woche siehst du hier, was sich verbessert hat.'))}</li>`;
   const st = S.train.date && dayDiff(S.train.date, d) <= 1 ? S.train.streak : 0;
@@ -261,4 +270,61 @@ function openProfile() {
   $('#profile').hidden = false; $('#prof-close').focus({ preventScroll: true });
 }
 $('#prof-close').addEventListener('click', () => { $('#profile').hidden = true; });
+/* Üben: ein Mini-Spiel direkt aus dem Kopf-Profil, drei Durchgänge, ohne Serie und Münzbonus */
+$('#prof-list').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-g]'); if (!b) return;
+  $('#profile').hidden = true;
+  startRun({ mode: 'training', practice: +b.dataset.g, tier: b.dataset.tier != null ? +b.dataset.tier : null });
+});
 $('#prof-train').addEventListener('click', () => { $('#profile').hidden = true; startRun({ mode: 'training' }); });
+
+/* ================= Sammelalbum =================
+   Sticker für Erlebnisse: jedes Mini-Spiel einmal geschafft, jeder Pokal,
+   die Spieltag-Ereignisse und Stufe 5 in jeder Fähigkeit. Nur erspielt. */
+const SKILL_ICON = { reaktion: '⚡', augehand: '🎯', timing: '⏱️', gedaechtnis: '🧠', konzentration: '👁️', denken: '🧩' };
+const STICKERS = [
+  ...GAMES.map((g, i) => ({ id: 'g' + i, g: 'Mini-Spiele', icon: SKILL_ICON[g.skill], name: g.name, desc: 'Einmal geschafft', col: '#2f6d4a' })),
+  ...STAGES.map((s, i) => ({ id: 'p' + i, g: 'Pokale', icon: '🏆', name: s.short, desc: 'Pokalspiel gewonnen', col: '#8a6a12' })),
+  { id: 'e_derby', g: 'Spieltage', icon: '🔥', name: 'Derbysieger', desc: 'Ein Derby gewonnen', col: '#8a2a2f' },
+  { id: 'e_rain', g: 'Spieltage', icon: '🌧️', name: 'Regenkämpfer', desc: 'Ein Regenspiel gewonnen', col: '#2a4a8a' },
+  { id: 'e_stop', g: 'Spieltage', icon: '⏱️', name: 'Nachspielzeit-Held', desc: 'Eine Bonusrunde geschafft', col: '#5a2a8a' },
+  ...SKILLS.map(([k, n]) => ({ id: 'k_' + k, g: 'Kopf-Profil', icon: SKILL_ICON[k], name: n, desc: 'Stufe 5 erreicht', col: '#1f3a6d' }))
+];
+const STICKER = Object.fromEntries(STICKERS.map((s) => [s.id, s]));
+function openAlbum() {
+  const groups = [...new Set(STICKERS.map((s) => s.g))], got = STICKERS.filter((s) => S.album[s.id]).length;
+  $('#alb-count').textContent = _t('{a} von {b} Stickern', { a: got, b: STICKERS.length });
+  $('#alb-list').innerHTML = groups.map((g) => `<h3>${esc(_t(g))}</h3><div class="alb-grid">${STICKERS.filter((s) => s.g === g).map((s) => {
+    const on = !!S.album[s.id];
+    return `<div class="sticker${on ? ' on' : ''}" style="--c:${s.col}" role="img" aria-label="${esc(_t(s.name))}: ${esc(on ? _t('gesammelt') : _t(s.desc))}"><span class="ic" aria-hidden="true">${on ? s.icon : '?'}</span><b>${esc(_t(s.name))}</b><small>${esc(on ? _t(s.desc) : _t('Noch offen'))}</small></div>`;
+  }).join('')}</div>`).join('');
+  $('#album').hidden = false; $('#alb-close').focus({ preventScroll: true });
+}
+$('#btn-album').addEventListener('click', openAlbum);
+$('#alb-close').addEventListener('click', () => { $('#album').hidden = true; });
+
+/* ================= Trainer-Sprüche =================
+   Kurzer Satz nach jedem Lauf, passend zum Ergebnis. Ohne Versprechen. */
+const COACH_LINES = {
+  won3: ['Drei Sterne! So spielt ein Profi.', 'Perfekter Spieltag. Ich bin sprachlos.', 'Das kommt in die Zusammenfassung!'],
+  won: ['Gewonnen! Den nächsten Stern holen wir auch noch.', 'Sieg ist Sieg. Stark gekämpft!', 'Gut gemacht. Mit ruhiger Hand klappt es noch genauer.'],
+  close: ['So knapp! Nur ein Mini-Spiel hat gefehlt.', 'Fast geschafft. Gleich nochmal, du hast es drauf.'],
+  early: ['Kopf hoch! Jeder Profi hat mal klein angefangen.', 'Ruhig bleiben, genau hinschauen. Du schaffst das.', 'Schau dir das Beispiel noch einmal an, dann klappt es.'],
+  record: ['Neuer Rekord! Das schreibe ich an die Taktiktafel.', 'Rekord! Die Zuschauer stehen auf.'],
+  free: ['Schöne Serie. Wie weit kommst du noch?', 'Saubere Ballkontakte. Weiter so!'],
+  train: ['Gut trainiert. Morgen geht es weiter.', 'Starke Einheit! Deine Serie wächst.'],
+  practice: ['Üben lohnt sich. Noch eine Runde?', 'Mit jeder Runde wird es leichter.'],
+  hlwon: ['Highlight! Das Publikum tobt.', 'Was für ein Auftritt!'],
+  hllost: ['Highlights sind schwer. Nochmal versuchen!'],
+  daily: ['Tages-Challenge geschafft. Bis morgen!']
+};
+function coachLine(res) {
+  const pick = (k) => { const a = COACH_LINES[k]; return a[Math.floor(Math.random() * a.length)]; };
+  let k;
+  if (G.mode === 'training') k = G.match.practice ? 'practice' : 'train';
+  else if (G.mode === 'highlight') k = res.won ? 'hlwon' : 'hllost';
+  else if (G.daily && res.won) k = 'daily';
+  else if (G.mode === 'match') k = res.won ? (res.stars === 3 ? 'won3' : 'won') : G.round + 1 >= G.match.rounds ? 'close' : 'early';
+  else k = res.record ? 'record' : G.streak >= 5 ? 'free' : 'early';
+  return _t('Trainer: „{s}“', { s: _t(pick(k)) });
+}

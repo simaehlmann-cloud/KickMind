@@ -6,7 +6,7 @@ const SAVE_KEY = 'kickmind.save';
 const SAVE_V = 1;
 const HAIR_IDS = HAIRSTYLES.map((h) => h[0]);
 const CAREER_IDS = new Set([...STAGES.flatMap((s) => s.matches.map((m) => m.id)), ...HIGHLIGHTS.map((h) => h.id)]);
-const GAME_COUNT = 18;
+const GAME_COUNT = 23;
 const SKILL_IDS = SKILLS.map((k) => k[0]);
 const TROPHY_IDS = new Set(TROPHIES.map((x) => x.id));
 const toInt = (v, a, b, d) => { const n = parseInt(v, 10); return Number.isFinite(n) ? clamp(n, a, b) : d; };
@@ -20,16 +20,17 @@ function defaultSave() {
     owned: SHOP.filter((i) => i.price === 0 && !i.trophy).map((i) => i.id),
     equip: Object.assign({}, DEFAULT_EQUIP),
     career: {},
-    settings: { sound: true, lang: 'auto', webFull: true, noBuy: false, twoHand: false },
+    settings: { sound: true, lang: 'auto', webFull: true, noBuy: false, twoHand: false, pauseMin: 20 },
     tutorialDone: false,
     created: false,                               // Spieler beim ersten Start gestaltet
     uiStage: 0,
     full: false,                                  // Vollversion gekauft (nur über den Store)
     daily: { date: '', count: 0 },                // Tages-Challenge: letzter geschaffter Tag, Anzahl
     trophies: {},                                 // id -> Tag der Freischaltung
+    album: {},                                    // Sammelalbum: Sticker-id -> Tag
     cnt: { tricks: 0, clean: 0, games: [], venues: [] },
     skills: Object.fromEntries(SKILL_IDS.map((k) => [k, { lvl: 0, n: 0 }])),  // Kopf-Profil: Stufe je Fähigkeit (0 bis SKILL_MAX)
-    hist: [],                                     // Verlauf: { d: Tag, s: [Stufen in SKILLS-Reihenfolge], rt: Reaktionszeit ms, rtn: Anzahl }
+    hist: [],                                     // Verlauf: { d: Tag, s: [Stufen in SKILLS-Reihenfolge], rt: Reaktionszeit ms, rtn: Anzahl, pt: Spielzeit s }
     train: { date: '', streak: 0, best: 0, count: 0 }  // Kopftraining: letzter Tag, Serie in Tagen, beste Serie, Anzahl
   };
 }
@@ -51,6 +52,8 @@ function sanitize(raw) {
   d.stats.hits = Math.min(d.stats.hits, d.stats.tries || d.stats.hits);
   d.coins = toInt(raw.coins, 0, 9999999, 0);
   d.earned = Math.max(d.coins, toInt(raw.earned, 0, 99999999, 0));
+  const ra = obj(raw.album);
+  for (const id of Object.keys(ra).slice(0, 200)) if (/^[a-z0-9_]{1,16}$/.test(id) && typeof ra[id] === 'string') d.album[id] = ra[id].slice(0, 10);
   const rt = obj(raw.trophies);
   for (const id of Object.keys(rt)) if (TROPHY_IDS.has(id)) d.trophies[id] = String(rt[id]).slice(0, 10);
   if (Array.isArray(raw.owned)) for (const id of raw.owned) if (ITEM[id] && !d.owned.includes(id) && (!ITEM[id].trophy || d.trophies[ITEM[id].trophy])) d.owned.push(id);
@@ -68,6 +71,7 @@ function sanitize(raw) {
   d.settings.webFull = rs2.webFull !== false;
   d.settings.noBuy = rs2.noBuy === true;
   d.settings.twoHand = rs2.twoHand === true;
+  d.settings.pauseMin = [0, 15, 20, 30, 45].includes(rs2.pauseMin) ? rs2.pauseMin : 20;
   d.full = raw.full === true;
   const rd = obj(raw.daily);
   d.daily.date = /^\d{4}-\d{2}-\d{2}$/.test(rd.date) ? rd.date : '';
@@ -84,7 +88,7 @@ function sanitize(raw) {
     const seen = new Set();
     for (const e of raw.hist.slice(-120)) {
       const o = obj(e); if (!isDay(o.d) || seen.has(o.d) || !Array.isArray(o.s)) continue; seen.add(o.d);
-      d.hist.push({ d: o.d, s: SKILL_IDS.map((k, i) => Math.round(num(o.s[i], 0, SKILL_MAX, 0) * 100) / 100), rt: Math.round(num(o.rt, 0, 5000, 0)), rtn: toInt(o.rtn, 0, 1e6, 0) });
+      d.hist.push({ d: o.d, s: SKILL_IDS.map((k, i) => Math.round(num(o.s[i], 0, SKILL_MAX, 0) * 100) / 100), rt: Math.round(num(o.rt, 0, 5000, 0)), rtn: toInt(o.rtn, 0, 1e6, 0), pt: Math.round(num(o.pt, 0, 86400, 0)) });
     }
     d.hist.sort((a, b) => (a.d < b.d ? -1 : 1));
   }

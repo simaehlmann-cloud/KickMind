@@ -7,7 +7,7 @@ const ui = {
   streak: $('#hud-streak'), streakLabel: $('#hud-streak-label'), best: $('#hud-best'), bestLabel: $('#hud-best-label'), rescue: $('#hud-rescue'),
   round: $('#mg-round'), name: $('#mg-name'), progress: $('#mg-progress'),
   timer: $('#timer'), fill: $('#timer-fill'), toast: $('#toast'),
-  intro: $('#intro'), introType: $('#intro-type'), introName: $('#intro-name'), introHint: $('#intro-hint'), introEx: $('#intro-ex'), introExBox: $('#intro-ex-box'), introShowEx: $('#intro-show-ex'), introGo: $('#intro-go'),
+  intro: $('#intro'), introType: $('#intro-type'), introEvent: $('#intro-event'), introName: $('#intro-name'), introHint: $('#intro-hint'), introEx: $('#intro-ex'), introExBox: $('#intro-ex-box'), introShowEx: $('#intro-show-ex'), introGo: $('#intro-go'),
   pause: $('#pause'), over: $('#over'), settings: $('#settings'), coach: $('#coach')
 };
 const startStage = new Stage($('#cv-start'), true, () => figureOf(null));
@@ -56,6 +56,7 @@ function showScreen(name) {
 const api = {
   hit(q) {
     if (G.state !== 'play') return;
+    splash();
     G.hits++; G.tries++; G.streak++; G.rHits++; G.rQ += q;
     let part, word, color;
     if (q >= 0.72) { part = G.streak % 3 === 0 ? 'shoulder' : 'head'; word = 'Perfekt'; color = '#ffd23f'; }
@@ -72,6 +73,7 @@ const api = {
   /* true: Rettung hat den Lauf gerettet, das Mini-Spiel läuft weiter */
   error(reason) {
     if (G.state !== 'play') return false;
+    if (G.bonus) { G.tries++; G.combo = 0; renderTrickBar(); bonusEnd(false); return false; }
     G.tries++; G.combo = 0; G.rErr++; renderTrickBar();
     if (G.training) { trainFail(reason); return false; }
     if (G.rescue) {
@@ -84,6 +86,7 @@ const api = {
   },
   timeout() {
     if (G.state !== 'play') return;
+    if (G.bonus) { bonusEnd(false); return; }
     if (G.training) { trainFail(_t('Zeit um')); return; }
     if (G.rescue) {
       G.rescue = false; renderRescue(); gameStage.rescue();
@@ -98,6 +101,7 @@ const api = {
     if (G.state !== 'play') return;
     G.cleared++;
     roundResult(true);
+    if (G.bonus) { bonusEnd(true); return; }
     if (!(G.match && G.round + 1 >= G.match.rounds)) { toast('Runde geschafft!', 'good'); audio.tone(520, 880, 0.18, 0.1); }
     roundDone();
   },
@@ -119,7 +123,30 @@ const api = {
 };
 
 /* ================= Läufe ================= */
+/* Pausen-Hinweis: nach X Minuten Spielzeit am Stück (Elternbereich, Standard 20) vor dem nächsten Lauf */
+const playClock = { t: 0, last: Date.now(), acc: 0 };
+function tickPlayClock(dt) {
+  const now = Date.now();
+  if (now - playClock.last > 5 * 60000) playClock.t = 0; // mehr als 5 Minuten Pause zählen als Pause
+  playClock.last = now; playClock.t += dt; playClock.acc += dt;
+  if (playClock.acc >= 10) { const e = histToday(); e.pt = Math.round((e.pt || 0) + playClock.acc); playClock.acc = 0; }
+}
+let breakCb = null;
+function breakDue() { const m = S.settings.pauseMin; return m > 0 && playClock.t >= m * 60; }
+function openBreak(onGoOn) {
+  playClock.t = 0; breakCb = onGoOn;
+  $('#break-text').textContent = _t('Du spielst schon {m} Minuten am Stück. Zeit für eine kurze Pause: Augen ausruhen, etwas trinken, kurz bewegen.', { m: S.settings.pauseMin });
+  $('#break').hidden = false; $('#break-ok').focus({ preventScroll: true });
+}
+function closeBreak(goOn) {
+  $('#break').hidden = true; const cb = breakCb; breakCb = null;
+  if (goOn && cb) cb();
+  else if (!goOn && !ui.game.hidden) $('#btn-menu').click();
+}
+$('#break-ok').addEventListener('click', () => closeBreak(false));
+$('#break-more').addEventListener('click', () => closeBreak(true));
 function startRun(opts) {
+  if (breakDue() && $('#break').hidden) { const o = opts; openBreak(() => startRun(o)); return; }
   opts = opts || G.run || { mode: 'free', st: 0 };
   if (opts.mode === 'match' && !matchUnlocked(opts.st, opts.m)) return;
   if (opts.mode === 'highlight' && !highlightUnlocked(opts.st)) return;
@@ -127,16 +154,18 @@ function startRun(opts) {
   let daily = null;
   if (opts.mode === 'daily') { if (!isFull()) { openPaywall(); return; } daily = dailyDef(todayStr()); opts = { mode: 'daily', st: daily.st }; }
   let plan = null;
-  if (opts.mode === 'training') { plan = trainPlan(); opts = { mode: 'training', st: plan.st }; }
+  if (opts.mode === 'training') { plan = opts.practice != null && GAMES[opts.practice] ? practicePlan(opts.practice, opts.tier) : trainPlan(); opts = { mode: 'training', st: plan.st, practice: plan.practice ? opts.practice : null, tier: plan.practice ? opts.tier : null }; }
   audio.unlock();
   endMiniGame();
   G.run = opts; G.mode = daily ? 'match' : opts.mode; G.venue = opts.st; G.daily = !!daily; G.training = !!plan;
   G.match = plan || daily || (opts.mode === 'match' ? STAGES[opts.st].matches[opts.m] : null);
   if (!S.cnt.venues.includes(G.venue)) S.cnt.venues.push(G.venue);
   G.hl = opts.mode === 'highlight' ? HIGHLIGHTS[opts.st] : null;
-  Object.assign(G, { state: 'intro', clock: 0, round: 0, streak: 0, rescue: true, hits: 0, tries: 0, cleared: 0, parts: {}, mg: null, hlScore: 0, hlTries: 0, combo: 0, tricks: 0, chantT: 0, rHits: 0, rErr: 0, rQ: 0, rts: [], log: [] });
+  Object.assign(G, { state: 'intro', clock: 0, round: 0, streak: 0, rescue: true, hits: 0, tries: 0, cleared: 0, parts: {}, mg: null, hlScore: 0, hlTries: 0, combo: 0, tricks: 0, chantT: 0, rHits: 0, rErr: 0, rQ: 0, rts: [], log: [], event: null, bonus: false, bonusDone: false, bonusOk: false, stickers: [] });
+  G.event = rollEvent(opts, daily);
   const fx = STAGES[G.venue].fx;
-  VENUE_MOD.tap = fx === 'rain' ? 0.88 : 1; VENUE_MOD.wind = fx === 'leaves' ? 26 : 0;
+  VENUE_MOD.tap = fx === 'rain' || (G.event && G.event.kind === 'rain') ? 0.88 : 1;
+  ui.game.classList.toggle('ev-rain', !!G.event && G.event.kind === 'rain'); VENUE_MOD.wind = fx === 'leaves' ? 26 : 0;
   audio.crowdStart(STAGES[G.venue].crowd); renderTrickBar();
   ui.streak.textContent = '0';
   ui.streakLabel.textContent = G.mode === 'highlight' ? G.hl.unit : 'Serie';
@@ -144,7 +173,7 @@ function startRun(opts) {
   renderBest(); renderRescue();
   ui.over.hidden = true; ui.pause.hidden = true;
   const where = STAGES[G.venue].short;
-  $('#venue-game').textContent = G.training ? `${where} · ${_t('Kopftraining')}` : G.daily ? `${where} · ${_t('Tages-Challenge')}` : G.mode === 'match' ? `${where} · Spieltag ${G.match.m + 1}` : G.mode === 'highlight' ? `${where} · Highlight` : `${player.name} #${player.number} · ${where}`;
+  $('#venue-game').textContent = G.training ? `${where} · ${_t(G.match.practice ? 'Üben' : 'Kopftraining')}` : G.daily ? `${where} · ${_t('Tages-Challenge')}` : G.mode === 'match' ? `${where} · Spieltag ${G.match.m + 1}` : G.mode === 'highlight' ? `${where} · Highlight` : `${player.name} #${player.number} · ${where}`;
   gameStage.setVenue(G.venue);
   showScreen('game');
   gameStage.reset();
@@ -153,14 +182,15 @@ function startRun(opts) {
 }
 function curDef() {
   if (G.mode === 'highlight') return G.hl;
+  if (G.bonus) return GAMES[G.bonusGame];
   const list = G.match ? G.match.games : ALL_GAMES;
   return GAMES[list[G.round % list.length]];
 }
-const curLvl = () => (G.training ? Math.round(S.skills[curDef().skill].lvl) : (G.match ? G.match.lvl : G.venue * 2) + G.round);
+const curLvl = () => (G.training ? (G.match.lvlFix != null ? G.match.lvlFix : Math.round(S.skills[curDef().skill].lvl)) : (G.match ? G.match.lvl : G.venue * 2) + G.round);
 /* Hinweis auf Wetter, nur bei Mini-Spielen, die es betrifft */
 function venueNote(def) {
   if (G.mode === 'highlight') return '';
-  const fx = STAGES[G.venue].fx, i = GAMES.indexOf(def);
+  const fx = G.event && G.event.kind === 'rain' ? 'rain' : STAGES[G.venue].fx, i = GAMES.indexOf(def);
   if (fx === 'rain' && [0, 2, 3, 5, 6, 10, 12].includes(i)) return ' ' + _t('Regen: Die Ziele sind etwas kleiner.');
   if (fx === 'leaves' && [0, 3, 5, 6].includes(i)) return ' ' + _t('Wind: Die Bälle treiben zur Seite.');
   return '';
@@ -168,12 +198,14 @@ function venueNote(def) {
 function beginIntro() {
   const def = curDef();
   G.state = 'intro'; G.introStart = G.clock;
-  ui.round.textContent = G.mode === 'highlight' ? 'Highlight' : G.training ? _t('Kopftraining · Übung {a} von {b}', { a: G.round + 1, b: G.match.rounds }) : G.mode === 'match' ? `${G.match.title} · Runde ${G.round + 1}` : `Runde ${G.round + 1}`;
+  ui.round.textContent = G.bonus ? _t('Nachspielzeit · Bonusrunde') : G.mode === 'highlight' ? 'Highlight' : G.training ? _t(G.match.practice ? 'Üben · Durchgang {a} von {b}' : 'Kopftraining · Übung {a} von {b}', { a: G.round + 1, b: G.match.rounds }) : G.mode === 'match' ? `${G.match.title} · Runde ${G.round + 1}` : `Runde ${G.round + 1}`;
   ui.name.textContent = def.name; ui.progress.textContent = ''; renderBest();
   ui.introType.textContent = G.mode === 'highlight' ? def.type : `${_t(def.type)} · ${_t('Stufe {n}', { n: curLvl() + 1 })}`; ui.introName.textContent = def.name; ui.introHint.textContent = _t(def.hint) + venueNote(def);
   /* Beim ersten Mal steht ein kurzes Beispiel dabei, danach auf Wunsch */
   const gi = GAMES.indexOf(def), firstTime = gi >= 0 && !S.cnt.games.includes(gi);
   renderIntroEx(def, firstTime);
+  const evText = G.bonus ? _t('⏱️ Bonusrunde: 30 Münzen extra. Ein Fehler kostet hier nichts, der Sieg bleibt.') : G.event && G.round === 0 ? _t(EVENT_TEXT[G.event.kind]) : '';
+  ui.introEvent.textContent = evText; ui.introEvent.hidden = !evText;
   ui.intro.hidden = false; ui.intro.scrollTop = 0; ui.timer.className = 'timer idle'; ui.fill.style.transform = 'scaleX(1)';
   ui.introGo.textContent = _t('Los');
   requestAnimationFrame(() => { if (G.state === 'intro') ui.introGo.focus({ preventScroll: true }); });
@@ -196,13 +228,47 @@ function beginPlay() {
 function endMiniGame() { if (G.mg) { const m = G.mg; G.mg = null; m.destroy(); } }
 function nextRound() { endMiniGame(); G.round++; beginIntro(); }
 /* Ende einer Runde: im Spieltag nach dem letzten Mini-Spiel gewonnen, sonst weiter */
-function roundDone() { if (G.match && G.round + 1 >= G.match.rounds) { if (G.training) winTraining(); else winMatch(); } else nextRound(); }
+function roundDone() { if (G.match && G.round + 1 >= G.match.rounds) { if (G.training) winTraining(); else if (G.event && G.event.kind === 'stoppage' && !G.bonusDone) startBonus(); else winMatch(); } else nextRound(); }
+/* Spieltag-Ereignisse: Derby (doppelte Münzen), Regenspiel (kleinere Ziele), Nachspielzeit (Bonusrunde nach dem Sieg) */
+const EVENT_TEXT = { derby: '🔥 Derby! Gewinnst du, gibt es doppelte Münzen.', rain: '🌧️ Regenspiel! Die Ziele sind etwas kleiner.', stoppage: '⏱️ Nachspielzeit! Gewinnst du, wartet noch eine Bonusrunde.' };
+function rollEvent(opts, daily) {
+  if (opts.mode !== 'match' || daily || stats.games < 3 || (opts.st === 0 && opts.m === 0) || Math.random() >= 0.35) return null;
+  const kinds = ['derby', 'stoppage']; if (STAGES[opts.st].fx !== 'rain') kinds.push('rain');
+  return { kind: kinds[Math.floor(Math.random() * kinds.length)] };
+}
+function startBonus() {
+  endMiniGame();
+  const pool = GAMES.map((g, i) => i).filter((i) => i !== 16 && i !== 21 && !G.match.games.includes(i));
+  G.bonus = true; G.bonusDone = true; G.bonusGame = pool[Math.floor(Math.random() * pool.length)]; G.round++;
+  audio.tone(2100, 1900, 0.25, 0.06); toast(_t('Nachspielzeit!'), 'good');
+  beginIntro();
+}
+function bonusEnd(ok) {
+  G.bonus = false; G.bonusOk = ok; endMiniGame();
+  toast(ok ? _t('Bonusrunde geschafft!') : _t('Bonusrunde vorbei. Der Sieg zählt.'), ok ? 'good' : 'warn');
+  winMatch();
+}
+/* Grasspritzer am Finger bei einem Treffer */
+let lastPtr = { x: 0, y: 0, t: -1e9 };
+function splash() {
+  if (performance.now() - lastPtr.t > 250 || ui.play.childElementCount > 40) return;
+  const s = el('div', 'splash'); s.style.left = lastPtr.x + 'px'; s.style.top = lastPtr.y + 'px';
+  for (let i = 0; i < 7; i++) { const d = el('i'), a = (i / 7) * Math.PI * 2 + rand(-0.3, 0.3), r = rand(16, 30); d.style.setProperty('--x', Math.cos(a) * r + 'px'); d.style.setProperty('--y', Math.sin(a) * r - 8 + 'px'); s.appendChild(d); }
+  ui.play.appendChild(s); setTimeout(() => s.remove(), 520);
+}
+/* Sammelalbum: Sticker vergeben */
+function award(id) {
+  if (!STICKER[id] || S.album[id]) return;
+  S.album[id] = todayStr(); G.stickers.push(id);
+}
 /* Ende eines Mini-Spiels: zählt fürs Kopf-Profil (nicht bei Highlights) */
 function roundResult(ok) {
   if (G.mode === 'highlight' || !G.mg) return;
   const gi = GAMES.indexOf(curDef()); if (gi < 0) return;
-  const r = skillResult(gi, G.rLvl, ok, G.rErr, G.rHits ? G.rQ / G.rHits : 0, G.training);
+  const r = skillResult(gi, G.rLvl, ok, G.rErr, G.rHits ? G.rQ / G.rHits : 0, G.training && G.match.lvlFix == null);
   G.log.push(Object.assign({ gi, ok }, r));
+  if (ok) award('g' + gi);
+  if (Math.floor(r.after) + 1 >= 5) award('k_' + r.k);
 }
 /* Kopftraining: Fehler beenden nur die Übung, nicht das Training */
 function trainFail(reason) {
@@ -237,10 +303,15 @@ function settle(res) {
   res.record = G.mode !== 'highlight' && G.streak > prevBest && G.streak > 0;
   S.cnt.tricks += G.tricks;
   addReactionTimes(G.rts); G.rts = [];
-  if (res.training && finishTraining()) lines.push([_t('Kopftraining heute'), TRAIN_COINS]);
+  if (res.training && !G.match.practice && finishTraining()) lines.push([_t('Kopftraining heute'), TRAIN_COINS]);
   if (res.won && G.match && !G.training && G.rescue) S.cnt.clean++;
   if (G.daily && res.won && !dailyDoneToday()) { S.daily = { date: todayStr(), count: S.daily.count + 1 }; lines.push([_t('Tages-Challenge'), DAILY_COINS]); }
   if (res.record) lines.push(['Neuer Rekord', 25]);
+  if (res.won && G.bonusOk) { lines.push([_t('Nachspielzeit-Bonus'), 30]); award('e_stop'); }
+  if (res.won && G.event && G.event.kind === 'derby') { const s0 = lines.reduce((a, l) => a + l[1], 0); if (s0) lines.push([_t('Derby: doppelte Münzen'), s0]); award('e_derby'); }
+  if (res.won && G.event && G.event.kind === 'rain') award('e_rain');
+  if (res.won && G.match && G.match.pokal && !G.daily) award('p' + G.venue);
+  res.stickers = G.stickers.slice(); G.stickers = [];
   const id = G.daily ? null : G.match ? G.match.id : G.hl ? G.hl.id : null;
   res.prevStars = id ? starsOf(id) : 0;
   if (id && res.stars > res.prevStars) {
@@ -264,12 +335,22 @@ function winMatch() {
   audio.tone(523, 1046, 0.35, 0.14); buzz([40, 40, 80]);
   toast('Spieltag geschafft!', 'good');
   gameStage.celebrate(figureOf(null).cheer.kind); audio.crowdSwell(1, 2.6);
+  const cup = G.match.pokal && !G.daily; if (cup) showCup();
   const quote = G.tries ? G.hits / G.tries : 1;
   const crit = [true, quote >= G.match.quote, G.rescue];
   const res = settle({ won: true, stars: crit.filter(Boolean).length, crit, quote });
   fillOver(res);
-  setTimeout(() => { if (G.state === 'won') { ui.over.hidden = false; $('#btn-next').hidden ? $('#btn-again').focus({ preventScroll: true }) : $('#btn-next').focus({ preventScroll: true }); } }, 2400);
+  setTimeout(() => { if (G.state === 'won') { hideCup(); ui.over.hidden = false; $('#btn-next').hidden ? $('#btn-again').focus({ preventScroll: true }) : $('#btn-next').focus({ preventScroll: true }); } }, cup ? 3600 : 2400);
 }
+/* Siegerfeier nach dem Pokalspiel: Pokal, Konfetti, großer Jubel */
+function showCup() {
+  const box = $('#cup-fx'), cols = ['#ffd23f', '#e63946', '#1f6fd6', '#3fd16a', '#f1efe8', '#ff8ad8'];
+  $('#cup-conf').innerHTML = Array.from({ length: 36 }, (_, i) => `<i style="left:${(i * 37) % 100}%;background:${cols[i % cols.length]};animation-delay:${((i * 0.13) % 1.4).toFixed(2)}s;animation-duration:${(2 + (i % 5) * 0.3).toFixed(1)}s"></i>`).join('');
+  box.hidden = false; audio.cheer(0.32); buzz([60, 40, 60, 40, 120]);
+  setTimeout(() => audio.cheer(0.2), 900);
+}
+function hideCup() { $('#cup-fx').hidden = true; $('#cup-conf').innerHTML = ''; }
+$('#cup-fx').addEventListener('click', () => { if (G.state === 'won') { hideCup(); ui.over.hidden = false; } });
 function gameOver(reason, quit) {
   if (!quit) roundResult(false);
   endMiniGame();
@@ -311,8 +392,8 @@ function nextOffer(res) {
 let nextRun = null;
 function fillOver(res) {
   const hl = G.mode === 'highlight', match = G.mode === 'match', trn = G.mode === 'training';
-  $('#t-over').textContent = trn ? (res.won ? _t('Kopftraining geschafft') : _t('Training beendet')) : res.won ? (hl ? 'Highlight geschafft' : G.daily ? _t('Tages-Challenge geschafft') : 'Spieltag gewonnen') : hl ? 'Highlight vorbei' : 'Ball am Boden';
-  $('#over-reason').textContent = trn ? _t('{a} von {b} Übungen geschafft', { a: G.log.filter((x) => x.ok).length, b: G.match.rounds }) : G.daily ? `${STAGES[G.venue].short} · ${_t('Tages-Challenge')}` + (res.won ? '' : `. ${res.reason}.`) : match ? `${STAGES[G.venue].short} · Spieltag ${G.match.m + 1}: ${G.match.title}` + (res.won ? '' : `. ${res.reason}.`) : hl ? `${STAGES[G.venue].short} · ${G.hl.name}` : `${res.reason}.`;
+  $('#t-over').textContent = trn && G.match.practice ? _t('Üben beendet') : trn ? (res.won ? _t('Kopftraining geschafft') : _t('Training beendet')) : res.won ? (hl ? 'Highlight geschafft' : G.daily ? _t('Tages-Challenge geschafft') : 'Spieltag gewonnen') : hl ? 'Highlight vorbei' : 'Ball am Boden';
+  $('#over-reason').textContent = trn ? _t(G.match.practice ? '{g}: {a} von {b} Durchgängen geschafft' : '{a} von {b} Übungen geschafft', { g: _t(GAMES[G.match.games[0]].name), a: G.log.filter((x) => x.ok).length, b: G.match.rounds }) : G.daily ? `${STAGES[G.venue].short} · ${_t('Tages-Challenge')}` + (res.won ? '' : `. ${res.reason}.`) : match ? `${STAGES[G.venue].short} · Spieltag ${G.match.m + 1}: ${G.match.title}` + (res.won ? '' : `. ${res.reason}.`) : hl ? `${STAGES[G.venue].short} · ${G.hl.name}` : `${res.reason}.`;
   const starsEl = $('#over-stars');
   starsEl.hidden = !(match || hl);
   starsEl.querySelectorAll('i').forEach((i, k) => i.classList.toggle('on', k < res.stars));
@@ -346,8 +427,11 @@ function fillOver(res) {
     + `<li class="sum"><span>Münzen gesamt</span><span>${fmt(S.coins)}</span></li>`;
   let nx = '';
   if (res.trophies && res.trophies.length) nx = res.trophies.map((x) => '🏆 ' + _t(x.name)).join(' · ') + '. ';
+  if (res.stickers && res.stickers.length) nx += _t('Neue Sticker im Album: {s}.', { s: res.stickers.map((id) => _t(STICKER[id].name)).join(', ') }) + ' ';
+  $('#over-coach').textContent = coachLine(res);
   if (res.newStage >= 0) nx += `Neue Kulisse freigeschaltet: ${STAGES[res.newStage].name}!`;
   else if (G.daily && res.won) nx += _t('Morgen wartet eine neue Tages-Challenge.');
+  else if (trn && G.match.practice) nx += _t('Mehr Mini-Spiele zum Üben findest du im Kopf-Profil.');
   else if (trn) nx += S.train.date === todayStr() ? _t('Serie: {d} in Folge. Dein Kopf-Profil findest du auf der Startseite.', { d: daysTxt(S.train.streak) }) : '';
   else if (match && !res.won) nx += `Du hast ${G.round} von ${G.match.rounds} Mini-Spielen geschafft.`;
   else if (!match && !hl) { const n = STAGES.find((s, i) => !starUnlocked(i)); nx += n ? `Nächste Kulisse: ${n.name} ab ${n.need} Sternen. Du hast ${totalStars()}.` : 'Alle Kulissen sind offen.'; }
@@ -376,7 +460,7 @@ ui.play.addEventListener('pointerdown', (e) => {
   if (G.state !== 'play' || !G.mg) return;
   e.preventDefault();
   try { ui.play.setPointerCapture(e.pointerId); } catch (err) { /* egal */ }
-  const [x, y] = local(e); G.mg.onDown(x, y, e);
+  const [x, y] = local(e); lastPtr = { x, y, t: performance.now() }; G.mg.onDown(x, y, e);
 });
 ui.play.addEventListener('pointermove', (e) => { if (G.state === 'play' && G.mg && G.mg.onMove) { const [x, y] = local(e); G.mg.onMove(x, y, e); } });
 const pointerEnd = (e) => { if (G.mg && G.mg.onUp) G.mg.onUp(e); };
@@ -389,12 +473,13 @@ $('#btn-resume').addEventListener('click', resumeGame);
 $('#btn-quit').addEventListener('click', () => {
   if (G.state !== 'paused') return;
   ui.pause.hidden = true; G.state = 'play';
+  if (G.bonus) { bonusEnd(false); return; }
   if (G.mode === 'highlight') { finishHighlight(); return; }
   gameOver('Lauf beendet', true);
 });
 $('#btn-again').addEventListener('click', () => startRun(G.run));
 $('#btn-next').addEventListener('click', () => { if (nextRun && nextRun.pro) openPaywall(); else if (nextRun) startRun(nextRun); });
-$('#btn-menu').addEventListener('click', () => { G.state = 'menu'; endMiniGame(); ui.over.hidden = true; renderStart(); showScreen('start'); });
+$('#btn-menu').addEventListener('click', () => { G.state = 'menu'; endMiniGame(); ui.over.hidden = true; hideCup(); ui.game.classList.remove('ev-rain'); renderStart(); showScreen('start'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 window.addEventListener('blur', pauseGame);
 /* Zurück (Escape, Android-Zurücktaste): erst Fenster schließen, dann Pause,
@@ -403,9 +488,11 @@ let backArmed = 0;
 function goBack() {
   const open = (id) => !$(id).hidden;
   if (open('#gate')) { $('#gate').hidden = true; gateDone = null; return true; }
+  if (open('#break')) { closeBreak(false); return true; }
   if (open('#paywall')) { closePaywall(); return true; }
   if (open('#trophies')) { $('#trophies').hidden = true; return true; }
   if (open('#profile')) { $('#profile').hidden = true; return true; }
+  if (open('#album')) { $('#album').hidden = true; return true; }
   if (open('#profiles')) { closeProfiles(); return true; }
   if (!ui.coach.hidden) { $('#coach-back').click(); return true; }
   if (!ui.settings.hidden) { closeSettings(); return true; }
@@ -486,7 +573,7 @@ function renderCareer() {
   const rows = s.matches.map((m) => {
     const open = matchUnlocked(sel, m.m), st = starsOf(m.id), isNext = sug && sug.mode === 'match' && sug.m === m.m;
     const stars = `<span class="stars" aria-label="${st} von 3 Sternen">${[0, 1, 2].map((k) => `<i class="${k < st ? 'on' : ''}"></i>`).join('')}</span>`;
-    return `<li><button type="button" class="md${isNext ? ' next' : ''}${m.pokal ? ' pokal' : ''}" data-m="${m.m}"${open ? '' : ' disabled'}><span class="num">${m.pokal ? 'P' : m.m + 1}</span><span class="t">${esc(m.title)}<span class="g">${m.rounds} Mini-Spiele · ${esc(m.hint)}</span></span>${open ? stars : '<span class="lock">gesperrt</span>'}</button></li>`;
+    return `<li><button type="button" class="md${isNext ? ' next' : ''}${m.pokal ? ' pokal' : ''}" data-m="${m.m}"${open ? '' : ' disabled'}><span class="num">${m.pokal ? 'P' : m.m + 1}</span><span class="t">${esc(m.title)}<span class="g">${m.games.map((g) => esc(_t(GAMES[g].name))).join(' · ')}</span></span>${open ? stars : '<span class="lock">gesperrt</span>'}</button></li>`;
   });
   const h = HIGHLIGHTS[sel], hOpen = highlightUnlocked(sel), hs = starsOf(h.id), hNext = sug && sug.mode === 'highlight';
   rows.push(`<li><button type="button" class="md hl${hNext ? ' next' : ''}" data-h="1"${hOpen ? '' : ' disabled'}><span class="num">H</span><span class="t">Highlight: ${esc(h.name)}<span class="g">${hOpen ? 'Bonus-Spiel nach dem Pokal' : 'Öffnet nach dem Pokalspiel'}</span></span>${hOpen ? `<span class="stars" aria-label="${hs} von 3 Sternen">${[0, 1, 2].map((k) => `<i class="${k < hs ? 'on' : ''}"></i>`).join('')}</span>` : '<span class="lock">gesperrt</span>'}</button></li>`);
@@ -598,6 +685,7 @@ function closeCreator() {
   startStage.rebuild(); gameStage.rebuild();
   renderStart();
   showScreen('start');
+  if (creatorStage) { creatorStage.dispose(); creatorStage = null; }
 }
 $('#btn-creator').addEventListener('click', () => openCreator(false));
 $('#cr-done').addEventListener('click', closeCreator);
@@ -664,6 +752,8 @@ function renderSettingsExtra() {
   $('#set-webfull').innerHTML = segHtml([['1', _t('An')], ['0', _t('Aus')]], S.settings.webFull ? '1' : '0');
   $('#set-twohand').innerHTML = segHtml([['1', _t('An')], ['0', _t('Aus')]], S.settings.twoHand ? '1' : '0');
   $('#set-nobuy').innerHTML = segHtml([['1', _t('Ja')], ['0', _t('Nein')]], S.settings.noBuy ? '1' : '0');
+  $('#set-pause').innerHTML = segHtml([['0', _t('Aus')], ['15', '15'], ['20', '20'], ['30', '30'], ['45', '45']], String(S.settings.pauseMin));
+  renderParentReview();
   const sfx = LANG === 'en' ? '-en' : '';
   $('#lnk-imp').href = `impressum${sfx}.html`; $('#lnk-dat').href = `datenschutz${sfx}.html`; $('#lnk-lic').href = `lizenzen${sfx}.html`;
   $('#set-version').textContent = `KickMind ${APP_VERSION}` + (app ? ` · ${platformId()}` : ' · Browser');
@@ -688,6 +778,18 @@ $('#set-lang').addEventListener('click', (e) => {
 $('#set-full').addEventListener('click', () => { closeSettings(); openPaywall(); });
 $('#set-webfull').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.settings.webFull = b.dataset.v === '1'; persist(); renderSettingsExtra(); renderStart(); });
 $('#set-parent').addEventListener('click', () => parentGate(() => { $('#set-parent').hidden = true; $('#set-parent-box').hidden = false; ui.settings.hidden = false; }));
+/* Wochenrückblick für Eltern: alle Spieler des Geräts, nur lokal */
+function fmtMin(sec) { const m = Math.round(sec / 60); return m < 60 ? _t('{m} Min.', { m }) : _t('{h} Std. {m} Min.', { h: Math.floor(m / 60), m: m % 60 }); }
+function renderParentReview() {
+  const d = todayStr();
+  $('#set-review').innerHTML = PROF.ids.map((id) => {
+    const p = profileData(id), wr = weekReview(p), wk = p.hist.filter((e) => dayDiff(e.d, d) < 7);
+    const pt = wk.reduce((a, e) => a + (e.pt || 0), 0), days = wk.filter((e) => (e.pt || 0) >= 30).length;
+    const lines = [_t('Spielzeit in den letzten 7 Tagen: {t} an {n} Tagen', { t: fmtMin(pt), n: days }), _t('Kopftrainings insgesamt: {n}', { n: p.train.count })].concat(wr.lines);
+    return `<li><b>${esc(p.player.name)}</b><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></li>`;
+  }).join('');
+}
+$('#set-pause').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.settings.pauseMin = +b.dataset.v; persist(); renderSettingsExtra(); });
 $('#set-nobuy').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.settings.noBuy = b.dataset.v === '1'; persist(); renderSettingsExtra(); renderStart(); });
 $('#set-help').addEventListener('click', () => { closeSettings(); openCoach(null); });
 $('#set-export').addEventListener('click', () => { const out = $('#set-code-out'); out.value = exportCode(); out.hidden = false; $('#set-copy').hidden = false; out.focus(); out.select(); setMsg(''); });
@@ -722,7 +824,7 @@ function frame(now) {
     else if (!ui.creator.hidden) { if (creatorStage) { creatorStage.update(dt); creatorStage.draw(); } }
     else {
       if (G.state !== 'paused') {
-        G.clock += dt;
+        G.clock += dt; tickPlayClock(dt);
         if (G.state === 'play' && G.mg) {
           G.mg.update(dt);
           /* Fangesang im Stadion: alle 14 Sekunden klatschen die Ränge */

@@ -16,6 +16,7 @@ const SHOTS = "smoketest-shots";
 let fehler = 0;
 const ok = (c, m) => { if (c) console.log("✓ " + m); else { fehler++; console.error("✗ " + m); } };
 
+const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Trikot-Paare", 22: "Dribbel-Parcours" };
 (async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
   const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
@@ -130,7 +131,7 @@ const ok = (c, m) => { if (c) console.log("✓ " + m); else { fehler++; console.
       }
       return out;
     });
-    ok(res.length === 41 && res.every(Boolean), "Alle 18 Mini-Spiele (leicht und schwer) und 5 Highlights laufen ohne Fehler");
+    ok(res.length === 51 && res.every(Boolean), "Alle 23 Mini-Spiele (leicht und schwer) und 5 Highlights laufen ohne Fehler");
     /* Eins gegen Eins und Torwart-Reflex lassen sich mit gutem Spiel schaffen */
     const bot = await page.evaluate(() => {
       const out = {};
@@ -151,6 +152,108 @@ const ok = (c, m) => { if (c) console.log("✓ " + m); else { fehler++; console.
     ok(bot.out["17-0"] === "complete" && bot.out["17-8"] === "complete", "Torwart-Reflex: mit gutem Spiel zu schaffen");
     ok(bot.out["16-0"] === "complete" || bot.out["16-2"] === "complete", "Eins gegen Eins: in der Kreisliga zu schaffen");
     ok(bot.tiers.join() === "Kreisliga,Profiliga,Weltklasse", "Eins gegen Eins: drei Gegner-Stufen");
+    await ctx.close();
+  }
+
+  /* ---------- Neue Mini-Spiele: mit gutem Spiel zu schaffen ---------- */
+  {
+    const { ctx, page } = await open({ save: { tutorialDone: true } });
+    const out = await page.evaluate(() => {
+      const res = {};
+      for (const [gi, lvl] of [[18, 0], [18, 9], [19, 0], [19, 6], [20, 0], [20, 9], [21, 0], [21, 6], [22, 0], [22, 2]]) {
+        startRun({ mode: "free", st: 0 }); G.state = "play"; ui.intro.hidden = true; ui.play.innerHTML = "";
+        let fin = null, errs = 0; const A = { hit() {}, error() { errs++; return true; }, timeout() { fin = "timeout"; }, complete() { fin = "complete"; }, rt() {} };
+        const mg = GAMES[gi].make(ui.play, lvl, A); let tt = 0, down = false, swiped = false;
+        while (!fin && tt < 150) {
+          const pr = mg.probe ? mg.probe() : {};
+          if (gi === 18 && pr.phase === "freeze") { const b = pr.btn.find((x) => x.v === pr.off); mg.onDown(b.x + 5, b.y + 5); }
+          if (gi === 19 && pr.phase !== "aim") swiped = false;
+          if (gi === 19 && pr.phase === "aim" && !swiped && pr.sc.hopT >= 1 && pr.sc.nextHop > 0.6) {
+            const sc = pr.sc, gg = pr.g, u = sc.wf, zc = (sc.z0 + sc.z1) / 2 - 0.36 * sc.wind, x0 = sc.bx, x2 = zc;
+            const [a, b] = pr.wall, m = gg.br + 18, straight = (1 - u) * x0 + u * x2;
+            const xw = (Math.abs(straight - (a - m)) < Math.abs(straight - (b + m)) ? a - m : b + m) - 0.5 * sc.wind * Math.pow(u * 0.85, 2);
+            const x1 = (xw - (1 - u) * (1 - u) * x0 - u * u * x2) / (2 * u * (1 - u)), y0 = sc.by, y2 = gg.gy, y1 = (y0 + y2) / 2;
+            const pts = []; for (let i = 0; i <= 40; i++) { const v = i / 40, w = 1 - v; pts.push({ x: w * w * x0 + 2 * v * w * x1 + v * v * x2, y: w * w * y0 + 2 * v * w * y1 + v * v * y2 }); }
+            mg.onDown(pts[0].x, pts[0].y); for (const q of pts.slice(1)) mg.onMove(q.x, q.y); mg.onUp(); swiped = true;
+          }
+          if (gi === 20 && !pr.up && pr.t >= pr.arr - 0.012) mg.onDown(0, 0);
+          if (gi === 21 && pr.phase === "play" && !pr.busy) { const d = pr.cards.filter((c) => !c.gone && c.down); const a = d[0], b = a && d.find((c) => c !== a && c.p === a.p); if (a && b) { mg.onDown(a.x, a.y); mg.onDown(b.x, b.y); } }
+          if (gi === 22 && pr.phase === "play" && pr.gate) { const { ball, gate, prev } = pr; const up = prev && ball.y > prev.y - 26; const tx = up ? ball.x : gate.x, ty = up ? prev.y - 34 : Math.abs(ball.x - gate.x) > 4 && ball.y > gate.y ? gate.y + 34 : gate.y - 34; if (!down) { mg.onDown(tx, ty); down = true; } else mg.onMove(tx, ty); }
+          if (gi === 22 && pr.phase !== "play" && down) { mg.onUp(); down = false; }
+          mg.update(1 / 60); tt += 1 / 60;
+        }
+        mg.destroy(); G.mg = null; G.state = "menu"; res[gi + "-" + lvl] = fin + (errs ? "/" + errs : "");
+      }
+      return res;
+    });
+    for (const [k, v] of Object.entries(out)) ok(/^complete(\/[0-2])?$/.test(v), `Neues Mini-Spiel ${GNAMES[k.split("-")[0]]} (Stufe ${+k.split("-")[1] + 1}) mit gutem Spiel zu schaffen: ${v}`);
+    /* Abseitsfalle: falsche Antwort ist ein Fehler */
+    ok(await page.evaluate(() => { startRun({ mode: "free", st: 0 }); G.state = "play"; ui.intro.hidden = true; ui.play.innerHTML = ""; let e = 0; const A = { hit() {}, error() { e++; return true; }, timeout() {}, complete() {}, rt() {} }; const mg = GAMES[18].make(ui.play, 0, A); for (let i = 0; i < 60; i++) mg.update(1 / 60); const pr = mg.probe(); const b = pr.btn.find((x) => x.v !== pr.off); mg.onDown(b.x + 5, b.y + 5); mg.destroy(); G.state = "menu"; return e === 1; }), "Abseitsfalle: falsche Antwort zählt als Fehler");
+
+    /* Üben aus dem Kopf-Profil, Eins gegen Eins mit Gegner-Stufe */
+    await page.evaluate(() => openProfile());
+    ok(await page.evaluate(() => document.querySelectorAll("#prof-list button[data-g]").length === GAMES.length + 2), "Kopf-Profil: jedes Mini-Spiel zum Üben, Eins gegen Eins mit 3 Stufen");
+    await page.click('#prof-list button[data-g="16"][data-tier="2"]'); await page.waitForTimeout(150);
+    ok(await page.evaluate(() => G.mode === "training" && G.match.practice && G.match.rounds === 3 && curLvl() === 12 && kickTier(curLvl()) === 2 && /Üben/.test($("#venue-game").textContent)), "Üben: Eins gegen Eins gegen Weltklasse, 3 Durchgänge");
+    const trainBefore = await page.evaluate(() => S.train.count);
+    await page.evaluate(() => { for (let i = 0; i < 3; i++) { beginPlay(); api.complete(); } });
+    await page.waitForTimeout(2300);
+    ok(await page.evaluate((tb) => S.train.count === tb && !$("#over").hidden && /Üben/.test($("#t-over").textContent), trainBefore), "Üben zählt nicht als Kopftraining und endet mit eigener Auswertung");
+    await page.click("#btn-menu");
+
+    /* Spieltag-Liste zeigt die Spiel-Namen */
+    ok(await page.evaluate(() => $("#md-list .md .g").textContent.includes(GAMES[STAGES[0].matches[0].games[0]].name)), "Spieltag-Liste zeigt die Namen der Mini-Spiele");
+
+    /* Kabine und Gestalten geben die Grafik beim Verlassen frei */
+    await page.evaluate(() => { openShop(); }); await page.waitForTimeout(200);
+    const n1 = await page.evaluate(() => STAGE_LIST.length);
+    await page.evaluate(() => closeShop()); await page.evaluate(() => openCreator(false)); await page.waitForTimeout(200); await page.evaluate(() => closeCreator());
+    ok(n1 === 3 && await page.evaluate(() => STAGE_LIST.length === 2 && shopStage === null && creatorStage === null && document.querySelectorAll("#cv-shop ~ canvas").length === 0), "Kabine und Gestalten geben ihre Grafik beim Verlassen frei");
+    await page.evaluate(() => { openShop(); }); await page.waitForTimeout(200);
+    ok(await page.evaluate(() => shopStage && STAGE_LIST.length === 3), "Kabine lässt sich danach wieder öffnen"); await page.evaluate(() => closeShop());
+
+    /* Spieltag-Ereignisse: Nachspielzeit mit Bonusrunde, Derby mit doppelten Münzen, Sticker */
+    const ev = await page.evaluate(async () => {
+      S.career.s0m0 = 3; stats.games = 10; const r = {};
+      startRun({ mode: "match", st: 0, m: 1 }); G.event = { kind: "stoppage" }; beginIntro();
+      for (let i = 0; i < G.match.rounds; i++) { beginPlay(); api.complete(); }
+      r.bonus = G.bonus && G.state === "intro" && /Bonus/.test($("#intro-event").textContent);
+      beginPlay(); api.error("x");
+      r.wonAfterBonusFail = G.state === "won";
+      await new Promise((res) => setTimeout(res, 2600));
+      r.coach = /Trainer/.test($("#over-coach").textContent);
+      startRun({ mode: "match", st: 0, m: 1 }); G.event = { kind: "derby" }; beginIntro();
+      for (let i = 0; i < G.match.rounds; i++) { beginPlay(); api.hit(0.9); api.complete(); }
+      await new Promise((res) => setTimeout(res, 2600));
+      r.derby = [...document.querySelectorAll("#over-coins li span:first-child")].some((x) => /Derby/.test(x.textContent));
+      r.sticker = !!S.album.e_derby && !!S.album["g" + STAGES[0].matches[1].games[0]];
+      $("#btn-menu").click(); openAlbum(); r.album = document.querySelectorAll("#alb-list .sticker.on").length >= 2 && document.querySelectorAll("#alb-list .sticker").length === STICKERS.length; $("#album").hidden = true;
+      return r;
+    });
+    ok(ev.bonus && ev.wonAfterBonusFail, "Nachspielzeit: Bonusrunde nach dem Sieg, ein Fehler dort kostet den Sieg nicht");
+    ok(ev.coach, "Trainer-Spruch auf der Auswertung");
+    ok(ev.derby, "Derby: doppelte Münzen in der Abrechnung");
+    ok(ev.sticker && ev.album, "Sammelalbum: Sticker werden vergeben und angezeigt");
+
+    /* Pokalsieg: Siegerfeier mit Pokal */
+    const cup = await page.evaluate(async () => { for (let m = 0; m < 7; m++) S.career["s0m" + m] = 1; startRun({ mode: "match", st: 0, m: 7 }); G.event = null; beginIntro(); for (let i = 0; i < G.match.rounds; i++) { beginPlay(); api.complete(); } const shown = !$("#cup-fx").hidden; await new Promise((res) => setTimeout(res, 3800)); return { shown, gone: $("#cup-fx").hidden && !$("#over").hidden, st: !!S.album.p0 }; });
+    ok(cup.shown && cup.gone && cup.st, "Pokalsieg: Siegerfeier mit Pokal, danach Auswertung und Pokal-Sticker");
+    await page.click("#btn-menu");
+
+    /* Pausen-Hinweis vor dem nächsten Lauf */
+    await page.evaluate(() => { S.settings.pauseMin = 20; playClock.t = 20 * 60 + 5; playClock.last = Date.now(); startRun({ mode: "free", st: 0 }); });
+    ok(await vis(page, "#break") && /20 Minuten/.test(await txt(page, "#break-text")), "Pausen-Hinweis nach 20 Minuten Spielzeit");
+    await page.click("#break-more"); await page.waitForTimeout(150);
+    ok(await page.evaluate(() => $("#break").hidden && G.mode === "free" && !ui.game.hidden && playClock.t < 1), "Noch eine Runde: Lauf startet, Zähler beginnt neu");
+    await page.click("#btn-pause"); await page.click("#btn-quit"); await page.waitForTimeout(1800); await page.click("#btn-menu");
+    await page.evaluate(() => { S.settings.pauseMin = 0; playClock.t = 9999; startRun({ mode: "free", st: 0 }); });
+    ok(await page.evaluate(() => $("#break").hidden), "Pausen-Hinweis lässt sich im Elternbereich ausschalten");
+    await page.evaluate(() => { G.state = "menu"; endMiniGame(); showScreen("start"); });
+
+    /* Elternbereich: Wochenrückblick je Spieler */
+    await page.evaluate(() => { const e = histToday(); e.pt = 600; openSettings(); $("#set-parent-box").hidden = false; renderSettingsExtra(); });
+    ok(await page.evaluate(() => $("#set-review").children.length === PROF.ids.length && /10 Min/.test($("#set-review").textContent) && $("#set-pause").children.length === 5), "Elternbereich: Wochenrückblick mit Spielzeit, Pausen-Hinweis einstellbar");
+    await page.evaluate(() => closeSettings());
     await ctx.close();
   }
 

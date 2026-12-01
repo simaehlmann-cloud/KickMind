@@ -1,4 +1,4 @@
-/* KickMind – die 18 Mini-Spiele (Spieltage, Kopftraining, Tages-Challenge) */
+/* KickMind – die 23 Mini-Spiele (Spieltage, Kopftraining, Tages-Challenge) */
 'use strict';
 
 const BALL_SVG = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" fill="#fbfaf5" stroke="#1b1b1b" stroke-width="1.5"/><path d="M20 12.5l6.5 4.7-2.5 7.6h-8l-2.5-7.6z" fill="#1b1b1b"/><path d="M20 12.5V3M26.5 17.2l8.6-2.8M24 24.8l5.3 7.3M16 24.8l-5.3 7.3M13.5 17.2l-8.6-2.8" stroke="#1b1b1b" stroke-width="1.5" fill="none"/></svg>';
@@ -182,9 +182,19 @@ function TrackGame(area, lvl, api) {
 }
 
 /* 4) Mitspieler finden + 6) Kombi "Farbe merken": colored jerseys drift over the pitch */
+/* Farbenblind-Hilfe: Jede Trikotfarbe außer der eigenen trägt ein eigenes Muster
+   (Ringel, Streifen, Punkte, Schärpe, Brustring, Halb und halb). */
+const SHIRT_D = 'M13 4L8 6 2 13l5 5 3-3v22h20V15l3 3 5-5-6-7-5-2q-7 5-14 0z';
+const SHIRT_PAT = (() => {
+  let dots = ''; for (let y = 11; y < 38; y += 6) for (let x = 11 + (y % 12 === 5 ? 3 : 0); x < 30; x += 6) dots += `M${x} ${y}h2.6v2.6h-2.6z`;
+  return ['M0 10h40v3H0zM0 17h40v3H0zM0 24h40v3H0zM0 31h40v3H0z', 'M13 0h3v40h-3zM19 0h3v40h-3zM25 0h3v40h-3z', dots, 'M7 3h8l22 36h-8z', 'M0 15h40v7H0z', 'M20 0h20v40H20z'];
+})();
+const shirtPattern = (col) => { if (col === LOOKS.jersey.colors[player.jersey]) return -1; return LOOKS.jersey.colors.indexOf(col); };
+const patInk = (col) => (luminance(col) > 0.62 ? 'rgba(20,16,32,0.32)' : 'rgba(255,255,255,0.4)');
 const SHIRT = (col, num) => {
-  const ink = luminance(col) > 0.62 ? '#1b1f33' : '#ffffff';
-  return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M13 4L8 6 2 13l5 5 3-3v22h20V15l3 3 5-5-6-7-5-2q-7 5-14 0z" fill="${col}" stroke="#141020" stroke-width="2" stroke-linejoin="round"/><text x="20" y="30" text-anchor="middle" font-size="13" font-weight="900" font-family="Big Shoulders Display, Impact, sans-serif" fill="${ink}">${num}</text></svg>`;
+  const ink = luminance(col) > 0.62 ? '#1b1f33' : '#ffffff', pi = shirtPattern(col);
+  const pat = pi >= 0 ? `<clipPath id="km-shirt-clip"><path d="${SHIRT_D}"/></clipPath><path d="${SHIRT_PAT[pi]}" fill="${patInk(col)}" clip-path="url(#km-shirt-clip)"/>` : '';
+  return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${SHIRT_D}" fill="${col}"/>${pat}<path d="${SHIRT_D}" fill="none" stroke="#141020" stroke-width="2" stroke-linejoin="round"/><text x="20" y="30" text-anchor="middle" font-size="13" font-weight="900" font-family="Big Shoulders Display, Impact, sans-serif" fill="${ink}" stroke="${luminance(col) > 0.62 ? 'none' : 'rgba(0,0,0,0.35)'}" stroke-width="0.8" paint-order="stroke">${num}</text></svg>`;
 };
 function ColorTapGame(area, lvl, api, combo) {
   const palette = LOOKS.jersey.colors.map((c, i) => ({ c, name: LOOKS.jersey.names[i], i }));
@@ -331,10 +341,16 @@ function mgCanvas(area) {
   const g = cv.getContext('2d'); let W = 0, H = 0, D = 1;
   return { g, size() { const r = area.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(r.width), h = Math.round(r.height); if (w !== W || h !== H || d !== D) { W = w; H = h; D = d; cv.width = Math.max(1, w * d); cv.height = Math.max(1, h * d); } g.setTransform(D, 0, 0, D, 0, 0); return { w: W, h: H }; } };
 }
-const SHIRT_PATH = typeof Path2D !== 'undefined' ? new Path2D('M13 4L8 6 2 13l5 5 3-3v22h20V15l3 3 5-5-6-7-5-2q-7 5-14 0z') : null;
+const SHIRT_PATH = typeof Path2D !== 'undefined' ? new Path2D(SHIRT_D) : null;
+const SHIRT_PAT2D = typeof Path2D !== 'undefined' ? SHIRT_PAT.map((d) => new Path2D(d)) : [];
 function drawShirt(g, x, y, d, col) {
   if (!SHIRT_PATH) { g.fillStyle = col; g.fillRect(x - d / 2, y - d / 2, d, d); return; }
-  g.save(); g.translate(x - d / 2, y - d / 2); g.scale(d / 40, d / 40); g.fillStyle = col; g.fill(SHIRT_PATH); g.lineWidth = 2.5; g.strokeStyle = '#141020'; g.lineJoin = 'round'; g.stroke(SHIRT_PATH); g.restore();
+  g.save(); g.translate(x - d / 2, y - d / 2); g.scale(d / 40, d / 40);
+  g.shadowColor = 'rgba(0,0,0,0.32)'; g.shadowBlur = 4; g.shadowOffsetY = 2.5; // weicher Schatten auf dem Rasen
+  g.fillStyle = col; g.fill(SHIRT_PATH); g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetY = 0;
+  const pi = shirtPattern(col);
+  if (pi >= 0 && SHIRT_PAT2D[pi]) { g.save(); g.clip(SHIRT_PATH); g.fillStyle = patInk(col); g.fill(SHIRT_PAT2D[pi]); g.restore(); }
+  g.lineWidth = 2.5; g.strokeStyle = '#141020'; g.lineJoin = 'round'; g.stroke(SHIRT_PATH); g.restore();
 }
 function mgBall(g, x, y, r) { g.fillStyle = '#fbfaf5'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.fillStyle = '#1b1b1b'; pent(g, x, y, r * 0.42); g.strokeStyle = '#1b1b1b'; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke(); }
 const rivalColor = () => { const mine = LOOKS.jersey.colors[player.jersey]; return mine === '#e63946' ? '#1f6fd6' : '#e63946'; };
@@ -644,6 +660,13 @@ function WhistleGame(area, lvl, api) {
         for (let i = 0; i <= 10; i++) { const u = i / 10; g.lineTo(cx - s * 0.35 + u * s * 0.85, cy - s * 0.55 + Math.sin(u * 4 + wave * 9) * s * 0.04); }
         for (let i = 10; i >= 0; i--) { const u = i / 10; g.lineTo(cx - s * 0.35 + u * s * 0.85, cy - s * 0.05 + Math.sin(u * 4 + wave * 9) * s * 0.04); }
         g.closePath(); g.fill(); g.lineWidth = 3; g.strokeStyle = '#141020'; g.stroke();
+        /* Farbenblind-Hilfe: Haken auf Grün, Kreuz auf Gelb und Rot */
+        const mx = cx + s * 0.075, my = cy - s * 0.3 + Math.sin(2 + wave * 9) * s * 0.04, k = s * 0.13;
+        g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath();
+        if (flag === 'go') { g.moveTo(mx - k, my); g.lineTo(mx - k * 0.25, my + k * 0.75); g.lineTo(mx + k, my - k * 0.7); }
+        else { g.moveTo(mx - k * 0.8, my - k * 0.8); g.lineTo(mx + k * 0.8, my + k * 0.8); g.moveTo(mx + k * 0.8, my - k * 0.8); g.lineTo(mx - k * 0.8, my + k * 0.8); }
+        g.strokeStyle = '#141020'; g.lineWidth = Math.max(7, s * 0.075); g.stroke();
+        g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(4, s * 0.042); g.stroke();
       } else {
         g.fillStyle = 'rgba(244,241,230,0.12)'; rrect(g, cx - s * 0.35, cy - s * 0.55, s * 0.85, s * 0.5, 6); g.fill();
         cvText(g, '?', cx + s * 0.07, cy - s * 0.3, s * 0.3, 'rgba(244,241,230,0.35)');
@@ -902,7 +925,8 @@ function KickGame(area, lvl, api) {
   const tier = KICK_TIERS[kickTier(lvl)], fine = 1 + (lvl % 5) * 0.03, need = lvl < 3 ? 1 : 2, total = 22 + need * 8;
   const C = mgCanvas(area), status = el('div', 'status-line'); area.appendChild(status);
   status.textContent = _t('Gegner: {n} · Lauf in den Ball!', { n: _t(tier.name) });
-  let t = 0, done = false, goals = 0, against = 0, phase = 'ready', phaseT = 0, lastGoal = 0, tgt = null, lastFor = null;
+  let t = 0, done = false, goals = 0, against = 0, phase = 'ready', phaseT = 0, lastGoal = 0, tgt = null, lastFor = null, lastTouch = 0;
+  const net = { t: 0, top: true }; // zitterndes Netz nach einem Tor
   const fl = { t: 0, ok: true };
   const me = { x: 0, y: 0, vx: 0, vy: 0 }, ai = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, think: 0, side: 1 }, ball = { x: 0, y: 0, vx: 0, vy: 0 };
   const geo = () => {
@@ -948,14 +972,14 @@ function KickGame(area, lvl, api) {
   function goal(forMe) {
     lastFor = forMe ? 'ai' : 'me'; // wer das Tor kassiert, stößt an
     if (forMe) {
-      goals++; fl.t = 0.6; fl.ok = true; audio.crowdSwell && audio.crowdSwell(0.6, 1.4);
+      goals++; fl.t = 0.6; fl.ok = true; net.t = 1; net.top = true; audio.cheer(); buzz([30, 40, 60]);
       const took = t - lastGoal; lastGoal = t;
       api.hit(took < 6 ? 0.95 : took < 12 ? 0.65 : 0.35);
       if (done) return;
       if (goals >= need) { phase = 'won'; phaseT = 0; return; }
       kickoff();
     } else {
-      against++; fl.t = 0.7; fl.ok = false;
+      against++; fl.t = 0.7; fl.ok = false; net.t = 1; net.top = false; audio.conceded(); buzz(140);
       if (!api.error(_t('Gegentor'))) return;
       kickoff();
     }
@@ -970,7 +994,7 @@ function KickGame(area, lvl, api) {
     }
     const dx = ai.x - me.x, dy = ai.y - me.y, dd = Math.hypot(dx, dy) || 1, mn = pr * 2;
     if (dd < mn) { const push = (mn - dd) / 2, ux = dx / dd, uy = dy / dd; me.x -= ux * push; me.y -= uy * push; ai.x += ux * push; ai.y += uy * push; }
-    bump(me, 1.4); bump(ai, tier.shot);
+    if (bump(me, 1.4) && t - lastTouch > 0.18) { lastTouch = t; audio.kick(0.5); } if (bump(ai, tier.shot) && t - lastTouch > 0.18) { lastTouch = t; audio.kick(0.2); }
     const fr = Math.pow(0.5, dt); ball.vx *= fr; ball.vy *= fr;
     const vb = Math.hypot(ball.vx, ball.vy), cap = vmax * 2.2; if (vb > cap) { ball.vx *= cap / vb; ball.vy *= cap / vb; }
     ball.x += ball.vx * dt; ball.y += ball.vy * dt;
@@ -995,7 +1019,8 @@ function KickGame(area, lvl, api) {
       const depth = Math.min(16, (dir < 0 ? top : h - bot) - 4);
       gr.fillStyle = 'rgba(11,13,26,0.45)'; gr.fillRect(cx - gw / 2, dir < 0 ? y0 - depth : y0, gw, depth);
       gr.strokeStyle = 'rgba(255,255,255,0.25)'; gr.lineWidth = 1;
-      for (let x = cx - gw / 2; x <= cx + gw / 2; x += 8) { gr.beginPath(); gr.moveTo(x, y0); gr.lineTo(x, y0 + dir * depth); gr.stroke(); }
+      const shake = net.t > 0 && net.top === (dir < 0) ? net.t : 0; // Netz zittert nach einem Tor
+      for (let x = cx - gw / 2; x <= cx + gw / 2; x += 8) { const o = shake ? Math.sin(x * 0.6 + t * 45) * shake * 3 : 0; gr.beginPath(); gr.moveTo(x, y0); gr.quadraticCurveTo(x + o, y0 + dir * depth * 0.6, x + o * 0.5, y0 + dir * depth); gr.stroke(); }
       gr.strokeStyle = col; gr.lineWidth = 4; gr.beginPath(); gr.moveTo(cx - gw / 2, y0); gr.lineTo(cx + gw / 2, y0); gr.stroke();
     }
     const disc = (p, col, label) => {
@@ -1020,7 +1045,7 @@ function KickGame(area, lvl, api) {
   return {
     update(dt) {
       if (done) return;
-      t += dt; phaseT += dt; if (fl.t > 0) fl.t -= dt;
+      t += dt; phaseT += dt; if (fl.t > 0) fl.t -= dt; if (net.t > 0) net.t = Math.max(0, net.t - dt * 1.4);
       if (phase === 'ready' && phaseT >= 0.7) { phase = 'play'; phaseT = 0; }
       else if (phase === 'play') {
         const n = Math.max(1, Math.ceil(dt / 0.01)); for (let i = 0; i < n && phase === 'play' && !done; i++) step(dt / n);
@@ -1098,13 +1123,13 @@ function KeeperGame(area, lvl, api) {
               saves++; glow = 1; fl.t = 0.5; fl.ok = true; b.y = gy - br;
               const sp = Math.hypot(b.vx, b.vy) * 1.06; const ang = off * 0.9;
               b.vx = Math.sin(ang) * sp; b.vy = -Math.cos(ang) * sp; b.spin *= 0.3;
-              audio.kick(0.8);
+              audio.save(); buzz(25);
               api.hit(clamp(1 - Math.abs(off), 0, 1) * 0.8 + 0.2);
               if (done) return;
               if (saves >= need) { phase = 'won'; phaseT = 0; break; }
             }
           }
-          if (b.y > h + br) { fl.t = 0.7; fl.ok = false; phase = 'serve'; phaseT = 0; if (!api.error(_t('Ball im Tor'))) return; break; }
+          if (b.y > h + br) { fl.t = 0.7; fl.ok = false; phase = 'serve'; phaseT = 0; audio.conceded(); buzz(140); if (!api.error(_t('Ball im Tor'))) return; break; }
         }
         trail.push([b.x, b.y]); if (trail.length > 14) trail.shift();
       } else if (phase === 'won' && phaseT >= 0.5) { api.complete(); return; }
@@ -1137,6 +1162,434 @@ function KeeperGame(area, lvl, api) {
   };
 }
 
+/* Torwart-Trikot: neutrales Grau, damit es weder Mitspieler noch Gegner ist */
+const KEEPER_COL = '#3a3f4b';
+/* Kleiner Grasspritzer auf der Leinwand (Treffer, Schuss) */
+function grassBurst(list, x, y, n) { for (let i = 0; i < (n || 8); i++) { const a = rand(0, Math.PI * 2), s = rand(40, 120); list.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, t: 0, life: rand(0.35, 0.6), r: rand(1.5, 3) }); } }
+function drawBursts(g, list, dt) {
+  for (const p of list) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; }
+  for (let i = list.length - 1; i >= 0; i--) if (list[i].t >= list[i].life) list.splice(i, 1);
+  for (const p of list) { g.fillStyle = `rgba(120,200,110,${1 - p.t / p.life})`; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill(); }
+}
+
+/* 19) Abseitsfalle: Standbild beim Pass. Steht der markierte Stürmer im Abseits? */
+function OffsideGame(area, lvl, api) {
+  const need = Math.min(6 + Math.floor(lvl / 3), 10), win = Math.max(1.4, 2.6 - lvl * 0.08);
+  const nDef = lvl < 3 ? 2 : lvl < 7 ? 3 : 4, nDecoy = lvl < 4 ? 0 : 1;
+  const C = mgCanvas(area), status = el('div', 'status-line'); status.textContent = _t('Steht der markierte Stürmer im Abseits?'); area.appendChild(status);
+  let t = 0, done = false, got = 0, phase = 'run', phaseT = 0, sc = null, pick = null, total = 0;
+  const fl = { t: 0, ok: true };
+  const geo = () => {
+    const { w, h } = C.size(), bh = clamp(h * 0.12, 44, 58), by = h - bh - 34, top = 10, bot = by - 12;
+    const d = clamp(Math.min(w, bot - top) * 0.1, 22, 64);
+    const X = (fx) => ((fx - 0.3) / 0.7) * (w - 12) + 6, Y = (fy) => top + d * 0.6 + fy * (bot - top - d * 1.2);
+    const bw = (w - 36) / 2;
+    return { w, h, top, bot, d, X, Y, btn: [{ x: 12, y: by, w: bw, h: bh, label: _t('Abseits'), v: true }, { x: 24 + bw, y: by, w: bw, h: bh, label: _t('Kein Abseits'), v: false }] };
+  };
+  function scene() {
+    const off = Math.random() < 0.5, gapMin = lerp(0.06, 0.018, Math.min(lvl, 12) / 12), gap = rand(gapMin, gapMin + 0.05);
+    const ys = []; const freeY = () => { let y = 0.5; for (let i = 0; i < 20; i++) { y = rand(0.08, 0.92); if (ys.every((o) => Math.abs(o - y) > 0.14)) break; } ys.push(y); return y; };
+    const defs = []; for (let i = 0; i < nDef; i++) defs.push({ fx: rand(0.58, 0.86), fy: freeY() });
+    const line = Math.max(...defs.map((p) => p.fx));
+    const att = { fx: clamp(line + (off ? gap : -gap), 0.52, 0.92), fy: freeY(), mark: true };
+    const decoys = []; for (let i = 0; i < nDecoy; i++) decoys.push({ fx: rand(0.5, 0.9), fy: freeY() });
+    const passer = { fx: rand(0.32, 0.44), fy: freeY() };
+    const all = [...defs, att, ...decoys, passer];
+    for (const p of all) { p.sx = p.fx - rand(0.03, 0.1); p.sy = p.fy + rand(-0.06, 0.06); }
+    sc = { off: att.fx > line, line, defs, att, decoys, passer, keeper: { fx: 0.965, fy: 0.5, sx: 0.965, sy: 0.5 } };
+    phase = 'run'; phaseT = 0; pick = null;
+  }
+  function answer(v) {
+    if (phase !== 'freeze') return;
+    pick = v; phase = 'show'; phaseT = 0; total++;
+    if (v === sc.off) { got++; fl.t = 0.5; fl.ok = true; api.hit(clamp(1 - (phaseT0() / win), 0, 1) * 0.7 + 0.3); if (!done && got >= need) { phase = 'end'; api.complete(); } }
+    else { fl.t = 0.7; fl.ok = false; if (!api.error(sc.off ? _t('Das war Abseits') : _t('Das war kein Abseits'))) return; }
+  }
+  let freezeAt = 0; const phaseT0 = () => t - freezeAt;
+  scene();
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt; phaseT += dt; if (fl.t > 0) fl.t -= dt;
+      if (phase === 'run' && phaseT >= 0.75) { phase = 'freeze'; phaseT = 0; freezeAt = t; audio.tone(2100, 1900, 0.18, 0.05); }
+      else if (phase === 'freeze' && phaseT >= win) { phase = 'show'; phaseT = 0; pick = null; fl.t = 0.7; fl.ok = false; total++; if (!api.error(_t('Zu langsam'))) return; }
+      else if (phase === 'show' && phaseT >= 1.1) scene();
+      if (done) return;
+      const G2 = geo(), { w, h, top, bot, d, X, Y } = G2, g = C.g; g.clearRect(0, 0, w, h);
+      /* Feld: Mittellinie, Strafraum, Tor rechts */
+      g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(X(0.5), top); g.lineTo(X(0.5), bot); g.stroke();
+      g.strokeRect(X(0.84), Y(0.2), X(1) - X(0.84), Y(0.8) - Y(0.2));
+      g.fillStyle = 'rgba(11,13,26,0.4)'; g.fillRect(X(1) - 2, Y(0.4), 8, Y(0.6) - Y(0.4));
+      g.strokeStyle = '#f4f1e6'; g.lineWidth = 4; g.beginPath(); g.moveTo(X(1) - 2, Y(0.4)); g.lineTo(X(1) - 2, Y(0.6)); g.stroke();
+      const k = phase === 'run' ? smooth(0, 0.75, phaseT) : 1;
+      const pos = (p) => ({ x: X(lerp(p.sx, p.fx, k)), y: Y(lerp(p.sy, p.fy, k)) });
+      const shadow = (x, y) => { g.fillStyle = 'rgba(0,0,0,0.22)'; g.beginPath(); g.ellipse(x + 2, y + d * 0.46, d * 0.36, d * 0.12, 0, 0, Math.PI * 2); g.fill(); };
+      const shirt = (p, col) => { const q = pos(p); shadow(q.x, q.y); drawShirt(g, q.x, q.y, d, col); return q; };
+      if (phase === 'show') { /* Abseitslinie zeigen: so lernt man es */
+        const lx = X(sc.line); g.strokeStyle = pick === sc.off ? 'rgba(63,209,106,0.9)' : 'rgba(255,210,63,0.95)'; g.lineWidth = 3; g.setLineDash([8, 6]); g.beginPath(); g.moveTo(lx, top); g.lineTo(lx, bot); g.stroke(); g.setLineDash([]);
+        cvText(g, sc.off ? _t('Abseits') : _t('Kein Abseits'), clamp(lx, 60, w - 60), top + 14, 15, '#ffd23f', 900);
+      }
+      shirt(sc.keeper, KEEPER_COL);
+      for (const p of sc.defs) shirt(p, rivalColor());
+      for (const p of sc.decoys) shirt(p, myColor());
+      const ps = shirt(sc.passer, myColor()); mgBall(g, ps.x + d * 0.55, ps.y + d * 0.35, d * 0.22);
+      const a = shirt(sc.att, myColor());
+      g.strokeStyle = '#ffd23f'; g.lineWidth = 3; g.beginPath(); g.arc(a.x, a.y, d * 0.72, 0, Math.PI * 2); g.stroke();
+      if (phase === 'freeze' || phase === 'show') { g.fillStyle = 'rgba(11,13,26,0.18)'; g.fillRect(0, top - 10, w, bot - top + 20); cvText(g, _t('Standbild'), 50, bot - 10, 12, 'rgba(244,241,230,0.7)', 800, FONT_B); }
+      for (const b of G2.btn) { b.state = phase === 'show' && pick === b.v ? (pick === sc.off ? 'ok' : 'bad') : phase === 'show' && b.v === sc.off ? 'ok' : ''; cvBtn(g, b); }
+      cvFlash(g, w, fl);
+    },
+    onDown(x, y) { if (done || phase !== 'freeze') return; for (const b of geo().btn) if (inBtn(b, x, y)) { answer(b.v); return; } },
+    timer: () => (phase === 'freeze' ? { left: win - phaseT, total: win } : { left: 1, total: 1, idle: true }),
+    progress: () => `${got} / ${need}`,
+    probe: () => ({ phase, off: sc.off, btn: geo().btn }),
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+
+/* 20) Freistoß um die Mauer: Wische eine Kurve, der Ball folgt ihr. Später Wind, springende Mauer, kleinere Ecke */
+function FreekickGame(area, lvl, api) {
+  const need = Math.min(4 + Math.floor(lvl / 3), 8), dur = 24 + need * 3.5;
+  const windOn = lvl >= 2, hopOn = lvl >= 4, nWall = lvl < 3 ? 3 : 4, FLY = 0.85;
+  const C = mgCanvas(area), status = el('div', 'status-line'); status.textContent = _t('Wische eine Kurve um die Mauer in die helle Ecke'); area.appendChild(status);
+  let t = 0, done = false, got = 0, phase = 'aim', phaseT = 0, sc = null, path = null, shot = null, res = '', net = 0;
+  const fl = { t: 0, ok: true }, bursts = [];
+  const geo = () => {
+    const { w, h } = C.size(), gy = clamp(h * 0.13, 34, 70), gw = Math.min(w * 0.66, 560), d = clamp(Math.min(w, h) * 0.075, 22, 60);
+    return { w, h, gy, gw, gx: w / 2, d, br: d * 0.3, by: h - Math.max(60, h * 0.16) };
+  };
+  function scene() {
+    const { w, gw, gx, gy, by, d } = geo();
+    const side = Math.random() < 0.5 ? -1 : 1; // Seite der freien Ecke
+    const cz = gw * Math.max(0.17, 0.32 - lvl * 0.013);
+    const post = gx + side * gw / 2, z0 = Math.min(post, post - side * cz), z1 = Math.max(post, post - side * cz);
+    const bx = gx + rand(-0.2, 0.2) * Math.min(w, 420), wf = 0.45, wy = lerp(by, gy, wf), zc = (z0 + z1) / 2;
+    const wx = bx + (zc - bx) * wf;
+    sc = { side, z0, z1, bx, by, wy, wx, wf, hop: 0, hopFrom: 0, hopTo: 0, hopT: 1, nextHop: rand(1.2, 2.4), wind: windOn ? rand(0.6, 1) * (Math.random() < 0.5 ? -1 : 1) * (60 + Math.min(lvl, 10) * 12) : 0, keep: gx - side * gw * 0.12 };
+    phase = 'aim'; phaseT = 0; path = null; shot = null; res = '';
+  }
+  const wallSpan = () => { const { d } = geo(), half = nWall * d * 0.95 / 2, c = sc.wx + sc.hop; return [c - half, c + half]; };
+  function bez(s, u) { const v = 1 - u; return { x: v * v * s.p0.x + 2 * v * u * s.p1.x + u * u * s.p2.x, y: v * v * s.p0.y + 2 * v * u * s.p1.y + u * u * s.p2.y }; }
+  function shoot(pts) {
+    const { gy, br } = geo(), S0 = pts[0], E = pts[pts.length - 1];
+    if (E.y - S0.y > -30) return false;
+    const k = (gy - sc.by) / (E.y - S0.y);
+    /* Punkt in der Mitte des Wischens (nach Weglänge) */
+    let L = 0; const seg = [0]; for (let i = 1; i < pts.length; i++) { L += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); seg.push(L); }
+    let mi = 0; while (mi < pts.length - 1 && seg[mi] < L / 2) mi++;
+    const M = pts[mi];
+    const p0 = { x: sc.bx, y: sc.by }, p2 = { x: sc.bx + (E.x - S0.x) * k, y: gy }, mid = { x: sc.bx + (M.x - S0.x) * k, y: sc.by + (M.y - S0.y) * k };
+    const p1 = { x: 2 * mid.x - (p0.x + p2.x) / 2, y: 2 * mid.y - (p0.y + p2.y) / 2 };
+    shot = { p0, p1, p2, u: 0, x: p0.x, y: p0.y, trail: [], br };
+    phase = 'fly'; phaseT = 0; audio.kick(0.9); grassBurst(bursts, sc.bx, sc.by + br, 10);
+    return true;
+  }
+  function finish(kind) {
+    res = kind; phase = 'result'; phaseT = 0;
+    if (kind === 'goal') { got++; net = 1; fl.t = 0.6; fl.ok = true; audio.cheer(0.16); buzz([20, 30, 40]); const off = Math.abs(shot.x - (sc.side > 0 ? sc.z1 : sc.z0)) / (sc.z1 - sc.z0); api.hit(clamp(1 - off, 0, 1) * 0.6 + 0.4); if (!done && got >= need) { phase = 'end'; api.complete(); } }
+    else { fl.t = 0.7; fl.ok = false; if (kind === 'wall') audio.thud(0.3, 500); else if (kind === 'save') audio.save(); else audio.thud(0.2, 300); if (!api.error(kind === 'wall' ? _t('In die Mauer') : kind === 'save' ? _t('Gehalten') : _t('Vorbei'))) return; }
+  }
+  scene();
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt; phaseT += dt; if (fl.t > 0) fl.t -= dt; if (net > 0) net = Math.max(0, net - dt * 1.3);
+      if (t >= dur && phase !== 'end') { api.timeout(); return; }
+      const { w, h, gy, gw, gx, d, br } = geo(), g = C.g;
+      /* springende Mauer: hüpft ab und zu einen Schritt zur Seite */
+      if (hopOn && phase === 'aim') { sc.nextHop -= dt; if (sc.nextHop <= 0 && sc.hopT >= 1) { sc.hopFrom = sc.hop; sc.hopTo = clamp(sc.hop + (Math.random() < 0.5 ? -1 : 1) * d * 0.9, -d * 1.4, d * 1.4); sc.hopT = 0; sc.nextHop = rand(1.4, 2.6); } }
+      let lift = 0; if (sc.hopT < 1) { sc.hopT = Math.min(1, sc.hopT + dt / 0.4); sc.hop = lerp(sc.hopFrom, sc.hopTo, smooth(0, 1, sc.hopT)); lift = Math.sin(sc.hopT * Math.PI) * d * 0.45; }
+      if (phase === 'fly' && shot) {
+        const u0 = shot.u; shot.u = Math.min(1, shot.u + dt / FLY);
+        const p = bez(shot, shot.u), tf = shot.u * FLY; shot.x = p.x + 0.5 * sc.wind * tf * tf; shot.y = p.y;
+        shot.trail.push([shot.x, shot.y]); if (shot.trail.length > 16) shot.trail.shift();
+        const pa = bez(shot, u0);
+        if (pa.y > sc.wy && p.y <= sc.wy) { const [a, b] = wallSpan(); if (shot.x > a - br && shot.x < b + br) { finish('wall'); if (done) return; } }
+        if (phase === 'fly' && shot.u >= 1) {
+          const inGoal = shot.x > gx - gw / 2 + br * 0.3 && shot.x < gx + gw / 2 - br * 0.3;
+          finish(!inGoal ? 'miss' : shot.x >= sc.z0 && shot.x <= sc.z1 ? 'goal' : 'save'); if (done) return;
+        }
+      } else if (phase === 'result' && phaseT >= 1.0) scene();
+      g.clearRect(0, 0, w, h);
+      /* Strafraum, Tor mit Netz */
+      g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 2; g.strokeRect(gx - gw * 0.85, gy, gw * 1.7, (sc.by - gy) * 0.55);
+      g.fillStyle = 'rgba(11,13,26,0.45)'; g.fillRect(gx - gw / 2, gy - 22, gw, 22);
+      g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 1;
+      for (let x = gx - gw / 2; x <= gx + gw / 2; x += 9) { const o = net ? Math.sin(x * 0.5 + t * 40) * net * 3 : 0; g.beginPath(); g.moveTo(x, gy); g.quadraticCurveTo(x + o, gy - 14, x + o * 0.4, gy - 22); g.stroke(); }
+      g.fillStyle = 'rgba(255,210,63,0.28)'; g.fillRect(sc.z0, gy - 22, sc.z1 - sc.z0, 22);
+      g.strokeStyle = '#f4f1e6'; g.lineWidth = 4; g.beginPath(); g.moveTo(gx - gw / 2, gy); g.lineTo(gx - gw / 2, gy - 22); g.lineTo(gx + gw / 2, gy - 22); g.lineTo(gx + gw / 2, gy); g.stroke();
+      /* Torwart: steht vor der anderen Ecke, hechtet bei einem Schuss hin */
+      let kx = sc.keep; if (res === 'save' && shot) kx = lerp(sc.keep, shot.x, smooth(0, 0.25, phaseT));
+      drawShirt(g, kx, gy + d * 0.55, d, KEEPER_COL); drawGloves(g, kx, gy + d * 0.2, d * 1.5, '#f2c230');
+      /* Mauer */
+      const [a] = wallSpan();
+      for (let i = 0; i < nWall; i++) { const x = a + d * 0.95 * (i + 0.5); g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(x + 2, sc.wy + d * 0.5, d * 0.35, d * 0.1, 0, 0, Math.PI * 2); g.fill(); drawShirt(g, x, sc.wy - lift, d, rivalColor()); }
+      /* Wind */
+      if (sc.wind) { const s = Math.sign(sc.wind), n = Math.round(Math.abs(sc.wind) / 50); cvText(g, _t('Wind') + ' ' + (s > 0 ? '→'.repeat(n) : '←'.repeat(n)), 54, gy + 14, 14, 'rgba(244,241,230,0.85)', 800, FONT_B); }
+      /* eigener Wisch-Strich */
+      if (path && path.length > 1) { g.strokeStyle = 'rgba(255,210,63,0.75)'; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); path.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p.x, p.y)); g.stroke(); }
+      if (shot) { shot.trail.forEach(([x, y], i) => { g.fillStyle = `rgba(255,255,255,${(i / shot.trail.length) * 0.35})`; g.beginPath(); g.arc(x, y, br * 0.8, 0, Math.PI * 2); g.fill(); }); if (res !== 'wall' || phaseT < 0.15) mgBall(g, shot.x, shot.y, br); }
+      else { g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(sc.bx + 2, sc.by + br * 0.8, br, br * 0.35, 0, 0, Math.PI * 2); g.fill(); mgBall(g, sc.bx, sc.by, br); }
+      if (res === 'goal') cvText(g, _t('Tor!'), w / 2, h * 0.45, clamp(w * 0.09, 24, 44), '#ffd23f', 900);
+      drawBursts(g, bursts, dt);
+      cvFlash(g, w, fl);
+    },
+    onDown(x, y) { if (done || phase !== 'aim') return; path = [{ x, y }]; },
+    onMove(x, y) { if (done || phase !== 'aim' || !path) return; const l = path[path.length - 1]; if (Math.hypot(x - l.x, y - l.y) > 4 && path.length < 200) path.push({ x, y }); },
+    onUp() { if (done || phase !== 'aim' || !path) return; const p = path; if (p.length < 3 || !shoot(p)) { path = null; status.textContent = _t('Wische vom Ball nach oben, mit Kurve'); } },
+    timer: () => ({ left: dur - t, total: dur }),
+    progress: () => `${got} / ${need}`,
+    probe: () => ({ phase, sc, wall: wallSpan(), g: geo() }),
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+
+/* 21) Doppelpass: Der Mitspieler spielt zurück, tippe genau, wenn der Ball ankommt. Das Tempo wechselt. */
+function RhythmGame(area, lvl, api) {
+  const need = Math.min(10 + lvl, 20), win = Math.max(0.085, 0.17 - lvl * 0.007), dur = 14 + need * 1.6;
+  const C = mgCanvas(area), status = el('div', 'status-line'); status.textContent = _t('Tippe, wenn der Ball bei dir ankommt'); area.appendChild(status);
+  let t = 0, done = false, got = 0, beat = Math.max(0.58, 0.92 - lvl * 0.02), up = true, leave = 0, turn = 0.6, arr = Infinity, lob = false, shout = '', shoutT = 0, lastTap = -1, pulse = 0;
+  const fl = { t: 0, ok: true }, bursts = [];
+  const geo = () => { const { w, h } = C.size(), d = clamp(Math.min(w, h) * 0.14, 34, 90); return { w, h, d, mx: w / 2, top: h * 0.2, bot: h * 0.74 }; };
+  function serve(from) { /* der Mitspieler spielt den Ball (wieder) zu dir */
+    turn = from; lob = lvl >= 5 && Math.random() < 0.2; arr = turn + beat * (lob ? 1.5 : 1); pulse = 1; audio.kick(0.3);
+  }
+  function tempo() {
+    if (lvl < 1 || got % 5 !== 0) return;
+    const f = Math.random() < 0.5 ? 0.8 : 1.25, nb = clamp(beat * f, 0.42, 1.05);
+    if (Math.abs(nb - beat) > 0.02) { shout = nb < beat ? _t('Schneller!') : _t('Langsamer!'); shoutT = 1.1; beat = nb; }
+  }
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt; if (fl.t > 0) fl.t -= dt; if (shoutT > 0) shoutT -= dt; pulse = Math.max(0, pulse - dt * 3);
+      if (t >= dur) { api.timeout(); return; }
+      if (!up && t > arr + win) { /* verpasst: neuer Ball vom Mitspieler */
+        fl.t = 0.7; fl.ok = false; audio.conceded();
+        if (!api.error(_t('Pass verpasst'))) return;
+        up = true; leave = t; turn = t + 0.9; arr = Infinity;
+      }
+      if (up && t >= turn) { up = false; serve(turn); } // der Ball ist oben angekommen: sofort zurück
+      const { w, h, d, mx, top, bot } = geo(), g = C.g; g.clearRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(255,255,255,0.14)'; g.setLineDash([6, 8]); g.lineWidth = 2; g.beginPath(); g.moveTo(mx, bot); g.lineTo(mx, top); g.stroke(); g.setLineDash([]);
+      drawShirt(g, mx, top - d * 0.2, d * (1 + pulse * 0.08), myColor());
+      cvText(g, _t('Mitspieler'), mx, top - d * 0.95, 12, 'rgba(244,241,230,0.7)', 800, FONT_B);
+      /* Zeitring am eigenen Fuß: zieht sich zusammen, bis der Ball da ist */
+      const left = arr - t, inWin = Math.abs(left) <= win;
+      if (!up) { const k = clamp(left / beat, 0, 1); g.strokeStyle = inWin ? 'rgba(63,209,106,0.95)' : 'rgba(255,210,63,0.8)'; g.lineWidth = 4; g.beginPath(); g.arc(mx, bot, d * 0.42 + k * d * 1.2, 0, Math.PI * 2); g.stroke(); }
+      g.strokeStyle = 'rgba(244,241,230,0.6)'; g.lineWidth = 2; g.beginPath(); g.arc(mx, bot, d * 0.42, 0, Math.PI * 2); g.stroke();
+      /* Ball */
+      let by, bx = mx, sc2 = 1;
+      if (up) { const k = clamp((t - leave) / Math.max(0.01, turn - leave), 0, 1); by = lerp(bot, top + d * 0.4, k); }
+      else { const k = clamp((t - turn) / (arr - turn), 0, 1.2); by = lerp(top + d * 0.4, bot, k); if (lob) sc2 = 1 + Math.sin(Math.min(1, k) * Math.PI) * 0.6; }
+      g.fillStyle = 'rgba(0,0,0,0.22)'; g.beginPath(); g.ellipse(bx + 3 * sc2, by + d * 0.22, d * 0.2, d * 0.07, 0, 0, Math.PI * 2); g.fill();
+      mgBall(g, bx, by - (sc2 - 1) * d * 0.6, d * 0.2 * sc2);
+      if (shoutT > 0) cvText(g, shout, mx, h * 0.47, clamp(w * 0.07, 20, 32), '#ffd23f', 900);
+      drawBursts(g, bursts, dt);
+      cvFlash(g, w, fl);
+    },
+    onDown() {
+      if (done || t - lastTap < 0.12) return;
+      lastTap = t;
+      if (up) return; // Ball ist noch unterwegs zum Mitspieler
+      const off = t - arr;
+      if (Math.abs(off) <= win) {
+        got++; fl.t = 0.4; fl.ok = true; audio.kick(0.7); const { mx, bot } = geo(); grassBurst(bursts, mx, bot + 6, 6);
+        api.hit(clamp(1 - Math.abs(off) / win, 0, 1) * 0.75 + 0.25);
+        if (done) return;
+        if (got >= need) { api.complete(); return; }
+        tempo(); up = true; leave = t; turn = t + beat; arr = Infinity;
+      } else if (off < -win && arr - t < beat * 0.85) {
+        fl.t = 0.6; fl.ok = false;
+        if (!api.error(_t('Zu früh getippt'))) return;
+      }
+    },
+    timer: () => ({ left: dur - t, total: dur }),
+    progress: () => `${got} / ${need}`,
+    probe: () => ({ t, arr, up, win }),
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+
+/* 22) Trikot-Paare: Memory mit Trikots. Erst kurz alle zeigen, später werden Karten vertauscht. */
+function PairsGame(area, lvl, api) {
+  const cols = 4, rows = lvl < 4 ? 3 : 4, pairs = (cols * rows) / 2;
+  const dur = pairs * 7 + 14 - Math.min(lvl, 8) * 0.7, free = Math.max(2, pairs - Math.floor(lvl / 2)), mixOn = lvl >= 3;
+  const C = mgCanvas(area), status = el('div', 'status-line'); area.appendChild(status);
+  const colors = LOOKS.jersey.colors;
+  /* Paare: bei leichten Stufen verschiedene Farben, später gleiche Farbe mit anderer Nummer */
+  const ids = []; const used = new Set();
+  while (ids.length < pairs) { const c = lvl < 2 ? ids.length % colors.length : Math.floor(Math.random() * colors.length), n = 1 + Math.floor(Math.random() * 23), key = c + ':' + n; if (used.has(key)) continue; used.add(key); ids.push({ c, n }); }
+  const cards = []; ids.forEach((id, i) => { cards.push({ p: i, ...id }, { p: i, ...id }); });
+  for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; }
+  cards.forEach((c, i) => { c.slot = i; c.from = i; c.flip = 1; c.want = 1; c.gone = false; });
+  let t = 0, done = false, found = 0, misses = 0, phase = 'preview', phaseT = 0, open = [], backAt = 0, mix = null, mixT = 0;
+  const preview = 1.4 + pairs * 0.18;
+  const fl = { t: 0, ok: true };
+  const setStatus = () => { status.textContent = phase === 'preview' ? _t('Merken!') : misses < free ? _t('Fehlversuche frei: {n}', { n: free - misses }) : _t('Jetzt kostet jeder Fehlversuch'); };
+  setStatus();
+  const geo = () => {
+    const { w, h } = C.size(), pad = 10, availH = h - 36 - pad, cw = Math.min((w - pad * (cols + 1)) / cols, ((availH - pad * rows) / rows) * 0.8), ch = cw * 1.25;
+    const gw = cols * cw + (cols - 1) * pad, gh = rows * ch + (rows - 1) * pad, x0 = (w - gw) / 2, y0 = Math.max(pad, (availH - gh) / 2);
+    const at = (s) => ({ x: x0 + (s % cols) * (cw + pad), y: y0 + Math.floor(s / cols) * (ch + pad) });
+    return { w, h, cw, ch, at };
+  };
+  function startMix() {
+    const down = cards.filter((c) => !c.gone && c.want === 0);
+    if (down.length < 2) return;
+    const n = lvl >= 7 ? 2 : 1; mix = [];
+    for (let k = 0; k < n && down.length >= 2; k++) { const a = down.splice(Math.floor(Math.random() * down.length), 1)[0], b = down.splice(Math.floor(Math.random() * down.length), 1)[0]; a.from = a.slot; b.from = b.slot; const s = a.slot; a.slot = b.slot; b.slot = s; mix.push(a, b); }
+    mixT = 0; phase = 'mix'; status.textContent = _t('Aufpassen: Karten werden getauscht!'); audio.tone(500, 700, 0.15, 0.05);
+  }
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt; phaseT += dt; if (fl.t > 0) fl.t -= dt;
+      if (t >= dur) { api.timeout(); return; }
+      if (phase === 'preview' && phaseT >= preview) { for (const c of cards) c.want = 0; phase = 'play'; phaseT = 0; setStatus(); }
+      if (phase === 'mix') { mixT += dt; if (mixT >= 0.9) { for (const c of mix) c.from = c.slot; mix = null; phase = 'play'; setStatus(); } }
+      if (backAt && t >= backAt) { for (const c of open) c.want = 0; open = []; backAt = 0; }
+      for (const c of cards) c.flip += clamp(c.want - c.flip, -dt * 5, dt * 5);
+      const { w, h, cw, ch, at } = geo(), g = C.g; g.clearRect(0, 0, w, h);
+      for (const c of cards) {
+        const a = at(c.from), b = at(c.slot), k = mix && mix.includes(c) ? smooth(0.1, 0.9, mixT) : 1;
+        const x = lerp(a.x, b.x, k), y = lerp(a.y, b.y, k) - (mix && mix.includes(c) ? Math.sin(k * Math.PI) * ch * 0.25 : 0);
+        const face = c.flip > 0.5;
+        const s2 = Math.max(0.04, Math.abs(c.flip * 2 - 1));
+        g.save(); g.translate(x + cw / 2, y + ch / 2); g.scale(s2, 1); g.globalAlpha = c.gone ? 0.45 : 1;
+        g.fillStyle = 'rgba(0,0,0,0.25)'; rrect(g, -cw / 2 + 2, -ch / 2 + 4, cw, ch, 10); g.fill();
+        rrect(g, -cw / 2, -ch / 2, cw, ch, 10); g.fillStyle = face ? '#f4f1e6' : '#232a52'; g.fill(); g.lineWidth = 2; g.strokeStyle = face ? 'rgba(20,16,32,0.3)' : 'rgba(244,241,230,0.25)'; g.stroke();
+        if (face) { drawShirtNum(g, 0, 0, Math.min(cw, ch) * 0.78, colors[c.c], c.n); if (c.gone) cvText(g, '✓', cw * 0.3, -ch * 0.34, cw * 0.22, '#2f8f52', 900, FONT_B); }
+        else { g.fillStyle = 'rgba(244,241,230,0.18)'; pent(g, 0, 0, cw * 0.16); }
+        g.restore();
+      }
+      cvFlash(g, w, fl);
+    },
+    onDown(x, y) {
+      if (done || phase !== 'play' || backAt) return;
+      const { cw, ch, at } = geo();
+      const c = cards.find((k) => { const p = at(k.slot); return !k.gone && k.want === 0 && x >= p.x && x <= p.x + cw && y >= p.y && y <= p.y + ch; });
+      if (!c) return;
+      c.want = 1; open.push(c); audio.tone(900, 1000, 0.05, 0.04);
+      if (open.length < 2) { c.seenAt = t; return; }
+      const [a, b] = open;
+      if (a.p === b.p) {
+        a.gone = b.gone = true; open = []; found++; fl.t = 0.4; fl.ok = true;
+        api.hit(clamp(1 - (t - (a.seenAt || t)) / 4, 0, 1) * 0.6 + 0.4);
+        if (done) return;
+        if (found >= pairs) { api.complete(); return; }
+        if (mixOn && found % 2 === 0) setTimeout(() => { if (!done && phase === 'play' && !backAt) startMix(); }, 450);
+      } else {
+        backAt = t + 0.75; misses++; fl.t = 0.5; fl.ok = false;
+        if (misses > free) { if (!api.error(_t('Falsches Paar'))) return; }
+        setStatus();
+      }
+    },
+    timer: () => ({ left: dur - t, total: dur }),
+    progress: () => `${found} / ${pairs}`,
+    probe: () => { const { cw, ch, at } = geo(); return { phase, busy: !!backAt, cards: cards.map((c) => { const p = at(c.slot); return { p: c.p, gone: c.gone, down: c.want === 0, x: p.x + cw / 2, y: p.y + ch / 2 }; }) }; },
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
+/* Trikot mit Rückennummer auf der Leinwand (Trikot-Paare) */
+function drawShirtNum(g, x, y, d, col, num) {
+  drawShirt(g, x, y, d, col);
+  const ink = luminance(col) > 0.62 ? '#1b1f33' : '#ffffff';
+  g.save(); g.font = `900 ${Math.round(d * 0.32)}px ${FONT_D}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (ink === '#ffffff') { g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.35)'; g.strokeText(String(num), x, y + d * 0.16); }
+  g.fillStyle = ink; g.fillText(String(num), x, y + d * 0.16); g.restore();
+}
+
+/* 23) Dribbel-Parcours: Führe den Ball mit dem Finger durch die Hütchen-Tore, der Reihe nach */
+function DribbleGame(area, lvl, api) {
+  const nGates = Math.min(5 + Math.floor(lvl / 2), 9), courses = 2, dur = courses * (nGates * 2.6 + 4);
+  const extra = lvl < 3 ? 0 : Math.min(1 + Math.floor((lvl - 3) / 3), 4);
+  const C = mgCanvas(area), status = el('div', 'status-line'); status.textContent = _t('Zieh den Ball durch die Tore 1, 2, 3 …'); area.appendChild(status);
+  let t = 0, done = false, got = 0, course = 0, gates = [], cones = [], next = 0, ball = null, tgt = null, held = false, hurt = 0, phase = 'play', phaseT = 0, last = null, nG = nGates;
+  const fl = { t: 0, ok: true }, bursts = [];
+  const geo = () => { const { w, h } = C.size(), m = Math.min(w, h), br = clamp(m * 0.032, 9, 24); return { w, h, br, cr: br * 0.75, gw: br * Math.max(4.4, 6.8 - lvl * 0.25), vmax: m * 1.5 }; };
+  function build() {
+    const { w, h, br, cr, gw } = geo();
+    gates = []; cones = [];
+    const yTop = h * 0.1, yBot = h * 0.72;
+    nG = clamp(Math.floor((yBot - yTop) / (br * 5.5)) + 1, 3, nGates); // flache Felder (Handy quer): weniger Tore
+    for (let i = 0; i < nG; i++) {
+      const y = lerp(yBot, yTop, i / (nG - 1)), side = i % 2 ? 1 : -1;
+      const x = clamp(w / 2 + side * rand(0.12, 0.3) * w, gw / 2 + cr + 6, w - gw / 2 - cr - 6);
+      gates.push({ x, y, ok: false });
+      cones.push({ x: x - gw / 2, y }, { x: x + gw / 2, y });
+    }
+    for (let i = 0; i < extra; i++) { /* einzelne Hütchen zwischen den Toren */
+      const a = gates[1 + Math.floor(Math.random() * (nG - 1))], b = gates[gates.indexOf(a) - 1];
+      const c = { x: lerp(a.x, b.x, 0.5) + rand(-1, 1) * br * 2, y: lerp(a.y, b.y, 0.5) };
+      if (cones.every((o) => Math.hypot(o.x - c.x, o.y - c.y) > br * 4)) cones.push(c);
+    }
+    next = 0; ball = { x: w / 2, y: h - Math.max(48, h * 0.14) }; last = { x: ball.x, y: ball.y }; tgt = null;
+  }
+  build();
+  return {
+    update(dt) {
+      if (done) return;
+      t += dt; phaseT += dt; if (fl.t > 0) fl.t -= dt; if (hurt > 0) hurt -= dt;
+      if (t >= dur) { api.timeout(); return; }
+      const { w, h, br, cr, gw, vmax } = geo(), g = C.g;
+      if (phase === 'next' && phaseT >= 0.7) { build(); phase = 'play'; phaseT = 0; }
+      if (phase === 'play' && tgt && hurt < 0.45) {
+        const dx = tgt.x - ball.x, dy = tgt.y - ball.y, d = Math.hypot(dx, dy), s = Math.min(d, vmax * dt);
+        if (d > 0.5) { last = { x: ball.x, y: ball.y }; ball.x = clamp(ball.x + (dx / d) * s, br, w - br); ball.y = clamp(ball.y + (dy / d) * s, br, h - br); }
+        /* Tor durchquert (von unten nach oben, zwischen den Hütchen) */
+        const gt = gates[next];
+        if (gt && last.y > gt.y && ball.y <= gt.y) {
+          const k = (last.y - gt.y) / (last.y - ball.y), x = lerp(last.x, ball.x, k);
+          if (Math.abs(x - gt.x) < gw / 2 - cr * 0.5) {
+            gt.ok = true; next++; got++; fl.t = 0.35; fl.ok = true; audio.kick(0.5); grassBurst(bursts, gt.x, gt.y, 6);
+            api.hit(0.55 + 0.45 * clamp(1 - Math.abs(x - gt.x) / (gw / 2), 0, 1));
+            if (done) return;
+            if (next >= gates.length) { course++; if (course >= courses) { api.complete(); return; } phase = 'next'; phaseT = 0; tgt = null; held = false; status.textContent = _t('Stark! Nächster Parcours …'); }
+          }
+        }
+        /* Hütchen berührt */
+        if (hurt <= 0) for (const c of cones) {
+          const ddx = ball.x - c.x, ddy = ball.y - c.y, dd = Math.hypot(ddx, ddy);
+          if (dd < br + cr) {
+            hurt = 0.7; fl.t = 0.6; fl.ok = false; audio.thud(0.25, 700); buzz(50);
+            const push = br + cr + 10 - dd, ux = dd ? ddx / dd : 0, uy = dd ? ddy / dd : 1; ball.x = clamp(ball.x + ux * push, br, w - br); ball.y = clamp(ball.y + uy * push, br, h - br);
+            if (!api.error(_t('Hütchen berührt'))) return;
+            break;
+          }
+        }
+      }
+      g.clearRect(0, 0, w, h);
+      const fade = phase === 'next' ? 1 - smooth(0, 0.6, phaseT) : Math.min(1, phaseT / 0.3 + (course === 0 ? 1 : 0));
+      g.globalAlpha = clamp(fade, 0, 1);
+      gates.forEach((gt, i) => {
+        const cur = i === next;
+        g.strokeStyle = gt.ok ? 'rgba(63,209,106,0.6)' : cur ? 'rgba(255,210,63,0.9)' : 'rgba(255,255,255,0.22)'; g.lineWidth = cur ? 3 : 2; g.setLineDash([5, 5]);
+        g.beginPath(); g.moveTo(gt.x - gw / 2, gt.y); g.lineTo(gt.x + gw / 2, gt.y); g.stroke(); g.setLineDash([]);
+        cvText(g, String(i + 1), gt.x, gt.y - br * 1.7, 13, gt.ok ? 'rgba(63,209,106,0.9)' : cur ? '#ffd23f' : 'rgba(244,241,230,0.55)', 900, FONT_B);
+      });
+      for (const c of cones) { /* Hütchen mit Schatten */
+        g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(c.x + 2, c.y + cr * 0.7, cr * 1.1, cr * 0.4, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#ff7a1a'; g.beginPath(); g.moveTo(c.x, c.y - cr * 1.4); g.lineTo(c.x + cr, c.y + cr * 0.6); g.lineTo(c.x - cr, c.y + cr * 0.6); g.closePath(); g.fill();
+        g.fillStyle = '#ffffff'; g.fillRect(c.x - cr * 0.45, c.y - cr * 0.35, cr * 0.9, cr * 0.28);
+      }
+      g.globalAlpha = 1;
+      if (tgt && phase === 'play') { g.strokeStyle = 'rgba(255,210,63,0.45)'; g.lineWidth = 2; g.beginPath(); g.arc(tgt.x, tgt.y, br * 1.6, 0, Math.PI * 2); g.stroke(); }
+      g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(ball.x + 2, ball.y + br * 0.8, br, br * 0.35, 0, 0, Math.PI * 2); g.fill();
+      if (!(hurt > 0 && Math.floor(hurt * 12) % 2)) mgBall(g, ball.x, ball.y, br);
+      drawBursts(g, bursts, dt);
+      cvFlash(g, w, fl);
+    },
+    onDown(x, y) { if (!done && phase === 'play') { tgt = { x, y }; held = true; } },
+    onMove(x, y) { if (!done && held && phase === 'play') tgt = { x, y }; },
+    onUp() { tgt = null; held = false; },
+    timer: () => ({ left: dur - t, total: dur }),
+    progress: () => `${got} / ${nG * courses}`,
+    probe: () => ({ phase, ball, gate: gates[next], prev: gates[next - 1], g: geo(), cones }),
+    destroy() { done = true; area.innerHTML = ''; }
+  };
+}
 
 const GAMES = [
   { skill: 'augehand', name: 'Zielschuss', type: 'Auge-Hand', hint: 'Tippe die Bälle an, bevor der gelbe Ring sie erreicht. Je schneller und genauer, desto schöner der Trick. Rote Karten nicht berühren!', ex: [['⚽', 'Ein Ball erscheint, ein gelber Ring zieht sich um ihn zusammen.'], ['👆', 'Tippe den Ball an, solange der Ring noch weit ist.'], ['🟥', 'Rote Karten nie antippen.']], make: TargetGame },
@@ -1150,11 +1603,16 @@ const GAMES = [
   { skill: 'gedaechtnis', name: 'Taktiktafel', type: 'Gedächtnis', hint: 'Der Trainer zeigt einen Spielzug aus Pfeilen. Merk ihn dir und tippe die Pfeile in derselben Reihenfolge nach.', ex: [['➡️', 'Pfeile erscheinen nacheinander auf der Tafel.'], ['👆', 'Danach tippst du dieselben Pfeile in derselben Reihenfolge.']], make: TacticsGame },
   { skill: 'gedaechtnis', name: 'Echo', type: 'Gedächtnis', hint: 'Vier Felder spielen eine Tonfolge mit Farbe und Zahl. Tippe sie danach in derselben Reihenfolge nach. Klappt auch ohne Ton.', ex: [['🔊', 'Felder leuchten nacheinander auf, zum Beispiel 2, 4, 1.'], ['👆', 'Danach tippst du 2, 4, 1.']], make: EchoGame },
   { skill: 'konzentration', name: 'Spieler verfolgen', type: 'Konzentration', hint: 'Einige Mitspieler leuchten kurz auf. Dann laufen alle durcheinander. Behalte die markierten im Blick und tippe sie danach an.', ex: [['✨', 'Zwei Mitspieler leuchten kurz auf.'], ['🔀', 'Dann laufen alle durcheinander. Lass die zwei nicht aus den Augen.'], ['👆', 'Wenn alle stehen, tippst du die zwei an.']], make: TrackPlayersGame },
-  { skill: 'reaktion', name: 'Schiri-Pfiff', type: 'Reaktion', hint: 'Der Schiri hebt eine Fahne. Bei Grün tippst du so schnell du kannst irgendwo aufs Feld. Bei Gelb und Rot tippst du nicht!', ex: [['🟩', 'Grüne Fahne: sofort irgendwo aufs Feld tippen.'], ['🟨', 'Gelbe Fahne: nicht tippen, abwarten.'], ['🟥', 'Rote Fahne: nicht tippen, abwarten.']], make: WhistleGame },
+  { skill: 'reaktion', name: 'Schiri-Pfiff', type: 'Reaktion', hint: 'Der Schiri hebt eine Fahne. Bei Grün tippst du so schnell du kannst irgendwo aufs Feld. Bei Gelb und Rot tippst du nicht!', ex: [['🟩', 'Grüne Fahne mit Haken: sofort irgendwo aufs Feld tippen.'], ['🟨', 'Gelbe Fahne mit Kreuz: nicht tippen, abwarten.'], ['🟥', 'Rote Fahne mit Kreuz: nicht tippen, abwarten.']], make: WhistleGame },
   { skill: 'timing', name: 'Flugbahn', type: 'Timing', hint: 'Der Ball fliegt los und verschwindet unterwegs. Tippe auf die Stelle am Boden, an der er landen wird.', ex: [['⚽', 'Der Ball fliegt los und verschwindet mitten im Flug.'], ['👆', 'Tippe auf die Stelle am Boden, an der er landet.']], make: FlightGame },
   { skill: 'konzentration', name: 'Rundumblick', type: 'Konzentration', hint: 'Schau auf die Mitte. Kurz taucht am Rand dein Mitspieler auf. Tippe danach, wo er war. Später fragt der Trainer auch, was in der Mitte war.', ex: [['🎯', 'Schau auf die Mitte des Felds.'], ['👕', 'Am Rand blitzt kurz ein Mitspieler auf.'], ['👆', 'Danach tippst du die Stelle, an der er war.']], make: GlanceGame },
   { skill: 'denken', name: 'Regelwechsel', type: 'Denken', hint: 'Oben steht die Regel. TEAM: Sortiere nach unserem Team oder dem Gegner. NUMMER: Sortiere nach unter oder über 5. Die Regel wechselt immer wieder!', ex: [['📋', 'Regel TEAM: Trikot in deiner Farbe? Dann „Unser Team“ tippen.'], ['🔢', 'Regel NUMMER: Nummer 8? Dann „Über 5“ tippen.'], ['🔄', 'Die Regel oben wechselt. Schau vor jedem Tipp hin.']], make: SwitchGame },
   { skill: 'denken', name: 'Anzeigetafel rechnen', type: 'Denken', hint: 'Die Anzeigetafel zeigt eine kurze Aufgabe rund ums Spiel. Tippe das richtige Ergebnis, bevor die Zeit abläuft.', ex: [['🧮', 'Die Tafel zeigt zum Beispiel 12′ + 5.'], ['👆', 'Tippe das Ergebnis: 17′.']], make: MathGame },
   { skill: 'augehand', name: 'Eins gegen Eins', type: 'Auge-Hand', hint: 'Steuere deinen Spieler mit dem Finger und schieß den Ball ins Tor oben. Der Computer verteidigt und greift an. Ein Gegentor kostet dich den Ball.', ex: [['👆', 'Tippe oder wische aufs Feld: Dein Spieler läuft dorthin.'], ['⚽', 'Lauf in den Ball, dann fliegt er. Je schneller, desto fester.'], ['🥅', 'Triff das Tor oben und pass auf dein Tor unten auf.']], make: KickGame },
-  { skill: 'reaktion', name: 'Torwart-Reflex', type: 'Reaktion', hint: 'Du bist der Torwart. Wische, um die Handschuhe zu bewegen, und halte jeden Ball. Die Schüsse werden schneller und haben immer mehr Effet.', ex: [['👆', 'Wische nach links und rechts: Die Handschuhe folgen.'], ['⚽', 'Halte jeden Ball. Er kommt immer schneller zurück.'], ['🌀', 'Bälle mit Effet ziehen zur Seite. Geh mit!']], make: KeeperGame }
+  { skill: 'reaktion', name: 'Torwart-Reflex', type: 'Reaktion', hint: 'Du bist der Torwart. Wische, um die Handschuhe zu bewegen, und halte jeden Ball. Die Schüsse werden schneller und haben immer mehr Effet.', ex: [['👆', 'Wische nach links und rechts: Die Handschuhe folgen.'], ['⚽', 'Halte jeden Ball. Er kommt immer schneller zurück.'], ['🌀', 'Bälle mit Effet ziehen zur Seite. Geh mit!']], make: KeeperGame },
+  { skill: 'denken', name: 'Abseitsfalle', type: 'Denken', hint: 'Beim Pass friert das Bild ein. Steht der markierte Stürmer näher am Tor als der letzte Abwehrspieler? Dann ist es Abseits. Der Torwart zählt hier nicht mit. Entscheide schnell!', ex: [['⏸️', 'Das Bild bleibt stehen, sobald der Ball gespielt wird.'], ['🟡', 'Schau auf den Stürmer mit dem gelben Ring und den letzten Abwehrspieler.'], ['👆', 'Ist der Stürmer weiter vorn als der Abwehrspieler: „Abseits“ tippen, sonst „Kein Abseits“.']], make: OffsideGame },
+  { skill: 'augehand', name: 'Freistoß', type: 'Auge-Hand', hint: 'Wische vom Ball nach oben und mach dabei eine Kurve. Der Ball fliegt genau diese Kurve, um die Mauer herum. Ziel ist die helle Ecke. Später kommen Wind, eine springende Mauer und kleinere Ecken dazu.', ex: [['👆', 'Leg den Finger auf den Ball.'], ['↪️', 'Wische nach oben in einem Bogen, an der Mauer vorbei.'], ['🥅', 'Triff die helle Ecke. Bei Wind ein Stück dagegen zielen.']], make: FreekickGame },
+  { skill: 'timing', name: 'Doppelpass', type: 'Timing', hint: 'Dein Mitspieler spielt den Ball immer wieder zurück. Tippe genau, wenn er bei dir ankommt, dann ist der Ring grün. Achtung: Das Tempo wechselt!', ex: [['⚽', 'Der Ball kommt vom Mitspieler zu dir.'], ['🟢', 'Tippe, wenn der Ring an deinem Fuß klein und grün ist.'], ['⏩', 'Bei „Schneller!“ oder „Langsamer!“ ändert sich der Takt.']], make: RhythmGame },
+  { skill: 'gedaechtnis', name: 'Trikot-Paare', type: 'Gedächtnis', hint: 'Am Anfang siehst du kurz alle Karten. Dann deckst du immer zwei auf und suchst gleiche Trikots mit gleicher Nummer. Später werden Karten vertauscht, also gut hinschauen!', ex: [['👀', 'Alle Karten werden kurz gezeigt. Merk dir, wo welches Trikot liegt.'], ['👆', 'Tippe zwei Karten an. Gleiches Trikot und gleiche Nummer: Paar gefunden.'], ['🔀', 'Werden Karten getauscht, folge ihnen mit den Augen.']], make: PairsGame },
+  { skill: 'augehand', name: 'Dribbel-Parcours', type: 'Auge-Hand', hint: 'Zieh den Ball mit dem Finger durch die Hütchen-Tore, der Reihe nach von 1 an. Hütchen nicht berühren! Der Ball folgt deinem Finger mit etwas Verzögerung.', ex: [['👆', 'Leg den Finger aufs Feld, der Ball rollt hinterher.'], ['🔢', 'Fahre von unten durch Tor 1, dann Tor 2 und so weiter.'], ['🚧', 'Hütchen nicht berühren.']], make: DribbleGame }
 ];

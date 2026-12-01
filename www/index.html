@@ -164,11 +164,44 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flood); out
 .timer.idle div { background: var(--chalk-dim); opacity: 0.4; }
 .play {
   position: relative; flex: 1 1 auto; min-height: 0; border-radius: 12px; overflow: hidden;
+  /* gemähter Rasen: Querstreifen, leichte Vignette, Kreidelinie am Rand */
   background:
-    repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0 38px, transparent 38px 76px),
-    linear-gradient(#2e7d47, #276a3c);
+    radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.26) 100%),
+    repeating-linear-gradient(180deg, rgba(255,255,255,0.055) 0 46px, rgba(0,0,0,0.03) 46px 92px),
+    linear-gradient(#2f8048, #256638);
   touch-action: none;
 }
+.play::after { content: ""; position: absolute; inset: 5px; border: 2px solid rgba(255,255,255,0.1); border-radius: 9px; pointer-events: none; }
+.play > canvas, .play > .grid { animation: mg-in 0.32s ease-out both; }
+.intro:not([hidden]) { animation: mg-in 0.22s ease-out both; }
+@keyframes mg-in { from { opacity: 0; } to { opacity: 1; } }
+.splash { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 3; }
+.splash i { position: absolute; left: -2px; top: -2px; width: 5px; height: 5px; border-radius: 50%; background: #8fdc7a; animation: splash 0.5s ease-out forwards; }
+@keyframes splash { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(var(--x), var(--y)) scale(0.4); opacity: 0; } }
+.event-pill { padding: 6px 12px; border-radius: 12px; font-size: 14px; font-weight: 700; background: rgba(255,210,63,0.16); color: var(--flood); max-width: 34ch; }
+.coach-line { margin: 0; font-size: 14px; font-style: italic; color: var(--chalk); }
+.coach-line:empty { display: none; }
+#screen-game.ev-rain .stage-wrap::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(105deg, rgba(200,215,255,0.22) 0 1px, transparent 1px 14px); background-size: 140px 140px; animation: rain-fx 0.45s linear infinite; }
+@keyframes rain-fx { from { background-position: 0 0; } to { background-position: -38px 140px; } }
+.cup-fx { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, rgba(255,210,63,0.28), rgba(11,13,26,0.55) 70%); overflow: hidden; }
+.cup-box { display: flex; flex-direction: column; align-items: center; gap: 8px; animation: cup-in 0.9s cubic-bezier(.2,1.4,.4,1) both; }
+.cup-svg { width: min(38vw, 170px); height: auto; filter: drop-shadow(0 6px 18px rgba(255,200,60,0.6)); animation: cup-shine 1.6s ease-in-out 0.9s infinite alternate; }
+.cup-title { font-family: var(--display); font-weight: 900; font-size: clamp(30px, 8vw, 52px); text-transform: uppercase; color: var(--flood); text-shadow: 0 3px 0 rgba(0,0,0,0.4); }
+@keyframes cup-in { from { transform: translateY(40px) scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes cup-shine { from { transform: rotate(-4deg) scale(1); } to { transform: rotate(4deg) scale(1.06); } }
+.cup-conf { position: absolute; inset: 0; pointer-events: none; }
+.cup-conf i { position: absolute; top: -12px; width: 8px; height: 13px; border-radius: 2px; animation: conf-fall 2.4s linear infinite; }
+@keyframes conf-fall { from { transform: translateY(0) rotate(0); } to { transform: translateY(110vh) rotate(720deg); } }
+.alb-list h3 { margin: 14px 0 8px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--chalk-dim); text-align: left; }
+.alb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.sticker { border-radius: 12px; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; background: rgba(244,241,230,0.05); border: 1px dashed rgba(244,241,230,0.2); min-width: 0; }
+.sticker .ic { font-size: 26px; line-height: 1.1; opacity: 0.35; }
+.sticker b { font-size: 12px; line-height: 1.2; overflow-wrap: anywhere; color: var(--chalk-dim); }
+.sticker small { font-size: 10.5px; color: var(--chalk-dim); line-height: 1.2; }
+.sticker.on { background: linear-gradient(150deg, var(--c), rgba(11,13,26,0.6)); border: 1px solid rgba(255,255,255,0.25); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 2px 6px rgba(0,0,0,0.3); }
+.sticker.on .ic { opacity: 1; }
+.sticker.on b { color: #fff; }
+@media (prefers-reduced-motion: reduce) { .cup-conf i, .cup-svg, .splash i, #screen-game.ev-rain .stage-wrap::after { animation: none; } }
 .status-line { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-weight: 700; font-size: 14px; color: rgba(255,255,255,0.85); pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
 
 /* targets */
@@ -434,6 +467,14 @@ button.pro-badge { border: 0; cursor: pointer; }
 .pl-bot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .pl-bot small { color: var(--chalk-dim); font-size: 12px; line-height: 1.3; min-width: 0; }
 .pl-bot svg { flex: none; }
+.set-review { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.set-review > li { background: rgba(244,241,230,0.06); border-radius: 12px; padding: 10px 12px; }
+.set-review ul { margin: 4px 0 0; padding-left: 18px; font-size: 13px; color: var(--chalk-dim); line-height: 1.4; }
+.pl-games { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.pl-games button { font: inherit; font-size: 13px; font-weight: 700; color: var(--chalk); background: rgba(244,241,230,0.08); border: 1px solid rgba(244,241,230,0.18); border-radius: 999px; padding: 6px 11px; min-height: 34px; cursor: pointer; }
+.pl-games button:active { transform: scale(0.96); }
+.pl-games .tiers { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; border: 1px solid rgba(244,241,230,0.18); border-radius: 999px; padding: 2px 2px 2px 10px; font-size: 13px; font-weight: 700; }
+.pl-games .tiers button { border: 0; padding: 5px 9px; min-height: 30px; background: rgba(255,210,63,0.16); }
 .train .train-txt .note { margin: 0; }
 .train.done #train-state { color: var(--grass); }
 .half-line { position: absolute; left: 50%; top: 6px; bottom: 34px; width: 0; border-left: 2px dashed rgba(244,241,230,0.22); pointer-events: none; }
@@ -504,6 +545,7 @@ button.pro-badge { border: 0; cursor: pointer; }
           <div class="coins"><i class="coin" aria-hidden="true"></i><b id="coin-count">0</b></div>
         </div>
         <div class="wallet-btns">
+          <button id="btn-album" class="btn-ghost small" type="button" aria-label="Sammelalbum"><span aria-hidden="true">📒</span></button>
           <button id="btn-trophies" class="btn-ghost small" type="button" aria-label="Trophäen"><span aria-hidden="true">🏆</span></button>
           <button id="btn-shop" class="btn-small" type="button">Kabine</button>
         </div>
@@ -607,6 +649,7 @@ button.pro-badge { border: 0; cursor: pointer; }
 
       <div id="intro" class="intro" hidden>
         <div id="intro-type" class="type-pill">Auge-Hand</div>
+        <div id="intro-event" class="event-pill" hidden></div>
         <h2 id="intro-name">Zielschuss</h2>
         <p id="intro-hint"></p>
         <div id="intro-ex-box" class="intro-ex-box" hidden>
@@ -615,6 +658,14 @@ button.pro-badge { border: 0; cursor: pointer; }
         </div>
         <button id="intro-show-ex" class="link-btn" type="button" hidden>Beispiel zeigen</button>
         <button id="intro-go" class="btn-main intro-go" type="button">Los</button>
+      </div>
+    </div>
+
+    <div id="cup-fx" class="cup-fx" hidden>
+      <div id="cup-conf" class="cup-conf" aria-hidden="true"></div>
+      <div class="cup-box">
+        <svg class="cup-svg" viewBox="0 0 120 140" aria-hidden="true"><defs><linearGradient id="cupg" x1="0" x2="1"><stop offset="0" stop-color="#b8860b"/><stop offset=".45" stop-color="#ffe27a"/><stop offset="1" stop-color="#c99a1c"/></linearGradient></defs><path d="M30 10h60v28c0 22-13 38-30 40-17-2-30-18-30-40z" fill="url(#cupg)" stroke="#5a3d05" stroke-width="3"/><path d="M30 18H12c0 18 8 28 20 30M90 18h18c0 18-8 28-20 30" fill="none" stroke="url(#cupg)" stroke-width="7" stroke-linecap="round"/><path d="M52 78h16l4 22H48z" fill="url(#cupg)" stroke="#5a3d05" stroke-width="3"/><rect x="34" y="100" width="52" height="16" rx="3" fill="#3a2a10" stroke="#5a3d05" stroke-width="3"/><path d="M44 20l6 0-4 26" stroke="#fff6c8" stroke-width="4" stroke-linecap="round" opacity=".7"/></svg>
+        <div class="cup-title">Pokalsieger!</div>
       </div>
     </div>
 
@@ -633,6 +684,7 @@ button.pro-badge { border: 0; cursor: pointer; }
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="t-over">
         <h2 id="t-over">Ball am Boden</h2>
         <p id="over-reason" class="reason"></p>
+        <p id="over-coach" class="coach-line"></p>
         <div id="over-stars" class="stars big" hidden><i></i><i></i><i></i></div>
         <ul id="over-crit" class="crit" hidden></ul>
         <div id="over-bigbox">
@@ -772,7 +824,9 @@ button.pro-badge { border: 0; cursor: pointer; }
         <h3>Elternbereich</h3>
         <p>KickMind hat keine Werbung, kein Konto, keinen Chat und sammelt keine Daten. Münzen gibt es nur durchs Spielen, nie für Geld. Käufe sind durch eine Rechenfrage geschützt.</p>
         <button id="set-parent" class="btn-ghost" type="button">Elternbereich öffnen</button>
-        <div id="set-parent-box" hidden><p>Kaufknöpfe ausblenden</p><div id="set-nobuy" class="seg" role="group" aria-label="Kaufknöpfe ausblenden"></div></div>
+        <div id="set-parent-box" hidden><p>Kaufknöpfe ausblenden</p><div id="set-nobuy" class="seg" role="group" aria-label="Kaufknöpfe ausblenden"></div>
+          <p>Pausen-Hinweis nach Minuten Spielzeit am Stück</p><div id="set-pause" class="seg seg5" role="group" aria-label="Pausen-Hinweis"></div>
+          <p>Wochenrückblick (bleibt auf diesem Gerät)</p><ul id="set-review" class="set-review"></ul></div>
       </div>
       <div class="set-row">
         <h3>Anleitung</h3>
@@ -821,6 +875,23 @@ button.pro-badge { border: 0; cursor: pointer; }
     <button id="pf-close" class="btn-main" type="button">Fertig</button>
   </div>
 </div>
+<div id="break" class="coach settings" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="t-break">
+    <div class="coach-icon" aria-hidden="true">☕</div>
+    <h2 id="t-break">Kurze Pause?</h2>
+    <p id="break-text" class="reason"></p>
+    <button id="break-ok" class="btn-main" type="button">Pause machen</button>
+    <button id="break-more" class="btn-ghost" type="button">Noch eine Runde</button>
+  </div>
+</div>
+<div id="album" class="coach settings" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="t-alb">
+    <h2 id="t-alb">Sammelalbum</h2>
+    <p id="alb-count" class="reason"></p>
+    <div id="alb-list" class="alb-list"></div>
+    <button id="alb-close" class="btn-main" type="button">Fertig</button>
+  </div>
+</div>
 <div id="trophies" class="coach settings" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="t-tro">
     <h2 id="t-tro">Trophäen</h2>
@@ -838,6 +909,7 @@ button.pro-badge { border: 0; cursor: pointer; }
     <h3 class="prof-h">Diese Woche</h3>
     <ul id="prof-week" class="prof-week"></ul>
     <h3 class="prof-h">Fähigkeiten</h3>
+    <p class="note">Tippe auf ein Mini-Spiel, um es direkt zu üben.</p>
     <ul id="prof-list" class="prof-list"></ul>
     <p id="prof-stats" class="note"></p>
     <button id="prof-train" class="btn-main" type="button">Kopftraining starten</button>

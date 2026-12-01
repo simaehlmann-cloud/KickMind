@@ -45,6 +45,7 @@ function closeShop() {
   startStage.rebuild(); gameStage.rebuild();
   renderStart();
   showScreen('start');
+  if (shopStage) { shopStage.dispose(); shopStage = null; }
 }
 function tryItem(id) {
   const it = ITEM[id]; if (!it) return;

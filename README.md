@@ -1,6 +1,6 @@
 # KickMind
 
-**Fußball mit Köpfchen.** Ein Fußball-Kopfspiel: 18 kurze Mini-Spiele (darunter Eins gegen Eins gegen den Computer und Torwart-Reflex) für
+**Fußball mit Köpfchen.** Ein Fußball-Kopfspiel: 23 kurze Mini-Spiele (darunter Eins gegen Eins gegen den Computer, Torwart-Reflex, Abseitsfalle und Freistoß) für
 Reaktion, Auge-Hand, Timing, Gedächtnis, Konzentration und Denken lassen
 deinen Spieler jonglieren. Jeder Treffer ist ein Ballkontakt. Dazu ein
 tägliches Kopftraining (6 Übungen, Schwierigkeit je Fähigkeit) mit

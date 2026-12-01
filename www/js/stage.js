@@ -81,7 +81,7 @@ class SilRenderer {
     this.paintBg(); this.sp.snap(this.target(zeroW(), 0, null));
   }
   rebuild() { this.F = this.figFn(); }
-  setVenue(i) { this.V = STAGES[i].sil; this.scene = STAGES[i].scene; this.fx = STAGES[i].fx; this.parts = []; this.seeded = false; if (this.w) this.paintBg(); }
+  setVenue(i) { this.V = STAGES[i].sil; this.scene = STAGES[i].scene; this.fx = STAGES[i].fx; this.parts = []; this.seeded = false; this.fans = null; if (this.w) this.paintBg(); }
   reset() { this.J.reset(); this.trail.length = 0; }
   push(t) { this.J.push(t); } rescue() { this.J.rescue(); }
   drop(cb) { const p = this.ballPos(); const u = this.u; this.J.mode = 'fall'; this.J.queue.length = 0; this.J.fall = { x: p.x, y: p.y, vx: (Math.random() < 0.5 ? -1 : 1) * rand(45, 70) * u, vy: -rand(10, 30) * u, t: 0, cb }; }
@@ -337,7 +337,11 @@ class SilRenderer {
       const dx = ank.x - knee.x, dy = ank.y - knee.y, L = Math.hypot(dx, dy) || 1, d = { x: dx / L, y: dy / L };
       const f = dir > 0 ? { x: d.y, y: -d.x } : { x: -d.y, y: d.x };
       g.fillStyle = shoe;
-      taper({ x: ank.x - f.x * 0.5 * u + d.x * 0.8 * u, y: ank.y - f.y * 0.5 * u + d.y * 0.8 * u }, { x: ank.x + f.x * 6.8 * u + d.x * 1.2 * u, y: ank.y + f.y * 6.8 * u + d.y * 1.2 * u }, 2.4, 1.7);
+      /* Von vorn gesehen zeigen die Füße zum Betrachter (kurzes Oval unter dem Knöchel).
+         Erst wenn das Bein angehoben ist, sieht man den Schuh von der Seite. */
+      const lift = smooth(0.25, 0.7, Math.abs(Math.atan2(dx, dy)));
+      g.beginPath(); g.ellipse(ank.x + d.x * 1.4 * u + dir * 0.6 * u, ank.y + d.y * 1.4 * u, 2.9 * u, 1.9 * u, -Math.atan2(dx, dy), 0, Math.PI * 2); g.fill();
+      if (lift > 0.01) { const len = 1 + 5.8 * lift; taper({ x: ank.x + d.x * 0.8 * u, y: ank.y + d.y * 0.8 * u }, { x: ank.x + f.x * len * u + d.x * 1.2 * u, y: ank.y + f.y * len * u + d.y * 1.2 * u }, 2.4, 1.7); }
       g.fillStyle = '#07050d';
     };
     leg(j.lHip, j.lKnee, j.lAnkle, -1); leg(j.rHip, j.rKnee, j.rAnkle, 1);
@@ -400,6 +404,7 @@ class SilRenderer {
     tc.drawImage(this.fig, 0, 0); tc.globalCompositeOperation = 'source-in'; tc.fillStyle = this.V.rim; tc.fillRect(0, 0, this.tint.width, this.tint.height);
     c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(this.bg, 0, 0);
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.drawLive(c, dt);
     if (this.scene === 4) { /* Lichtkegel schwenken über die Arena */
       c.globalCompositeOperation = 'lighter';
       for (let k = 0; k < 3; k++) { const a = Math.sin(this.J.t * 0.5 + k * 2.1) * 0.5, x0 = w * (0.2 + k * 0.3), y0 = h * 0.12; c.save(); c.translate(x0, y0); c.rotate(a); const lg = c.createLinearGradient(0, 0, 0, h * 0.8); lg.addColorStop(0, 'rgba(255,230,160,0.16)'); lg.addColorStop(1, 'rgba(255,230,160,0)'); c.fillStyle = lg; c.beginPath(); c.moveTo(-4, 0); c.lineTo(4, 0); c.lineTo(h * 0.14, h * 0.8); c.lineTo(-h * 0.14, h * 0.8); c.fill(); c.restore(); }
@@ -429,6 +434,45 @@ class SilRenderer {
     this.rings = this.rings.filter((p) => (p.t += dt) < 0.8);
     for (const p of this.rings) { c.strokeStyle = `rgba(255,230,170,${1 - p.t / 0.8})`; c.lineWidth = 2; c.beginPath(); c.arc(p.x, p.y, 8 + p.t * 70, 0, Math.PI * 2); c.stroke(); }
     this.weather(c, dt);
+  }
+  /* Lebendiges Publikum: springende Fans und wehende Fahnen, je nach Stimmung (hype) */
+  makeFans() {
+    const { w, h } = this, hz = h * 0.7, sc = this.scene, r = seeded(11 + sc), fans = [], flags = [];
+    const cols = ['#e63946', '#1f6fd6', '#f2c230', '#f1efe8', '#25975a', '#ff8a4f'];
+    this.fansW = w; this.fansH = h; this.fans = fans; this.flags = flags;
+    if (sc === 1) {
+      const sx0 = w * 0.04, sw = Math.min(w * 0.34, 210);
+      for (let i = 0; i < 9; i++) { const k = (r() * 3) | 0; fans.push({ x: sx0 + k * 8 + 8 + r() * (sw - 16 - k * 16), y: hz - h * 0.02 - k * h * 0.025 - 1, s: 5, amp: 2.5, sp: rand(5, 8), ph: r() * 6, col: '#1b130e', round: true }); }
+      flags.push({ x: sx0 + sw * 0.5, y: hz - h * 0.08, L: h * 0.07, fw: 16, fh: 10, col: '#e63946', ph: 0 });
+      return;
+    }
+    if (sc < 2) return;
+    let band;
+    if (sc === 2) { const tt = hz - h * 0.25; band = () => [tt + h * 0.03, hz - h * 0.03]; }
+    else { const top = hz - h * (sc === 3 ? 0.42 : 0.48), e = hz - h * 0.08; band = (x) => { const f = clamp((x + 20) / (w + 40), 0, 1); return [(1 - f) * (1 - f) * e + 2 * f * (1 - f) * top + f * f * e + h * 0.025, hz - h * 0.03]; }; }
+    const n = sc === 2 ? 60 : sc === 3 ? 80 : 100;
+    for (let i = 0; i < n; i++) { const x = r() * w, [y0, y1] = band(x); if (y1 - y0 < 6) continue; fans.push({ x, y: lerp(y0, y1, r()), s: rand(2.2, 3.2), amp: rand(1.5, 3.2), sp: rand(6, 10), ph: r() * 6, col: rgba(cols[(r() * cols.length) | 0], 0.9) }); }
+    const nf = sc === 2 ? 4 : 6;
+    for (let i = 0; i < nf; i++) { const x = w * (0.08 + (i + r() * 0.5) * (0.84 / nf)), [y0] = band(x); flags.push({ x, y: y0 + h * 0.03, L: h * 0.06, fw: h * 0.05, fh: h * 0.032, col: cols[i % cols.length], col2: cols[(i + 2) % cols.length], ph: r() * 6 }); }
+  }
+  drawLive(c, dt) {
+    if (this.scene < 1) return;
+    this.hype = Math.max(0, (this.hype || 0) - dt * 0.5);
+    if (!this.fans || this.fansW !== this.w || this.fansH !== this.h) this.makeFans();
+    const t = this.J.t, H = 0.25 + Math.min(1.5, this.hype);
+    for (const f of this.fans) {
+      const jump = Math.max(0, Math.sin(t * f.sp + f.ph)) * f.amp * H; c.fillStyle = f.col;
+      if (f.round) { c.beginPath(); c.arc(f.x, f.y - 3 - jump, 3, 0, Math.PI * 2); c.fill(); } else c.fillRect(f.x - f.s / 2, f.y - f.s - jump, f.s, f.s);
+    }
+    for (const fl of this.flags) {
+      const top = fl.y - fl.L, sp = 5 + H * 3, amp = fl.fh * (0.12 + 0.12 * H);
+      c.strokeStyle = 'rgba(20,14,30,0.85)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(fl.x, fl.y); c.lineTo(fl.x, top); c.stroke();
+      c.fillStyle = fl.col; c.beginPath(); c.moveTo(fl.x, top);
+      for (let i = 1; i <= 8; i++) { const u = i / 8; c.lineTo(fl.x + u * fl.fw, top + Math.sin(u * 3 - t * sp + fl.ph) * amp * u); }
+      for (let i = 8; i >= 0; i--) { const u = i / 8; c.lineTo(fl.x + u * fl.fw, top + fl.fh + Math.sin(u * 3 - t * sp + fl.ph) * amp * u); }
+      c.closePath(); c.fill();
+      if (fl.col2) { c.fillStyle = fl.col2; c.globalAlpha = 0.9; c.beginPath(); for (let i = 0; i <= 8; i++) { const u = i / 8; c[i ? 'lineTo' : 'moveTo'](fl.x + u * fl.fw, top + fl.fh * 0.36 + Math.sin(u * 3 - t * sp + fl.ph) * amp * u); } for (let i = 8; i >= 0; i--) { const u = i / 8; c.lineTo(fl.x + u * fl.fw, top + fl.fh * 0.64 + Math.sin(u * 3 - t * sp + fl.ph) * amp * u); } c.closePath(); c.fill(); c.globalAlpha = 1; }
+    }
   }
   /* Wetter und Effekte der Kulisse: Blätter, Regen, Konfetti */
   burst(n) { this.boost = Math.max(this.boost || 0, n); }
@@ -474,8 +518,20 @@ class ThreeRenderer {
     this.buildWorld(); this.rebuild();
     let drag = null;
     cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, yaw: this.yaw }; });
-    window.addEventListener('pointermove', (e) => { if (drag) this.yaw = clamp(drag.yaw - (e.clientX - drag.x) * 0.008, -1.1, 1.3); });
-    window.addEventListener('pointerup', () => { drag = null; });
+    this.pmFn = (e) => { if (drag) this.yaw = clamp(drag.yaw - (e.clientX - drag.x) * 0.008, -1.1, 1.3); };
+    this.puFn = () => { drag = null; };
+    window.addEventListener('pointermove', this.pmFn); window.addEventListener('pointerup', this.puFn);
+  }
+  /* Alles freigeben (Kabine und Gestalten beim Verlassen): schont den Grafikspeicher alter iPads */
+  dispose() {
+    this.cv.removeEventListener('webglcontextlost', this.lostFn, false);
+    window.removeEventListener('pointermove', this.pmFn); window.removeEventListener('pointerup', this.puFn);
+    const seen = new Set();
+    this.scene.traverse((o) => { if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); } const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (!seen.has(m)) { seen.add(m); if (m.map) m.map.dispose(); m.dispose(); } });
+    if (this.scene.background && this.scene.background.dispose) this.scene.background.dispose();
+    this.renderer.dispose();
+    try { this.renderer.forceContextLoss(); } catch (e) { /* egal */ }
+    this.lost = true;
   }
   mat(color, o) { return new this.T.MeshStandardMaterial(Object.assign({ color, roughness: 0.62, metalness: 0 }, o || {})); }
   add(parent, geo, material, pos, rot, scl) {
@@ -507,7 +563,7 @@ class ThreeRenderer {
     const T = this.T, mat = this.mat.bind(this), rnd = seeded(3 + sc);
     if (this.props) { this.scene.remove(this.props); this.disposeGroup(this.props); }
     if (this.fxObj) { this.scene.remove(this.fxObj); this.fxObj.geometry.dispose(); this.fxObj.material.dispose(); this.fxObj = null; }
-    this.beams = [];
+    this.beams = []; this.crowdTexs = [];
     const P = this.grp(this.scene); this.props = P;
     const add = (parent, geo, material, pos, rot, scl) => { const m = this.add(parent, geo, material, pos, rot, scl); if (sc >= 2) { m.castShadow = false; } return m; };
     const flat = (col, o) => mat(col, Object.assign({ flatShading: true }, o || {}));
@@ -520,7 +576,7 @@ class ThreeRenderer {
     const line = (x, z, lx, lz) => { const m = new T.Mesh(new T.PlaneGeometry(lx, lz), new T.MeshBasicMaterial({ color: '#f4f2ea', transparent: true, opacity: 0.7 })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.006, z); P.add(m); };
     /* Zuschauer als Textur: Köpfe und Trikots in Reihen */
     const crowdTex = (rows, seed) => { const r = seeded(seed), cols = ['#e63946', '#1f6fd6', '#f2c230', '#f1efe8', '#25975a', '#ff8a4f', '#7a4fd4'], skins = ['#f3d2b3', '#e0ac84', '#c68654', '#8d5a35']; const t = this.tex(256, 32 * rows, (g, w, h) => { g.fillStyle = '#20222e'; g.fillRect(0, 0, w, h); for (let y = 0; y < rows; y++) for (let x = 4; x < w; x += 9 + r() * 4) { const yy = y * 32; g.fillStyle = cols[(r() * cols.length) | 0]; g.fillRect(x - 4, yy + 16, 9, 16); g.fillStyle = skins[(r() * skins.length) | 0]; g.beginPath(); g.arc(x, yy + 11, 4.5, 0, Math.PI * 2); g.fill(); } }); t.wrapS = T.RepeatWrapping; return t; };
-    const crowdMat = (rows, seed, rep) => { const t = crowdTex(rows, seed); t.repeat.set(rep, 1); return new T.MeshStandardMaterial({ map: t, roughness: 0.9, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: sc >= 2 ? 0.35 : 0.05 }); };
+    const crowdMat = (rows, seed, rep) => { const t = crowdTex(rows, seed); t.repeat.set(rep, 1); this.crowdTexs.push(t); return new T.MeshStandardMaterial({ map: t, roughness: 0.9, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: sc >= 2 ? 0.35 : 0.05 }); };
     /* Tribüne als Stufen mit Publikum, ausgerichtet auf die Mitte */
     const stand = (parent, width, steps, stepH, stepD, rows, seed, rep) => {
       const conc = flat('#5d6070'), cm = crowdMat(1, seed, rep);
@@ -612,6 +668,10 @@ class ThreeRenderer {
     this.fxObj.frustumCulled = false; this.fxVel = vel; this.scene.add(this.fxObj);
   }
   stepFx(dt, t) {
+    /* Publikum hüpft mit der Stimmung */
+    this.hype = Math.max(0, (this.hype || 0) - dt * 0.5);
+    const H = 0.2 + Math.min(1.5, this.hype);
+    (this.crowdTexs || []).forEach((tx, i) => { tx.offset.y = Math.max(0, Math.sin(t * 8 + i * 1.7)) * 0.05 * H; });
     for (const b of this.beams || []) { b.m.rotation.z = Math.sin(t * 0.5 + b.ph) * 0.45; b.m.rotation.x = 0.35 + Math.cos(t * 0.4 + b.ph) * 0.2; }
     const o = this.fxObj; if (!o) return;
     const p = o.geometry.attributes.position, a = p.array, fx = this.fx, wind = fx === 'leaves' ? 0.7 + Math.sin(t * 0.9) * 0.6 : 0, boost = this.boost > 0 ? 1.6 : 1;
@@ -945,19 +1005,38 @@ class Stage {
     this.demo = demo; this.figFn = figFn; this.wrap = canvas.parentElement; this.cv2 = canvas; this.labels = []; this.venue = 0;
     const abs = (c) => { c.style.position = 'absolute'; c.style.inset = '0'; c.style.width = '100%'; c.style.height = '100%'; };
     abs(canvas);
-    this.cv3 = document.createElement('canvas'); abs(this.cv3); this.cv3.style.touchAction = 'pan-y'; this.cv3.hidden = true;
+    this.cv3 = document.createElement('canvas'); abs(this.cv3); this.cv3.style.touchAction = 'pan-y'; this.cv3.hidden = true; this.cv3.style.transformOrigin = '50% 60%';
     this.ov = document.createElement('canvas'); abs(this.ov); this.ov.style.pointerEvents = 'none';
     canvas.after(this.cv3, this.ov);
     this.sil = new SilRenderer(canvas, demo, figFn); this.three = null;
     this.onTouch = (n, p) => {
       if (!this.demo) audio.kick(n.idle ? -0.6 : n.q || 0);
       if (n.label) this.labels.push({ text: tr(n.label), x: p.x, y: p.y - 26, t: 0, color: n.color || '#fff' });
+      if (!n.idle && (n.q || 0) >= 0.72) this.hype(0.8);
     };
-    if (window.ResizeObserver) new ResizeObserver(() => this.resize()).observe(this.wrap); else window.addEventListener('resize', () => this.resize());
+    this.wrap.style.overflow = 'hidden'; canvas.style.transformOrigin = '45% 70%';
+    this.resizeFn = () => this.resize();
+    if (window.ResizeObserver) { this.ro = new ResizeObserver(this.resizeFn); this.ro.observe(this.wrap); } else window.addEventListener('resize', this.resizeFn);
     STAGE_LIST.push(this);
     this.setLook();
   }
   get r() { return this.mode === '3d' ? this.three : this.sil; }
+  /* Stimmung im Publikum anheizen (Trick, Jubel, perfekter Kontakt) */
+  hype(v) { for (const r of [this.sil, this.three]) if (r) r.hype = Math.max(r.hype || 0, v); }
+  /* Kameraschwenk: bei Tricks und beim Jubel kurz näher ran */
+  camera() {
+    const J = this.r.J; let z = 1, px = 0;
+    if (J.mode === 'juggle' && J.arc && J.arc.trick) { const s = J.s(); z = 1 + 0.085 * Math.sin(Math.PI * s); px = Math.sin(Math.PI * 2 * s) * 8; }
+    else if (J.mode === 'cheer' && J.cel) { const k = smooth(0, 0.6, J.cel.t) * (1 - smooth(J.cel.dur - 0.2, J.cel.dur + 0.5, J.cel.t)); z = 1 + 0.07 * k; }
+    const tf = z === 1 ? '' : `translateX(${px.toFixed(1)}px) scale(${z.toFixed(3)})`;
+    if (tf !== this.tf) { this.tf = tf; this.cv2.style.transform = tf; this.cv3.style.transform = tf; }
+  }
+  dispose() {
+    if (this.ro) this.ro.disconnect(); else window.removeEventListener('resize', this.resizeFn);
+    if (this.three) { try { this.three.dispose(); } catch (e) { /* egal */ } this.three = null; }
+    this.cv3.remove(); this.ov.remove(); this.cv2.hidden = false; this.cv2.style.transform = '';
+    const i = STAGE_LIST.indexOf(this); if (i >= 0) STAGE_LIST.splice(i, 1);
+  }
   setLook() {
     let want = want3d() ? '3d' : 'sil';
     if (want === '3d' && !this.three) {
@@ -980,11 +1059,11 @@ class Stage {
   push(t) { this.r.push(t); }
   rescue() { this.r.rescue(); }
   drop(cb) { this.r.drop(cb); }
-  update(dt) { this.r.frame(dt, this.onTouch); for (const l of this.labels) l.t += dt; this.labels = this.labels.filter((l) => l.t < 1); }
+  update(dt) { this.r.frame(dt, this.onTouch); this.camera(); for (const l of this.labels) l.t += dt; this.labels = this.labels.filter((l) => l.t < 1); }
   /* Trick als nächster Kontakt, Name als großer Schriftzug */
-  trick(kind, label, color) { this.r.J.trick(kind); if (label) this.shout(label, color); }
+  trick(kind, label, color) { this.r.J.trick(kind); this.hype(1.6); if (label) this.shout(label, color); }
   /* Jubel: Ball ruht, die Figur jubelt, Konfetti legt zu */
-  celebrate(kind) { this.r.J.celebrate(kind); if (this.r.burst) this.r.burst(2.5); }
+  celebrate(kind) { this.r.J.celebrate(kind); this.hype(2.2); if (this.r.burst) this.r.burst(2.5); }
   /* kurzer Jubel-Text über dem Spieler (Highlights) */
   shout(text, color) { const w = this.ow || 300, h = this.oh || 200; this.labels.push({ text: tr(text), x: w * 0.5, y: h * 0.3, t: 0, color: color || '#ffd23f' }); }
   draw() {

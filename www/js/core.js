@@ -87,6 +87,25 @@ const audio = {
     const c = this.ctx; if (!this.on || !c || !this.crowdNode) return;
     [0, 0.5, 1.0, 1.25, 1.5].forEach((dt) => setTimeout(() => { if (this.crowdNode) this.thud(0.06 + 0.1 * this.crowdLevel, 1800); }, dt * 1000));
   },
+  /* Torjubel: Rauschen wie eine Menge, die aufspringt, dazu ein kurzer Dreiklang */
+  cheer(vol) {
+    const c = this.ctx; if (!this.on || !c) return;
+    vol = vol || 0.22;
+    try {
+      const t = c.currentTime, len = 1.3, n = Math.floor(c.sampleRate * len), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+      let last = 0; for (let i = 0; i < n; i++) { last = last * 0.9 + (Math.random() * 2 - 1) * 0.1; d[i] = last * 4; }
+      const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
+      fl.type = 'bandpass'; fl.frequency.setValueAtTime(800, t); fl.frequency.linearRampToValueAtTime(1300, t + 0.25); fl.Q.value = 0.5;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      s.buffer = b; s.connect(fl); fl.connect(g); g.connect(c.destination); s.start(t);
+    } catch (e) { /* Ton ist Beiwerk */ }
+    [[523, 0], [659, 0.09], [784, 0.18]].forEach(([f, dt]) => setTimeout(() => this.tone(f, f * 1.01, 0.22, 0.07), dt * 1000));
+    this.crowdSwell(1, 2.2);
+  },
+  /* Parade: Klatschen des Handschuhs */
+  save() { this.thud(0.4, 2200); this.kick(0.7); },
+  /* Ball im eigenen Netz: dumpfer Netzton, absteigender Ton */
+  conceded() { this.thud(0.32, 380); this.tone(300, 150, 0.4, 0.09); },
   /* kurzer Rauschstoß: Latte, Pfosten, Netz */
   thud(vol, f) {
     const c = this.ctx; if (!this.on || !c) return;

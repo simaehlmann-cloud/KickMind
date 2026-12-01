@@ -163,7 +163,7 @@ for (const f of ["core", "i18n", "data", "state", "minigames"]) vm.runInContext(
 const K = vm.runInContext("({ EN, _t, tr: typeof tr === 'function' ? tr : null, LOOKS, HAIRSTYLES, SKILLS, SKILL_MAX, PART_LABEL, STAGES, HIGHLIGHTS, MD_TEMPLATES, TIERS, SHOP_CATS, SHOP, ITEM, TROPHIES, DEFAULT_EQUIP, GAMES, GAME_COUNT, ARROWS, KICK_TIERS, defaultSave, sanitize, exportCode, importCode, getS: () => S, setLang: (l) => { LANG = l; } })", sandbox);
 
 /* ---------- Spieldaten ---------- */
-ok(K.GAMES.length === 18 && K.GAME_COUNT === K.GAMES.length, `18 Mini-Spiele (GAME_COUNT ${K.GAME_COUNT}, GAMES ${K.GAMES.length})`);
+ok(K.GAMES.length === 23 && K.GAME_COUNT === K.GAMES.length, `23 Mini-Spiele (GAME_COUNT ${K.GAME_COUNT}, GAMES ${K.GAMES.length})`);
 for (const g of K.GAMES) ok(Array.isArray(g.ex) && g.ex.length >= 2 && g.ex.every(e => e.length === 2 && e[1].length > 8), `Mini-Spiel „${g.name}“ hat ein Beispiel für den ersten Start`);
 ok(K.KICK_TIERS.length === 3, "Eins gegen Eins: drei Gegner-Stufen");
 for (const g of K.GAMES) ok(K.SKILLS.some(([k]) => k === g.skill), `Mini-Spiel „${g.name}“ hat eine gültige Fähigkeit (${g.skill})`);
@@ -210,7 +210,7 @@ for (const j of junk) {
   ok(s.owned.every(id => K.ITEM[id]) && Object.entries(s.equip).every(([sl, id]) => s.owned.includes(id) && K.ITEM[id].cat === sl), "sanitize: nur bekannte, besessene Sachen angelegt");
   ok(s.owned.every(id => !K.ITEM[id].trophy || s.trophies[K.ITEM[id].trophy]), "sanitize: Trophäen-Sachen nur mit Trophäe");
   ok(Object.keys(s.trophies).every(id => tids.includes(id)), "sanitize: nur bekannte Trophäen");
-  ok(s.cnt.games.every(g => g >= 0 && g < 18) && s.cnt.venues.every(v => v >= 0 && v < 5) && s.daily.count >= 0, "sanitize: Zähler gültig");
+  ok(s.cnt.games.every(g => g >= 0 && g < 23) && s.cnt.venues.every(v => v >= 0 && v < 5) && s.daily.count >= 0, "sanitize: Zähler gültig");
   ok(K.SKILLS.every(([k]) => s.skills[k] && s.skills[k].lvl >= 0 && s.skills[k].lvl <= K.SKILL_MAX && s.skills[k].n >= 0) && Object.keys(s.skills).length === K.SKILLS.length, "sanitize: Fähigkeiten gültig");
   ok(Array.isArray(s.hist) && s.hist.every(e => /^\d{4}-\d{2}-\d{2}$/.test(e.d) && e.s.length === K.SKILLS.length && e.s.every(v => v >= 0 && v <= K.SKILL_MAX)) && new Set(s.hist.map(e => e.d)).size === s.hist.length, "sanitize: Verlauf gültig, ein Eintrag pro Tag");
   ok(s.train.streak >= 0 && s.train.count >= 0 && s.train.best >= s.train.streak && (s.train.date === "" || /^\d{4}-/.test(s.train.date)) && typeof s.settings.twoHand === "boolean", "sanitize: Kopftraining-Stand gültig");
