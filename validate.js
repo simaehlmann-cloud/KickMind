@@ -25,7 +25,7 @@ const visible = html => html.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/
 /* ---------- Dateien und Syntax ---------- */
 const index = R("www/index.html"), config = R("config.xml");
 const scripts = [...index.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]).filter(s => s !== "cordova.js");
-const ORDER = ["vendor/three.min.js", ...["core", "i18n", "data", "state", "stage", "minigames", "highlights", "shop", "iap", "extras", "app"].map(f => `js/${f}.js`)];
+const ORDER = ["vendor/three.min.js", "vendor/gltf-loader.min.js", ...["models", "core", "i18n", "data", "state", "stage", "minigames", "highlights", "shop", "iap", "extras", "app"].map(f => `js/${f}.js`)];
 const OWN = ORDER.filter(f => f.startsWith("js/"));
 ok(JSON.stringify(scripts) === JSON.stringify(ORDER), "index.html bindet die Skripte in falscher Reihenfolge ein: " + scripts.join(", "));
 ok(index.indexOf('<script src="cordova.js"></script>') > index.indexOf("js/app.js"), "cordova.js muss nach den App-Skripten stehen");

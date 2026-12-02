@@ -326,20 +326,47 @@ class SilRenderer {
       g.beginPath(); g.arc(a.x, a.y, r1, 0, Math.PI * 2); g.arc(b.x, b.y, r2, 0, Math.PI * 2); g.fill();
     };
     const at = (a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) });
+    /* Blender-Umrisse: Breitenprofil entlang des Glieds, Enden rund */
+    const SP = window.KM_SIL;
+    const bandCol = rgba(this.F.jersey, 0.55);
+    const limb = (a, b, pr, bands) => {
+      const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
+      const pt = (t, w) => ({ x: a.x + ux * t * L + nx * w * u, y: a.y + uy * t * L + ny * w * u });
+      g.beginPath(); pr.forEach(([t, w], i) => { const q = pt(t, w); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); });
+      for (let i = pr.length - 1; i >= 0; i--) { const q = pt(pr[i][0], -pr[i][1]); g.lineTo(q.x, q.y); } g.closePath(); g.fill();
+      for (const k of [0, pr.length - 1]) { const q = pt(pr[k][0], 0); g.beginPath(); g.arc(q.x, q.y, pr[k][1] * u, 0, Math.PI * 2); g.fill(); }
+      if (bands) {   /* Säume (Bündchen, Shorts, Stutzen) als feine Lichtkante */
+        const wAt = (t) => { for (let i = 1; i < pr.length; i++) if (pr[i][0] >= t) { const [t0, w0] = pr[i - 1], [t1, w1] = pr[i]; return lerp(w0, w1, (t - t0) / ((t1 - t0) || 1)); } return pr[pr.length - 1][1]; };
+        g.save(); g.strokeStyle = bandCol; g.lineWidth = 0.9 * u; g.lineCap = 'round';
+        for (const t of bands) { const w = wAt(t) * 0.92, q0 = pt(t, w), q1 = pt(t, -w); g.beginPath(); g.moveTo(q0.x, q0.y); g.lineTo(q1.x, q1.y); g.stroke(); }
+        g.restore();
+      }
+    };
     g.fillStyle = '#07050d';
     /* Schuhe: dunkle Schuhe bleiben Silhouette, farbige leuchten gedämpft */
     const sc = this.F.shoe.c, shoe = luminance(sc) < 0.2 ? '#07050d' : rgba(sc, 0.92);
     const leg = (hip, knee, ank, dir) => {
-      taper(hip, at(hip, knee, 0.45), 5.2, 4.6); // shorts
-      taper(hip, knee, 4.1, 3.1);
-      const calf = at(knee, ank, 0.35);
-      taper(knee, calf, 3.0, 3.3); taper(calf, ank, 3.3, 1.9);
+      if (SP) { limb(hip, knee, SP.thigh, [0.545]); limb(knee, ank, SP.shin, [0.2]); }
+      else {
+        taper(hip, at(hip, knee, 0.45), 5.2, 4.6); // shorts
+        taper(hip, knee, 4.1, 3.1);
+        const calf = at(knee, ank, 0.35);
+        taper(knee, calf, 3.0, 3.3); taper(calf, ank, 3.3, 1.9);
+      }
       const dx = ank.x - knee.x, dy = ank.y - knee.y, L = Math.hypot(dx, dy) || 1, d = { x: dx / L, y: dy / L };
       const f = dir > 0 ? { x: d.y, y: -d.x } : { x: -d.y, y: d.x };
       g.fillStyle = shoe;
       /* Von vorn gesehen zeigen die Füße zum Betrachter (kurzes Oval unter dem Knöchel).
          Erst wenn das Bein angehoben ist, sieht man den Schuh von der Seite. */
       const lift = smooth(0.25, 0.7, Math.abs(Math.atan2(dx, dy)));
+      if (SP) {
+        /* Schuh aus Blender: Frontumriss, beim Anheben wächst die Seitenansicht nach vorn heraus */
+        const n = { x: -d.y, y: d.x }, P = (x, y, ax) => ({ x: ank.x + ax.x * x * u + d.x * y * u, y: ank.y + ax.y * x * u + d.y * y * u });
+        g.beginPath(); SP.bootFront.forEach(([x, y], i) => { const q = P(x, y, n); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); });
+        for (let i = SP.bootFront.length - 1; i >= 0; i--) { const q = P(-SP.bootFront[i][0], SP.bootFront[i][1], n); g.lineTo(q.x, q.y); } g.closePath(); g.fill();
+        const k = 0.3 + 0.7 * lift; g.beginPath(); SP.bootSide.forEach(([z, y], i) => { const q = P(z * k, y, f); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); g.closePath(); g.fill();
+        g.fillStyle = '#07050d'; return;
+      }
       g.beginPath(); g.ellipse(ank.x + d.x * 1.4 * u + dir * 0.6 * u, ank.y + d.y * 1.4 * u, 2.9 * u, 1.9 * u, -Math.atan2(dx, dy), 0, Math.PI * 2); g.fill();
       if (lift > 0.01) { const len = 1 + 5.8 * lift; taper({ x: ank.x + d.x * 0.8 * u, y: ank.y + d.y * 0.8 * u }, { x: ank.x + f.x * len * u + d.x * 1.2 * u, y: ank.y + f.y * len * u + d.y * 1.2 * u }, 2.4, 1.7); }
       g.fillStyle = '#07050d';
@@ -348,13 +375,16 @@ class SilRenderer {
     g.beginPath(); g.moveTo(j.waistL.x, j.waistL.y); g.lineTo(j.waistR.x, j.waistR.y); g.lineTo(j.hipR.x, j.hipR.y); g.lineTo(j.hipL.x, j.hipL.y); g.closePath(); g.fill();
     // torso with a slightly flared shirt
     const hemL = j.rot(j.fem ? -8.5 : -9.5, -2), hemR = j.rot(j.fem ? 8.5 : 9.5, -2);
-    g.beginPath(); g.moveTo(hemL.x, hemL.y); g.quadraticCurveTo(j.waistL.x, j.waistL.y, j.lSh.x, j.lSh.y); g.lineTo(j.neck.x, j.neck.y); g.lineTo(j.rSh.x, j.rSh.y); g.quadraticCurveTo(j.waistR.x, j.waistR.y, hemR.x, hemR.y); g.closePath(); g.fill();
-    taper(j.lSh, j.rSh, 3.6, 3.6);
+    g.beginPath(); this.torsoPath(g, j, hemL, hemR); g.fill();
+    if (!SP) taper(j.lSh, j.rSh, 3.6, 3.6);
+    else { const fs = j.fem ? 0.88 : 0.98, a = j.rot(-9.4 * fs, -0.6), b = j.rot(9.4 * fs, -0.6), c0 = j.rot(-3.2, -34), c1 = j.rot(3.2, -34), cm = j.rot(0, -31.5);
+      g.save(); g.strokeStyle = bandCol; g.lineWidth = 0.9 * u; g.lineCap = 'round'; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.moveTo(c0.x, c0.y); g.quadraticCurveTo(cm.x, cm.y, c1.x, c1.y); g.stroke(); g.restore(); }
     this.kitOverlay(g, j, hemL, hemR); g.fillStyle = '#07050d';
     const arm = (sh, ang, el, side) => {
       const e = { x: sh.x + side * Math.sin(ang) * 13 * u, y: sh.y + Math.cos(ang) * 13 * u };
       const a2 = ang + el; const hd = { x: e.x + side * Math.sin(a2) * 12 * u, y: e.y + Math.cos(a2) * 12 * u };
-      taper(sh, e, 3.1, 2.3); taper(e, hd, 2.3, 1.8); g.beginPath(); g.arc(hd.x, hd.y, 2.3 * u, 0, Math.PI * 2); g.fill();
+      if (SP) { limb(sh, e, SP.uarm, [0.5]); limb(e, hd, SP.farm); }
+      else { taper(sh, e, 3.1, 2.3); taper(e, hd, 2.3, 1.8); g.beginPath(); g.arc(hd.x, hd.y, 2.3 * u, 0, Math.PI * 2); g.fill(); }
       return { sh, e, hd };
     };
     const aL = arm(j.lSh, j.armL, j.elL, -1), aR = arm(j.rSh, j.armR, j.elR, 1);
@@ -373,12 +403,18 @@ class SilRenderer {
     if (A.kind === 'wrist') { g.strokeStyle = A.c; g.lineWidth = 2.6 * u; g.lineCap = 'butt'; for (const a of [aL, aR]) { const p = { x: lerp(a.e.x, a.hd.x, 0.72), y: lerp(a.e.y, a.hd.y, 0.72) }, d = Math.atan2(a.hd.y - a.e.y, a.hd.x - a.e.x) + Math.PI / 2; g.beginPath(); g.moveTo(p.x - Math.cos(d) * 2.4 * u, p.y - Math.sin(d) * 2.4 * u); g.lineTo(p.x + Math.cos(d) * 2.4 * u, p.y + Math.sin(d) * 2.4 * u); g.stroke(); } }
     if (A.kind === 'captain') { const a = aL, p = { x: lerp(a.sh.x, a.e.x, 0.55), y: lerp(a.sh.y, a.e.y, 0.55) }, d = Math.atan2(a.e.y - a.sh.y, a.e.x - a.sh.x) + Math.PI / 2; g.strokeStyle = A.c; g.lineWidth = 3 * u; g.beginPath(); g.moveTo(p.x - Math.cos(d) * 3 * u, p.y - Math.sin(d) * 3 * u); g.lineTo(p.x + Math.cos(d) * 3 * u, p.y + Math.sin(d) * 3 * u); g.stroke(); }
   }
+  /* Oberkörper-Umriss: aus der Blender-Figur, sonst der alte Bogen */
+  torsoPath(g, j, hemL, hemR) {
+    const SP = window.KM_SIL;
+    if (SP) { const fs = j.fem ? 0.9 : 1, pr = SP.torso; pr.forEach(([y, w], i) => { const q = j.rot(-w * fs, y); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); for (let i = pr.length - 1; i >= 0; i--) { const q = j.rot(pr[i][1] * fs, pr[i][0]); g.lineTo(q.x, q.y); } g.closePath(); return; }
+    g.moveTo(hemL.x, hemL.y); g.quadraticCurveTo(j.waistL.x, j.waistL.y, j.lSh.x, j.lSh.y); g.lineTo(j.neck.x, j.neck.y); g.lineTo(j.rSh.x, j.rSh.y); g.quadraticCurveTo(j.waistR.x, j.waistR.y, hemR.x, hemR.y); g.closePath();
+  }
   /* Trikot-Muster schimmert in Teamfarbe auf dem dunklen Oberkörper */
   kitOverlay(g, j, hemL, hemR) {
     const K = this.F.kit; if (!K || K.pattern === 'plain') return;
     const col = K.pattern === 'gold' ? '#e8b931' : this.F.jersey, u = this.u;
     g.save();
-    g.beginPath(); g.moveTo(hemL.x, hemL.y); g.quadraticCurveTo(j.waistL.x, j.waistL.y, j.lSh.x, j.lSh.y); g.lineTo(j.neck.x, j.neck.y); g.lineTo(j.rSh.x, j.rSh.y); g.quadraticCurveTo(j.waistR.x, j.waistR.y, hemR.x, hemR.y); g.closePath(); g.clip();
+    g.beginPath(); this.torsoPath(g, j, hemL, hemR); g.clip();
     const x0 = j.hip.x - 14 * u, y0 = j.neck.y - 4 * u, W = 28 * u, Hh = j.hip.y - y0 + 4 * u;
     g.fillStyle = rgba(col, 0.55);
     switch (K.pattern) {
@@ -557,7 +593,7 @@ class ThreeRenderer {
   /* Kulissen-Bau: alles außer Licht und Boden; wird beim Wechsel komplett ersetzt */
   disposeGroup(grp) {
     const seen = new Set();
-    grp.traverse((o) => { if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); } const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (!seen.has(m)) { seen.add(m); if (m.map) m.map.dispose(); m.dispose(); } });
+    grp.traverse((o) => { if (o.userData.shared) return; if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); } const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (!seen.has(m)) { seen.add(m); if (m.map) m.map.dispose(); m.dispose(); } });
   }
   buildProps(sc) {
     const T = this.T, mat = this.mat.bind(this), rnd = seeded(3 + sc);
@@ -567,7 +603,23 @@ class ThreeRenderer {
     const P = this.grp(this.scene); this.props = P;
     const add = (parent, geo, material, pos, rot, scl) => { const m = this.add(parent, geo, material, pos, rot, scl); if (sc >= 2) { m.castShadow = false; } return m; };
     const flat = (col, o) => mat(col, Object.assign({ flatShading: true }, o || {}));
+    /* Blender-Modelle (js/models.js); solange sie noch nicht bereit sind, gilt der alte Bau und die Kulisse wird danach neu gebaut */
+    const model = (k, parent, pos, ry, scl) => {
+      const MM = window.KM_MODELS, o = MM && MM.get(k);
+      if (!o) {
+        if (MM && !MM.ready && !this.waitModels) { this.waitModels = true; window.addEventListener('km-models', () => { this.waitModels = false; if (!this.lost && this.props) this.buildProps(this.propScene); }, { once: true }); }
+        return null;
+      }
+      o.position.set(pos[0], pos[1], pos[2]); o.rotation.y = ry || 0; if (scl) o.scale.setScalar(scl);
+      if (k === 'tor') {   /* Netz: Flächen aus Blender, Maschen als Textur (klein und scharf) */
+        if (!this.netMat) { const nt = this.tex(32, 32, (g, w, h) => { g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 2; g.strokeRect(0, 0, w, h); }); nt.wrapS = nt.wrapT = T.RepeatWrapping; this.netMat = new T.MeshStandardMaterial({ map: nt, transparent: true, alphaTest: 0.25, side: T.DoubleSide, roughness: 0.8 }); this.netMat.userData.keep = true; }
+        o.traverse((m) => { if (m.isMesh && m.material.name === 'netz') { m.material = this.netMat; m.castShadow = false; } });
+      }
+      if (sc >= 2) o.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+      parent.add(o); return o;
+    };
     const goal = () => {
+      if (model('tor', P, [2.6, 0, -2.4], -0.35)) return;
       const G = this.grp(P, [2.6, 0, -2.4]); G.rotation.y = -0.35; const white = mat('#f4f2ea', { roughness: 0.4 });
       add(G, new T.CylinderGeometry(0.05, 0.05, 1.2, 10), white, [-1, 0.6, 0]); add(G, new T.CylinderGeometry(0.05, 0.05, 1.2, 10), white, [1, 0.6, 0]); add(G, new T.CylinderGeometry(0.05, 0.05, 2.1, 10), white, [0, 1.2, 0], [0, 0, Math.PI / 2]);
       const netTex = this.tex(32, 32, (g, w, h) => { g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 1.5; g.strokeRect(0, 0, w, h); }); netTex.wrapS = netTex.wrapT = T.RepeatWrapping; netTex.repeat.set(14, 8);
@@ -612,7 +664,9 @@ class ThreeRenderer {
         const pine = flat('#2f5d3a'), pine2 = flat('#3d7046'), trunk = flat('#5b3d28');
         for (let i = 0; i < 34; i++) { const x = -16 + rnd() * 32, z = -8 - rnd() * 8, s = 0.9 + rnd() * 0.9; if (Math.abs(x + 4.5) < 3.2 && z > -9) continue; add(P, new T.CylinderGeometry(0.08 * s, 0.12 * s, 0.6 * s, 6), trunk, [x, 0.3 * s, z]); for (let k = 0; k < 3; k++) add(P, new T.ConeGeometry((0.9 - k * 0.22) * s, 1.1 * s, 7), i % 2 ? pine : pine2, [x, (0.9 + k * 0.6) * s, z]); }
         const hill = flat('#3f6b3f'); for (let i = 0; i < 5; i++) { const m = add(P, new T.SphereGeometry(6, 14, 8), hill, [-20 + i * 10, -2.5, -24 - (i % 2) * 3]); m.scale.set(1.4, 0.7, 1); }
-        line(0, -3.3, 24, 0.06); goal(); break;
+        line(0, -3.3, 24, 0.06); goal();
+        model('requisiten/Bank', P, [-1.6, 0, -3.55]); model('requisiten/Huetchen', P, [-2.6, 0, -1.2]); model('requisiten/Huetchen', P, [-3.3, 0, -0.4]); model('requisiten/Eckfahne', P, [-7.5, 0, -3.3]);
+        break;
       }
       case 2: { /* Stadion */
         boards(['#1f6fd6', '#f1efe8', '#e63946', '#25975a'], -3.7);
@@ -620,16 +674,18 @@ class ThreeRenderer {
         add(P, new T.BoxGeometry(36, 0.18, 4.5), flat('#2c2f3a'), [0, 4.9, -9.6]);
         for (let x = -15; x <= 15; x += 6) add(P, new T.CylinderGeometry(0.08, 0.08, 4.9, 6), flat('#3a3d4a'), [x, 2.45, -11.5]);
         mast(-10, -10, 9); mast(10, -10, 9);
-        line(0, -3.1, 30, 0.07); line(-0.5, 0.6, 0.07, 9); goal(); break;
+        line(0, -3.1, 30, 0.07); line(-0.5, 0.6, 0.07, 9); goal();
+        model('requisiten/Bank', P, [-4.2, 0, -3.35]); model('requisiten/Eckfahne', P, [-7.5, 0, -3.1]); model('requisiten/Eckfahne', P, [7.5, 0, -3.1]);
+        break;
       }
-      case 3: bowl(9, 13, 2, 4, 31); boards(['#7a4fd4', '#ff8a4f', '#f1efe8'], -3.7); line(0, -3.1, 30, 0.07); goal(); break;
+      case 3: bowl(9, 13, 2, 4, 31); boards(['#7a4fd4', '#ff8a4f', '#f1efe8'], -3.7); line(0, -3.1, 30, 0.07); goal(); model('requisiten/Eckfahne', P, [-7.5, 0, -3.1]); model('requisiten/Eckfahne', P, [7.5, 0, -3.1]); model('requisiten/Bank', P, [-4.2, 0, -3.35]); break;
       case 4: {
         bowl(9.5, 13, 3, 3, 41, '#d4a63a'); boards(['#e8b931', '#1b1f33', '#e63946'], -3.7);
         const scr = this.tex(256, 96, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2b2050'); gr.addColorStop(1, '#4b2f1a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd98a'; g.font = '900 64px "Big Shoulders Display", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('FINALE', w / 2, h / 2 + 4); });
         const screen = new T.Mesh(new T.PlaneGeometry(5, 1.9), new T.MeshBasicMaterial({ map: scr })); screen.position.set(0, 7.2, -16); P.add(screen);
         add(P, new T.BoxGeometry(5.3, 2.2, 0.2), flat('#0d0b18'), [0, 7.2, -16.12]);
         for (let k = 0; k < 3; k++) { const b = new T.Mesh(new T.ConeGeometry(1.6, 16, 20, 1, true), new T.MeshBasicMaterial({ color: '#ffe6a0', transparent: true, opacity: 0.07, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending })); b.geometry.translate(0, -8, 0); b.position.set(-6 + k * 6, 12, -12); P.add(b); this.beams.push({ m: b, ph: k * 2.1 }); }
-        line(0, -3.1, 30, 0.07); goal(); break;
+        line(0, -3.1, 30, 0.07); goal(); model('requisiten/Eckfahne', P, [-7.5, 0, -3.1]); model('requisiten/Eckfahne', P, [7.5, 0, -3.1]); break;
       }
       default: {
         const fenceTex = this.tex(64, 64, (g, w, h) => { g.strokeStyle = 'rgba(210,216,228,0.9)'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke(); });
@@ -638,14 +694,12 @@ class ThreeRenderer {
         const postMat = mat('#7c8496', { metalness: 0.4, roughness: 0.4 });
         for (let x = -12; x <= 12; x += 2) add(P, new T.CylinderGeometry(0.04, 0.04, 2.7, 8), postMat, [x, 1.35, -4.2]);
         add(P, new T.CylinderGeometry(0.035, 0.035, 24, 8), postMat, [0, 2.62, -4.2], [0, 0, Math.PI / 2]);
-        const goal = this.grp(P, [2.6, 0, -2.4]); goal.rotation.y = -0.35; const white = mat('#f4f2ea', { roughness: 0.4 });
-        add(goal, new T.CylinderGeometry(0.05, 0.05, 1.2, 10), white, [-1, 0.6, 0]); add(goal, new T.CylinderGeometry(0.05, 0.05, 1.2, 10), white, [1, 0.6, 0]); add(goal, new T.CylinderGeometry(0.05, 0.05, 2.1, 10), white, [0, 1.2, 0], [0, 0, Math.PI / 2]);
-        const netTex = this.tex(32, 32, (g, w, h) => { g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 1.5; g.strokeRect(0, 0, w, h); }); netTex.wrapS = netTex.wrapT = T.RepeatWrapping; netTex.repeat.set(14, 8);
-        const net = new T.Mesh(new T.PlaneGeometry(2, 1.2), new T.MeshStandardMaterial({ map: netTex, transparent: true, alphaTest: 0.2, side: T.DoubleSide })); net.position.set(0, 0.6, -0.55); net.rotation.x = -0.35; goal.add(net);
+        goal();
         const leaf = [mat('#4f8a4a', { flatShading: true }), mat('#3f7a45', { flatShading: true }), mat('#6a9c4c', { flatShading: true })], trunk = mat('#6b4a32', { flatShading: true });
-        for (let i = 0; i < 14; i++) { const x = -13 + i * 2 + (rnd() - 0.5) * 1.2, z = -6.5 - rnd() * 3, s = 0.8 + rnd() * 0.6; add(P, new T.CylinderGeometry(0.1 * s, 0.14 * s, 0.9 * s, 6), trunk, [x, 0.45 * s, z]); add(P, new T.IcosahedronGeometry(0.85 * s, 0), leaf[i % 3], [x, 1.35 * s, z], [rnd() * 3, rnd() * 3, 0]); }
+        for (let i = 0; i < 14; i++) { const x = -13 + i * 2 + (rnd() - 0.5) * 1.2, z = -6.5 - rnd() * 3, s = 0.8 + rnd() * 0.6, r1 = rnd(), r2 = rnd(); if (model(i % 2 ? 'baum_b' : 'baum_a', P, [x, 0, z], r1 * 6.3, s * 1.05)) continue; add(P, new T.CylinderGeometry(0.1 * s, 0.14 * s, 0.9 * s, 6), trunk, [x, 0.45 * s, z]); add(P, new T.IcosahedronGeometry(0.85 * s, 0), leaf[i % 3], [x, 1.35 * s, z], [r1 * 3, r2 * 3, 0]); }
         const houseCols = ['#c97b5a', '#d9a36b', '#9aa3b8', '#b86a6a'];
         for (let i = 0; i < 7; i++) { const hgt = 2.2 + rnd() * 1.4, x = -16 + i * 5.2; add(P, new T.BoxGeometry(3, hgt, 3), mat(houseCols[i % 4], { flatShading: true }), [x, hgt / 2, -19]); add(P, new T.ConeGeometry(2.3, 1.3, 4), mat('#6d5560', { flatShading: true }), [x, hgt + 0.65, -19], [0, Math.PI / 4, 0]); }
+        model('requisiten/Huetchen', P, [-2.7, 0, -1.3]); model('requisiten/Huetchen', P, [-3.4, 0, -0.5]); model('requisiten/Huetchen', P, [3.6, 0, -0.6]);
         const rock = mat('#8d8a86', { flatShading: true });
         for (let i = 0; i < 18; i++) add(P, new T.DodecahedronGeometry(0.03 + rnd() * 0.06, 0), rock, [rnd() * 8 - 4, 0.02, rnd() * 5.5 - 3], [rnd() * 3, rnd() * 3, 0]);
       }
@@ -787,7 +841,7 @@ class ThreeRenderer {
     if (this.ch) {
       this.scene.remove(this.ch.root);
       const seen = new Set();
-      this.ch.root.traverse((o) => { if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); } if (o.material && !seen.has(o.material)) { seen.add(o.material); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+      this.ch.root.traverse((o) => { if (o.geometry && !seen.has(o.geometry) && !o.userData.shared) { seen.add(o.geometry); o.geometry.dispose(); } if (o.material && !seen.has(o.material)) { seen.add(o.material); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
     }
     if (this.ballId !== F.ball.id) this.makeBall(F.ball);
     const skinM = mat(F.skin), jerM = mat(F.jersey), hairM = mat(F.hairCol, { roughness: 0.75 }), shortsM = mat(F.shorts);
@@ -796,12 +850,30 @@ class ThreeRenderer {
     if (SH.glow) { bootM.emissive = new T.Color(SH.glow); bootM.emissiveIntensity = 0.35; }
     const stripeM = SH.a ? mat(SH.a) : jerM, inkM = mat('#17131f', { roughness: 0.25 }), tieM = mat(F.jersey);
     const root = this.grp(this.scene); root.rotation.y = 0.35;
+    /* Körperteile aus Blender (js/models.js, Figur-Segmente in Gelenk-Koordinaten). Fehlen sie noch, gilt der alte Bau
+       und die Figur wird neu gebaut, sobald die Modelle bereit sind. */
+    const KM = window.KM_MODELS, FG = KM && KM.ready ? KM.tpl.figur : null;
+    if (!FG && KM && !KM.ready && !this.waitFig) { this.waitFig = true; window.addEventListener('km-models', () => { this.waitFig = false; if (!this.lost && this.ch) { this.rebuild(); } }, { once: true }); }
+    const trimM = mat(luminance(F.jersey) > 0.7 ? '#1f6fd6' : '#ffffff'), soleM = mat('#26232e', { roughness: 0.8 }), sockMt = mat(F.jersey);
+    const seg = (name, parent, map, mirror, scl) => {
+      const src = FG.getObjectByName(name); if (!src) return null;
+      const o = src.clone(true); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set((mirror ? -1 : 1) * (scl ? scl[0] : 1), 1, 1);
+      o.traverse((m) => { if (m.isMesh) { m.material = map[m.material.name] || skinM; m.castShadow = true; m.receiveShadow = true; m.userData.km = true; } });
+      parent.add(o); return o;
+    };
     const J = {};
     J.hips = this.grp(root, [0, 0.8, 0]);
-    add(J.hips, new T.SphereGeometry(0.17, 18, 12), shortsM, [0, 0.02, 0], null, [fem ? 1.12 : 1.05, 0.62, 0.78]);
+    if (FG) seg('seg_pelvis', J.hips, { shorts: shortsM, trim: shortsM }, false, fem ? [1.06] : null);
+    else add(J.hips, new T.SphereGeometry(0.17, 18, 12), shortsM, [0, 0.02, 0], null, [fem ? 1.12 : 1.05, 0.62, 0.78]);
     // slim, tapered limbs with round joints
     const leg = (side) => {
       const hip = this.grp(J.hips, [side * 0.095, -0.02, 0]);
+      if (FG) {
+        seg('seg_thigh', hip, { shorts: shortsM, trim: trimM, skin: skinM }, side < 0);
+        const knee = this.grp(hip, [0, -0.37, 0]); seg('seg_shin', knee, { skin: skinM, sock: sockMt, trim: trimM }, side < 0);
+        const ank = this.grp(knee, [0, -0.36, 0]); seg('seg_boot', ank, { boot: bootM, sole: soleM, stripe: stripeM }, side < 0);
+        return { hip, knee, ank };
+      }
       add(hip, new T.CylinderGeometry(0.088, 0.08, 0.2, 16), shortsM, [0, -0.08, 0]);
       add(hip, new T.CylinderGeometry(0.06, 0.047, 0.3, 14), skinM, [0, -0.21, 0]);
       const knee = this.grp(hip, [0, -0.37, 0]);
@@ -816,13 +888,19 @@ class ThreeRenderer {
     function sockM(col) { return mat(col); }
     const Lg = leg(1), Rg = leg(-1);
     J.spine = this.grp(J.hips, [0, 0.06, 0]);
-    add(J.spine, new T.CapsuleGeometry(0.16, 0.24, 8, 18), torsoM, [0, 0.25, 0], null, [fem ? 0.98 : 1.1, 1, 0.72]);
-    add(J.spine, new T.TorusGeometry(0.06, 0.015, 8, 20), mat(luminance(F.jersey) > 0.7 ? '#1f6fd6' : '#ffffff'), [0, 0.45, 0.02], [Math.PI / 2 - 0.25, 0, 0]);
+    if (FG) seg('seg_torso', J.spine, { jersey: torsoM, trim: trimM, skin: skinM }, false, fem ? [0.9] : null);
+    else add(J.spine, new T.CapsuleGeometry(0.16, 0.24, 8, 18), torsoM, [0, 0.25, 0], null, [fem ? 0.98 : 1.1, 1, 0.72]);
+    if (!FG) add(J.spine, new T.TorusGeometry(0.06, 0.015, 8, 20), mat(luminance(F.jersey) > 0.7 ? '#1f6fd6' : '#ffffff'), [0, 0.45, 0.02], [Math.PI / 2 - 0.25, 0, 0]);
     const numTex = this.tex(128, 128, (g, w, h) => { g.font = '900 96px "Big Shoulders Display", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = luminance(F.jersey) > 0.62 ? '#1b1f33' : '#ffffff'; g.fillText(String(F.number), w / 2, h / 2 + 6); });
-    const num = new T.Mesh(new T.PlaneGeometry(0.15, 0.15), new T.MeshStandardMaterial({ map: numTex, transparent: true, roughness: 0.6 })); num.position.set(0, 0.25, 0.118); J.spine.add(num);
-    add(J.spine, new T.CylinderGeometry(0.045, 0.052, 0.12, 10), skinM, [0, 0.5, 0]);
+    const num = new T.Mesh(new T.PlaneGeometry(0.15, 0.15), new T.MeshStandardMaterial({ map: numTex, transparent: true, roughness: 0.6 })); num.position.set(0, 0.25, FG ? 0.131 : 0.118); J.spine.add(num);
+    if (!FG) add(J.spine, new T.CylinderGeometry(0.045, 0.052, 0.12, 10), skinM, [0, 0.5, 0]);
     const arm = (side) => {
       const sh = this.grp(J.spine, [side * (fem ? 0.19 : 0.205), 0.39, 0]);
+      if (FG) {
+        seg('seg_uarm', sh, { jersey: jerM, trim: trimM, skin: skinM }, side < 0);
+        const el = this.grp(sh, [0, -0.27, 0]); seg('seg_farm', el, { skin: skinM }, side < 0);
+        return { sh, el };
+      }
       add(sh, new T.SphereGeometry(0.065, 14, 10), jerM);
       add(sh, new T.CylinderGeometry(0.064, 0.052, 0.13, 14), jerM, [0, -0.06, 0]);
       add(sh, new T.CylinderGeometry(0.045, 0.038, 0.22, 12), skinM, [0, -0.16, 0]);
@@ -836,9 +914,12 @@ class ThreeRenderer {
     const r = 0.25;
     J.head = this.grp(J.spine, [0, 0.54, 0]);
     const head = this.grp(J.head, [0, 0.23, 0]);
-    add(head, new T.SphereGeometry(r, 32, 24), skinM, null, null, [1.02, 1, 1]);
-    for (const s of [-1, 1]) add(head, new T.SphereGeometry(0.05, 12, 10), skinM, [s * r, -0.01, -0.01], null, [0.6, 1, 1]);
-    add(head, new T.SphereGeometry(0.03, 12, 10), skinM, [0, -0.03, r * 0.99]);
+    if (FG && FG.getObjectByName('seg_head')) seg('seg_head', head, { skin: skinM, skinShade: mat(new T.Color(F.skin).multiplyScalar(0.78)) });
+    else {
+      add(head, new T.SphereGeometry(r, 32, 24), skinM, null, null, [1.02, 1, 1]);
+      for (const s of [-1, 1]) add(head, new T.SphereGeometry(0.05, 12, 10), skinM, [s * r, -0.01, -0.01], null, [0.6, 1, 1]);
+      add(head, new T.SphereGeometry(0.03, 12, 10), skinM, [0, -0.03, r * 0.99]);
+    }
     const face = { eyes: [], brows: [] };
     for (const s of [-1, 1]) {
       const e = this.grp(head, [s * 0.09, 0.035, r * 0.9]);
@@ -862,6 +943,11 @@ class ThreeRenderer {
     const hull = new T.MeshBasicMaterial({ color: '#1a1424', side: T.BackSide }), list = [];
     root.traverse((o) => { if (o.isMesh && !o.material.transparent && o.material !== inkM && o.material.type !== 'MeshBasicMaterial' && !o.userData.noHull) { o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius > 0.035) list.push(o); } });
     for (const o of list) {
+      if (o.userData.km) {
+        const g0 = o.geometry; let hg = g0.userData.hull;
+        if (!hg) { hg = g0.clone(); const ps = hg.attributes.position, ns = hg.attributes.normal; for (let i = 0; i < ps.count; i++) ps.setXYZ(i, ps.getX(i) + ns.getX(i) * 0.0095, ps.getY(i) + ns.getY(i) * 0.0095, ps.getZ(i) + ns.getZ(i) * 0.0095); g0.userData.hull = hg; }
+        const hl = new T.Mesh(hg, hull); hl.userData.shared = true; o.add(hl); continue;
+      }
       const p = o.geometry.parameters || {}; const rad = p.radiusTop ? Math.max(p.radiusTop, p.radiusBottom) : p.radius || o.geometry.boundingSphere.radius;
       const kx = 1 + 0.011 / rad, ky = p.height ? 1 + 0.004 / (p.height / 2) : p.length ? 1 + 0.011 / (p.length / 2 + rad) : kx;
       const hl = new T.Mesh(o.geometry, hull); hl.scale.set(kx, ky, kx); o.add(hl);

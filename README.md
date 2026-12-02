@@ -36,6 +36,7 @@ zum Testen** alles frei (nur im Browser sichtbar).
 | Ordner/Datei | Inhalt |
 |---|---|
 | `www/` | **Die App.** `index.html`, `css/`, `js/`, `vendor/three.min.js`, `fonts/`, Rechtstexte (DE/EN) |
+| `www/js/models.js` | 3D-Modelle aus Blender (Figur, Kopf, Tor, Bäume, Bank, Hütchen, Eckfahne) als eingebettete GLB-Daten, dazu die Silhouetten-Umrisse. Geladen mit `vendor/gltf-loader.min.js` (GLTFLoader aus three.js r149, MIT). Quelle: `KickMind_Modelle.blend` |
 | `www/js/` | `three`-Figur und Stadion (`stage.js`), Mini-Spiele (`minigames.js`), Highlights, Kabine (`shop.js`), Kauf (`iap.js`), Tages-Challenge, Trophäen, Kopftraining und Kopf-Profil (`extras.js`), Übersetzung (`i18n.js`), Ablauf (`app.js`) |
 | `config.xml` | Cordova: Kennung, Version, Plugins, Icons, iOS-/Android-Einstellungen |
 | `hooks/ios-orientation.js` | iPhone nur hochkant, iPad alle Ausrichtungen |
@@ -48,7 +49,7 @@ zum Testen** alles frei (nur im Browser sichtbar).
 | `validate.js`, `smoketest.js` | Prüfskripte (siehe unten) |
 | `prototype/` | Browser-Fassung für die Vorschau (wird erzeugt, nicht bearbeiten) |
 
-Die Reihenfolge der Skripte in `index.html` ist fest: three, core, i18n,
+Die Reihenfolge der Skripte in `index.html` ist fest: three, gltf-loader, models, core, i18n,
 data, state, stage, minigames, highlights, shop, iap, extras, app, zuletzt
 `cordova.js`. `validate.js` prüft das.
 
