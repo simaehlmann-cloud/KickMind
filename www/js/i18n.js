@@ -237,7 +237,73 @@ Object.assign(EN, {
   '7 Tages-Challenges schaffen (egal wann)': 'Complete 7 Daily Challenges (any days)', 'Dauerbrenner': 'Evergreen', '30 Tages-Challenges schaffen': 'Complete 30 Daily Challenges',
   'Shopping': 'Shopping', 'Etwas in der Kabine kaufen': 'Buy something in the locker room', 'Voller Spind': 'Full locker',
   '10 Sachen in der Kabine besitzen': 'Own 10 items', 'Sammler': 'Collector', '25 Sachen in der Kabine besitzen': 'Own 25 items',
-  'Sparschwein': 'Piggy bank', '1.000 Münzen erspielt': 'Earned 1,000 coins', 'Schatzkiste': 'Treasure chest', '10.000 Münzen erspielt': 'Earned 10,000 coins'
+  'Sparschwein': 'Piggy bank', '1.000 Münzen erspielt': 'Earned 1,000 coins', 'Schatzkiste': 'Treasure chest', '10.000 Münzen erspielt': 'Earned 10,000 coins',
+
+  /* ---------- Match in 3D ---------- */
+  'Am Bolzplatz spielst du ganze Matches gegen Toni Turbo: Sterne gibt es für den Sieg, ohne Gegentor und für 2 Tore Vorsprung. In den anderen Kulissen zählen alle Mini-Spiele geschafft, eine hohe Trefferquote und höchstens 2 Fehler. Mit den Münzen kaufst du in der Kabine Schuhe, Bälle und mehr.': 'On the street pitch you play full matches against Toni Turbo: you get stars for winning, for a clean sheet and for a 2-goal lead. At the other venues it is all mini games cleared, a high hit rate and at most 2 mistakes. Spend your coins on boots, balls and more in the locker room.',
+  'Die Betonkicker': 'The Concrete Kickers',
+  'Greift früh an und liebt das Tempo.': 'Presses early and loves speed.',
+  'Der Platz gehört uns. Seit immer.': 'This pitch is ours. Always has been.',
+  'Schon wieder du? Mutig.': 'You again? Brave.',
+  'Ich bin schneller als dein Schatten.': 'I am faster than your shadow.',
+  'Heute trage ich die schnellen Schuhe.': 'I am wearing the fast boots today.',
+  'Meine Oma schießt härter als du. Und die ist gut!': 'My grandma shoots harder than you. And she is good!',
+  'Na gut, ihr seid nicht schlecht. Aber wir sind besser.': 'Fine, you are not bad. But we are better.',
+  'Wenn ihr heute gewinnt, gebe ich ein Eis aus.': 'If you win today, the ice cream is on me.',
+  'Um den Platz. Hier und jetzt.': 'For the pitch. Here and now.',
+  'Nicht schlecht. Revanche!': 'Not bad. Rematch!',
+  'Übt noch ein bisschen, dann kommt ihr wieder.': 'Practise a bit more, then come back.',
+  'Auftakt': 'Opener',
+  'Rückspiel': 'Second leg',
+  'Staubwolke': 'Dust cloud',
+  'Unter Druck': 'Under pressure',
+  'Hitzeschlacht': 'Heat battle',
+  'Halbfinale': 'Semi-final',
+  'Angriff': 'Attack',
+  'Ecke': 'Corner',
+  'Tor halten': 'In goal',
+  'Schau dich um': 'Look around',
+  'Wische nach links und rechts. Wer frei steht, bekommt den Ball.': 'Swipe left and right. Whoever is open gets the ball.',
+  'Pass durch die Lücke': 'Pass through the gap',
+  'Wische zum freien Mitspieler, wenn der Weg offen ist.': 'Swipe to the open teammate when the lane is clear.',
+  'Abschluss': 'Finish',
+  'Ziehen zum Zielen, loslassen zum Schießen.': 'Drag to aim, let go to shoot.',
+  'Tippe genau dann, wenn der Kreis sich schließt.': 'Tap exactly when the circle closes.',
+  'Ecke: Merk dir den Laufweg': 'Corner: remember the run',
+  'Die Punkte leuchten nacheinander auf.': 'The spots light up one after another.',
+  'Lauf dich frei': 'Get open',
+  'Tippe die Punkte in derselben Reihenfolge an.': 'Tap the spots in the same order.',
+  'Du bist im Tor': 'You are in goal',
+  'Wische in die Ecke, in die der Schuss geht. Vorsicht, Finten!': 'Swipe to the corner the shot goes to. Watch out for feints!',
+  'Zeitlupe': 'Slow motion',
+  'Frei': 'Open',
+  'Gedeckt': 'Marked',
+  'TOR!': 'GOAL!',
+  'Latte': 'Crossbar',
+  'Ball weg': 'Ball lost',
+  'Abgefangen': 'Intercepted',
+  'Fehlpass': 'Misplaced pass',
+  'Abgegrätscht': 'Tackled',
+  'Zu früh': 'Too early',
+  'Nachspielzeit': 'Added time',
+  'Wir': 'Us',
+  'Wiederholung': 'Replay',
+  'Derby! Gewinnst du, gibt es doppelte Münzen.': 'Derby! Win and you get double coins.',
+  'Weiterspielen': 'Resume', 'Normal': 'Normal',
+  'Match beenden': 'End match',
+  'Match beendet': 'Match ended',
+  'Gute Aktionen': 'Good moves',
+  'Tor': 'Goal',
+  'Parade': 'Save',
+  'Sieg': 'Win',
+  'Unentschieden': 'Draw',
+  'Knapp verloren': 'Narrowly lost',
+  'gegen {n}': 'vs {n}',
+  'Spiel gewonnen': 'Match won',
+  'Kein Gegentor': 'No goals conceded',
+  'Mindestens 2 Tore Vorsprung': 'At least a 2-goal lead',
+  'Endstand': 'Final score',
+  'Für den nächsten Spieltag brauchst du einen Sieg.': 'You need a win to unlock the next matchday.'
 });
 
 Object.assign(EN, {
@@ -506,6 +572,8 @@ function trNode(n) {
   if (n.tagName === 'TEXTAREA') return;
   for (let c = n.firstChild; c; c = c.nextSibling) trNode(c);
 }
+/* Zitat in den Anführungszeichen der Sprache */
+const quote = (t) => (LANG === 'en' ? '“' + _t(t) + '”' : '„' + t + '“');
 if (LANG === 'en') {
   trNode(document.body);
   new MutationObserver((list) => {

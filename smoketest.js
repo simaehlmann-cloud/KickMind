@@ -1,7 +1,8 @@
 /* KickMind – Ablauftest im echten Browser (läuft in beiden Workflows)
    Vorher im Repo-Ordner: python3 -m http.server 8765
    Dann:                  node smoketest.js
-   Prüft Start (Deutsch und Englisch), Anleitung, alle Mini-Spiele und
+   Nur das 3D-Match:      NUR_MATCH=1 node smoketest.js
+   Prüft Start (Deutsch und Englisch), Anleitung, das Match in 3D, alle Mini-Spiele und
    Highlights, Spieltag gewinnen und verlieren, Tages-Challenge, Trophäen,
    Kabine, Vollversion in der App (gesperrt, Kaufseite, Elternfrage),
    Elternbereich, Spielstand-Code, Zurück-Taste, Pause beim App-Wechsel,
@@ -52,6 +53,53 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     return G.state;
   });
 
+  /* Einen Bolzplatz-Spieltag im 3D-Match Schritt für Schritt durchspielen, ohne auf die Uhr zu warten.
+     how: "win" trifft und hält alles, "lose" tut nichts, "draw" hält und verschießt alles */
+  const play3d = (page, m, how) => page.evaluate(async ([m, how]) => {
+    window.requestAnimationFrame = () => 0; startRun({ mode: "match", st: 0, m }); if (G.state !== "match") return "kein Match";
+    MATCH.kickoff(); const M = MATCH, g = M.G, seen = {}; let n = 0, extra = false;
+    while (M.active() && n++ < 30000) {
+      seen[g.phase] = 1; extra = extra || g.extra;
+      if (how !== "lose") {
+        if (g.phase === "scan") g.look = Math.sin(g.t * 1.6) * 0.6;
+        if (g.phase === "pass" && g.t > 0.3 && !M.blocker(g.lead[g.freeMate])) M.doPass(g.freeMate);
+        if (g.phase === "takt" && g.hop > 0 && g.tapped == null && g.hopT >= M.lv.beat) g.tapped = 0;
+        if (g.phase === "laufen" && g.step < g.path.length && g.t > 0.4 + g.step * 0.5) { const q = M.spots[g.path[g.step]], p = M.B.toScreen(q[0], 0, q[1]); M.tapSpot(p.x, p.y); }
+        if (g.phase === "run" && g.t > 0.3) { if (how === "draw") M.doShot(0, 3.4); else { const x = [-2.7, 2.7].find((v) => M.judge(v, 0.8) === "goal"); if (x) M.doShot(x, 0.8); } }
+        if (g.phase === "kontra" && g.own.ft >= 0 && !g.own.dive) M.doDive(-g.own.side * 60, 0);
+      }
+      if (g.phase === "replay") g.rt += 1;
+      M.step(1 / 60);
+      const b = M.B && M.B.ball.position; if (b && !isFinite(b.x + b.y + b.z)) return "NaN in " + g.phase;
+    }
+    await new Promise((r) => setTimeout(r, how === "win" ? 3800 : 900));
+    return { state: G.state, home: g.home, away: g.away, extra, seen: Object.keys(seen), over: !$("#over").hidden, stars: S.career["s0m" + m] || 0, coins: S.coins };
+  }, [m, how]);
+
+  /* ---------- Match in 3D am Bolzplatz ---------- */
+  {
+    const { ctx, page } = await open();
+    await page.waitForFunction(() => KM_MODELS.ready);
+    await page.evaluate(() => { S.created = true; S.coins = 500; S.owned.push("b_street"); persist(); showScreen("start"); });
+    const win = await play3d(page, 0, "win");
+    ok(win.state === "won" && win.home === 3 && win.away === 0 && win.over && win.stars === 3, "Match gewonnen: 3:0, drei Sterne (" + JSON.stringify(win) + ")");
+    ok(["scan", "pass", "fly", "run", "shot", "after", "replay", "takt", "kontra", "ende"].every((p) => win.seen.includes(p)), "Match durchläuft alle Phasen");
+    ok(win.coins > 500 && await page.evaluate(() => { const d = JSON.parse(localStorage.getItem("kickmind.save")); return d.career.s0m0 === 3 && d.coins === S.coins && d.owned.includes("b_street"); }), "Match-Sieg gespeichert, Münzen und gekaufte Sachen bleiben");
+    ok(/Toni Turbo/.test(await txt(page, "#over-coach")) && await txt(page, "#over-streak") === "3:0", "Auswertung zeigt Endstand und Spruch des Rivalen");
+    const again = await play3d(page, 0, "lose");
+    ok(again.state === "over" && again.away === 1 && again.stars === 3, "Niederlage: Gegentor, frühere Sterne bleiben");
+    const draw = await play3d(page, 1, "draw");
+    ok(draw.extra && draw.home === 0 && draw.away === 0 && draw.state === "over" && !draw.stars && await page.evaluate(() => !matchUnlocked(0, 2)), "Unentschieden: ein Angriff Nachspielzeit, kein Stern");
+    await page.evaluate(() => { S.career.s0m1 = 1; });
+    const corner = await play3d(page, 2, "win");
+    ok(corner.seen.includes("merken") && corner.seen.includes("laufen") && corner.seen.includes("flanke") && corner.home >= 3, "Ecke: gemerkter Laufweg führt zum Abschluss");
+    const pz = await page.evaluate(() => { startRun({ mode: "match", st: 0, m: 0 }); MATCH.kickoff(); window.dispatchEvent(new Event("blur")); const a = MATCH.G.paused && !$("#m-pause").hidden, t = MATCH.G.t; MATCH.frame(1, 0); const still = MATCH.G.t === t; goBack(); const b = !MATCH.G.paused; goBack(); $("#m-quit").click(); return [a, still, b, G.state, !MATCH.active(), !!MATCH.B].join(); });
+    ok(/^true,true,true,[a-z]+,true/.test(pz) && !(await vis(page, "#screen-match")), "Match pausiert beim App-Wechsel, Zurück setzt fort, Beenden führt hinaus (" + pz + ")");
+    ok(await page.evaluate(() => { startRun({ mode: "match", st: 0, m: 0 }); MATCH.B.renderer.domElement.dispatchEvent(new Event("webglcontextlost", { cancelable: true })); return !MATCH.active() && !MATCH.on && !MATCH.B && (G.state === "intro" || !$("#coach").hidden); }), "Grafik fällt aus: der Spieltag läuft mit Mini-Spielen weiter");
+    await ctx.close();
+  }
+  if (process.env.NUR_MATCH) { ok(errors.length === 0, "Keine Fehler in der Konsole " + errors.join(" | ")); await browser.close(); process.exit(fehler ? 1 : 0); }
+
   /* ---------- App-Hülle: Sicherung außerhalb der WebView, Vibration auf dem iPhone ---------- */
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-DE" });
@@ -92,8 +140,15 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     ok(await vis(page, "#daily-card") && /Mini-Spiele/.test(await txt(page, "#daily-sub")), "Tages-Challenge auf der Startseite");
     await page.screenshot({ path: `${SHOTS}/01-start.png` });
     await noOverflow(page, "Startseite");
+    /* Am Bolzplatz beginnt der erste Anpfiff mit dem Match in 3D (eigener Block weiter unten);
+       ab hier der Spieltag mit Mini-Spielen, wie ohne 3D und in den anderen Kulissen */
     await page.click("#btn-start"); await page.waitForTimeout(300);
-    ok(await vis(page, "#coach"), "Erster Anpfiff zeigt die Anleitung");
+    ok(await vis(page, "#m-rival") && /Toni Turbo/.test(await txt(page, "#m-r-name")) && !(await vis(page, "#coach")), "Erster Anpfiff öffnet das Match gegen Toni Turbo");
+    await page.click("#m-back"); await page.waitForTimeout(200);
+    ok(await vis(page, "#screen-start") && await page.evaluate(() => !MATCH.active() && !S.career.s0m0), "Zurück von der Rivalen-Karte: Startseite, nichts gewertet");
+    await page.evaluate(() => { MATCH.on = false; });
+    await page.click("#btn-start"); await page.waitForTimeout(300);
+    ok(await vis(page, "#coach"), "Erster Anpfiff ohne 3D zeigt die Anleitung");
     const steps = await page.evaluate(() => COACH.length);
     for (let i = 0; i < steps; i++) await page.click("#coach-next");
     ok(!(await vis(page, "#coach")) && await page.evaluate(() => G.state === "intro" && S.tutorialDone), "Nach der Anleitung startet Spieltag 1");
@@ -225,6 +280,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     await page.click("#btn-menu");
 
     /* Spieltag-Liste zeigt die Spiel-Namen */
+    ok(await page.evaluate(() => { const on = $("#md-list .md .g").textContent; MATCH.on = false; renderCareer(); return on.includes("Angriff") && !on.includes(GAMES[STAGES[0].matches[0].games[0]].name); }), "Spieltag-Liste am Bolzplatz zeigt die Match-Szenen");
     ok(await page.evaluate(() => $("#md-list .md .g").textContent.includes(GAMES[STAGES[0].matches[0].games[0]].name)), "Spieltag-Liste zeigt die Namen der Mini-Spiele");
 
     /* Kabine und Gestalten geben die Grafik beim Verlassen frei */
@@ -515,6 +571,12 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     await noOverflow(page, `${w}px Startseite`);
     await page.screenshot({ path: `${SHOTS}/06-start-${w}.png` });
     await page.click("#btn-start"); await page.waitForTimeout(400);
+    const card = await page.evaluate(() => { const b = $("#m-back").getBoundingClientRect(), t = $("#m-r-day").getBoundingClientRect(); return t.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth; });
+    ok(card, `${w}px: Rivalen-Karte passt auf den Bildschirm`);
+    if (en) { const t = await txt(page, "#m-rival"); ok(/Concrete Kickers/.test(t) && !/[äöüß„]/.test(t), "Englisch: Rivalen-Karte übersetzt"); }
+    const seen = await page.evaluate(() => { MATCH.kickoff(); MATCH.G.plan[0] = "E"; MATCH.scene(0); for (let i = 0; i < 400 && MATCH.G.phase !== "laufen"; i++) MATCH.step(1 / 60); for (let i = 0; i < 60; i++) MATCH.step(1 / 60); const r = MATCH.spots.map((q) => MATCH.B.toScreen(q[0], 0, q[1])).every((p) => p.x > 20 && p.x < innerWidth - 20 && p.y > 130 && p.y < innerHeight - 20); $("#m-quit").click(); MATCH.on = false; return r; });
+    ok(seen, `${w}px: alle Punkte der Ecke sind im Bild`);
+    await page.evaluate(() => startRun({ mode: "match", st: 0, m: 0 })); await page.waitForTimeout(200);
     await noOverflow(page, `${w}px Spiel`);
     await page.evaluate(() => beginPlay()); await page.waitForTimeout(300);
     const pb = await page.evaluate(() => { const r = ui.play.getBoundingClientRect(); return [r.width, r.height]; });

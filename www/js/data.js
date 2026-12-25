@@ -57,6 +57,21 @@ STAGES.forEach((s, st) => {
   }));
 });
 
+/* ================= Match in 3D (match.js) =================
+   Rivalen je Kulisse. titles: Name jedes Spieltags, lines: ein Spruch je Spieltag */
+const RIVALS = [
+  { name: 'Toni Turbo', team: 'Die Betonkicker', num: 8, press: 0.9, look: { hair: 'afro', skin: '#8d5a35', hairCol: '#1f1613', acc: { kind: 'band', c: '#ffd23f' } },
+    titles: ['Auftakt', 'Rückspiel', 'Staubwolke', 'Unter Druck', 'Tempo-Tag', 'Hitzeschlacht', 'Halbfinale', 'Pokalspiel'],
+    style: 'Greift früh an und liebt das Tempo.',
+    lines: ['Der Platz gehört uns. Seit immer.', 'Schon wieder du? Mutig.', 'Ich bin schneller als dein Schatten.', 'Heute trage ich die schnellen Schuhe.', 'Meine Oma schießt härter als du. Und die ist gut!', 'Na gut, ihr seid nicht schlecht. Aber wir sind besser.', 'Wenn ihr heute gewinnt, gebe ich ein Eis aus.', 'Um den Platz. Hier und jetzt.'],
+    lost: 'Nicht schlecht. Revanche!', won: 'Übt noch ein bisschen, dann kommt ihr wieder.' }
+];
+/* Szenenfolge je Spieltag: A Angriff, D Doppelpass, E Ecke, T Tor halten */
+const MATCH_PLAN = ['ATDA', 'DTAEA', 'AETDA', 'DATATE', 'ATDTAD', 'EATDEA', 'ADTEATD', 'ATDETAD'];
+const SCENE_NAME = { A: 'Angriff', D: 'Doppelpass', E: 'Ecke', T: 'Tor halten' };
+/* Mini-Spiel, das hinter einer Szene steckt (für Kopf-Profil, Album und Erklärung beim ersten Mal) */
+const SCENE_GAME = { A: 6, D: 20, E: 1, T: 17 };
+
 /* ================= Highlights =================
    Nach dem Pokalspiel jeder Kulisse wartet ein Highlight. Sterne zählen mit. */
 const HIGHLIGHTS = [
