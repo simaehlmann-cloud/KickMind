@@ -289,5 +289,5 @@ class Buehne {
   onPlane(sx, sy, axis, at) { const { origin: o, direction: d } = this.ray(sx, sy); const k = (at - o[axis]) / d[axis]; return k > 0 && isFinite(k) ? o.clone().addScaledVector(d, k) : null; }
   render() { this.renderer.render(this.scene, this.camera); }
   /* Langsames Gerät: Auflösung stufenweise senken, zuletzt Schatten aus */
-  watch(ms) { this.slow.push(ms); if (this.slow.length < 90) return; const a = this.slow.sort((x, y) => x - y)[45]; this.slow = []; if (a > 26) { if (this.pr > 1) { this.pr = Math.max(1, this.pr - 0.5); this.resize(this.w, this.h); } else if (this.key.castShadow) this.key.castShadow = false; } }
+  watch(ms) { this.slow.push(ms); if (this.slow.length < 40) return; const a = this.slow.sort((x, y) => x - y)[20]; this.slow = []; if (a > 26) { if (this.pr > 1) { this.pr = Math.max(1, this.pr - 0.5); this.resize(this.w, this.h); } else if (this.key.castShadow) this.key.castShadow = false; } }
 }
