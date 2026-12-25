@@ -791,55 +791,7 @@ class ThreeRenderer {
       }
     });
   }
-  hair(kind, head, hm, tieMat, r) {
-    const T = this.T, add = this.add.bind(this); const out = { top: r * 1.08, sway: [] };
-    const cap = (rr, tilt, theta) => { const m = add(head, new T.SphereGeometry(rr, 28, 16, 0, Math.PI * 2, 0, theta), hm); m.rotation.x = tilt; return m; };
-        const lumps = (count, rr, pred, size) => { for (let i = 0; i < count; i++) { const y = 1 - (i / (count - 1)) * 2, rad = Math.sqrt(1 - y * y), th = i * 2.399963; const v = new T.Vector3(Math.cos(th) * rad, y, Math.sin(th) * rad); if (pred(v)) add(head, new T.SphereGeometry(size * (0.85 + ((i * 37) % 30) / 100), 12, 10), hm, [v.x * rr, v.y * rr, v.z * rr]); } };
-    /* Strähnen: kleine, flache Spitzen auf der Kappe, nach hinten gekämmt.
-       Haaransatz vorn höher als an den Seiten und hinten. Ohne sie wirkt die
-       glatte Kappe in hellen Farben wie eine Badekappe. */
-    const up = new T.Vector3(0, 1, 0), dk = hm.clone(); dk.color.multiplyScalar(0.72);
-    const line = (v, front, side, back) => v.y > (v.z > 0 ? side + (front - side) * v.z : side + (side - back) * v.z);
-    const strands = (count, rr, hairline, size, len, lie, comb, fr, shade = true) => {
-      const parts = [[], []], q = new T.Quaternion(), mx = new T.Matrix4(), sc = new T.Vector3();
-      for (let i = 0; i < count; i++) {
-        const y = 1 - (i / (count - 1)) * 2, rad = Math.sqrt(1 - y * y), th = i * 2.399963;
-        const v = new T.Vector3(Math.cos(th) * rad, y, Math.sin(th) * rad);
-        if (!hairline(v)) continue;
-        const front = v.z > 0.55 && fr;
-        const c = front ? (typeof fr === 'function' ? fr(v) : new T.Vector3(v.x * 0.4, -1, 0.35)) : comb(v);
-        c.addScaledVector(v, -c.dot(v)).normalize();  // entlang der Kopfform kämmen
-        const d = v.clone().multiplyScalar(front ? 0.25 : lie).add(c).normalize();
-        const k = 0.8 + ((i * 53) % 40) / 100, L = len * k * (front ? (typeof fr === 'function' ? 0.55 : 1.2) : 1);
-        const g = new T.ConeGeometry(size * k, L, 5);
-        q.setFromUnitVectors(up, d);
-        mx.compose(v.clone().multiplyScalar(rr - L * 0.12).addScaledVector(d, L * 0.42), q, sc.set(1, 1, 0.55));
-        g.applyMatrix4(mx); parts[shade && i % 5 === 0 ? 1 : 0].push(g.toNonIndexed()); g.dispose();
-      }
-      parts.forEach((list, j) => {   // zu einem Körper je Farbton zusammenfassen: 2 statt 100+ Zeichenaufrufe
-        if (!list.length) return;
-        const n = list.reduce((a, g) => a + g.attributes.position.count, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
-        let o = 0; for (const g of list) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; g.dispose(); }
-        const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.BufferAttribute(pos, 3)); bg.setAttribute('normal', new T.BufferAttribute(nor, 3));
-        const m = add(head, bg, j ? dk : hm); m.userData.noHull = true;
-      });
-    };
-    const back = (v) => new T.Vector3(v.x * 0.5, -0.25 - Math.max(0, -v.z) * 0.6, -1); // nach hinten und unten
-    const sideburns = (len) => { for (const s of [-1, 1]) add(head, new T.BoxGeometry(0.03, len, 0.05), hm, [s * r * 0.96, -0.005, r * 0.12], [0, 0, s * 0.08]); };
-    switch (kind) {
-      case 'kurz': cap(r * 1.05, -0.42, 1.62); strands(150, r * 1.04, (v) => line(v, 0.5, 0.02, -0.2), 0.055, 0.1, 0.3, back, true); sideburns(0.085); break;
-      case 'buzz': cap(r * 1.025, -0.5, 1.58); strands(200, r * 1.02, (v) => line(v, 0.55, 0.05, -0.25), 0.035, 0.03, 0.4, back, false, false); sideburns(0.06); break;
-      case 'locken': cap(r * 1.04, -0.45, 1.6); lumps(90, r * 1.08, (v) => v.y > -0.05 && !(v.z > 0.55 && v.y < 0.45), 0.07); out.top = r * 1.2; break;
-      case 'afro': { cap(r * 1.05, -0.45, 1.6); const gg = this.grp(head, [0, r * 0.3, -r * 0.42]); lumps(140, r * 1.22, (v) => v.y > -0.3 && !(v.z > 0.25 && v.y < 0.45), 0.1); gg.add(new T.Mesh(new T.SphereGeometry(r * 1.08, 24, 18), hm)); out.top = r * 1.45; break; }
-      case 'zopf': { cap(r * 1.07, -0.48, 1.68); strands(170, r * 1.05, (v) => line(v, 0.55, 0.0, -0.3), 0.034, 0.13, 0.04, (v) => new T.Vector3(v.x * -0.3, -0.1, -1), (v) => new T.Vector3(Math.sign(v.x || 1) * 1, -0.35, 0.1), false); const p = this.grp(head, [0, r * 0.45, -r * 0.92]); add(p, new T.TorusGeometry(0.042, 0.016, 8, 16), tieMat);
-        let y = -0.02; [0.075, 0.08, 0.075, 0.065, 0.05, 0.037].forEach((s, i) => { add(p, new T.SphereGeometry(s, 14, 10), hm, [0, y, -0.03 - i * 0.012]); y -= s * 1.25; }); out.sway.push(p); break; }
-      case 'dutt': cap(r * 1.07, -0.48, 1.66); strands(170, r * 1.05, (v) => line(v, 0.55, 0.0, -0.3), 0.034, 0.13, 0.04, (v) => new T.Vector3(v.x * -0.3, 0.3, -1), (v) => new T.Vector3(Math.sign(v.x || 1) * 1, -0.35, 0.1), false); add(head, new T.SphereGeometry(r * 0.42, 18, 14), hm, [0, r * 0.95, -r * 0.42]); add(head, new T.TorusGeometry(r * 0.3, 0.02, 8, 18), tieMat, [0, r * 0.82, -r * 0.36], [1.1, 0, 0]); out.top = r * 1.2; break;
-      case 'zoepfe': { cap(r * 1.07, -0.45, 1.7); strands(170, r * 1.05, (v) => line(v, 0.55, 0.0, -0.3), 0.034, 0.13, 0.04, (v) => new T.Vector3(Math.sign(v.x) * 0.8, -0.6, -0.4), (v) => new T.Vector3(Math.sign(v.x || 1) * 1, -0.35, 0.1), false); for (const s of [-1, 1]) { const b = this.grp(head, [s * r * 0.92, -r * 0.05, -r * 0.25]); for (let i = 0; i < 6; i++) add(b, new T.SphereGeometry(0.058 - i * 0.004, 12, 10), hm, [s * i * 0.008, -i * 0.07, 0]); add(b, new T.SphereGeometry(0.032, 10, 8), tieMat, [s * 0.05, -0.43, 0]); out.sway.push(b); } break; }
-      case 'iro': { const c = cap(r * 1.02, -0.5, 1.58); c.material = hm.clone(); c.material.color.multiplyScalar(0.55); c.material.transparent = true; c.material.opacity = 0.75;
-        for (let i = 0; i < 6; i++) { const a = -0.9 + i * 0.36; add(head, new T.ConeGeometry(0.055, 0.19, 6), hm, [0, Math.cos(a) * r * 1.02, Math.sin(a) * r * 1.02], [a, 0, 0]); } out.top = r * 1.25; break; }
-    }
-    return out;
-  }
+  /* hair(...): Frisuren stehen in haare.js */
   rebuild() {
     const T = this.T, add = this.add.bind(this), mat = this.mat.bind(this), F = this.figFn(), fem = F.gender === 'f';
     if (this.ch) {
@@ -937,7 +889,7 @@ class ThreeRenderer {
     face.smile = add(head, new T.TorusGeometry(0.042, 0.01, 6, 16, Math.PI), inkM, [0, -0.08, r * 0.95], [0.2, 0, Math.PI]);
     face.open = add(head, new T.SphereGeometry(0.05, 14, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat('#7a1f2b'), [0, -0.07, r * 0.93], [0.25, 0, 0], [1.1, 0.9, 0.5]);
     face.o = add(head, new T.TorusGeometry(0.02, 0.01, 8, 14), inkM, [0, -0.095, r * 0.95], [0.2, 0, 0]);
-    const hair = this.hair(F.hair, head, hairM, tieM, r);
+    const hair = this.hair(F.hair, head, hairM, tieM, r, F);
     /* Zubehör aus der Kabine */
     const A = F.acc;
     if (A.kind === 'band') add(head, new T.TorusGeometry(r * 1.0, 0.026, 8, 36), mat(A.c), [0, r * 0.3, 0], [Math.PI / 2 - 0.12, 0, 0]);

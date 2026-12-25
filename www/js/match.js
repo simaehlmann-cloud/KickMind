@@ -385,10 +385,23 @@ const MATCH = { on: true };
     if (u >= (s.ub || 1)) endShot();
   }
   /* Hechtsprung: k springt ab react Sekunden innerhalb von dur zum Punkt s.x, s.y */
+  /* Parade in vier Teilen: in die Knie, seitlich abdrücken, fliegen, auf der Seite landen und ausrutschen.
+     Gerechnet wird die Bahn der Hüfte; der Körper dreht sich um sie, nicht um die Füße. */
   function dive(k, s, t, react, dur, reach) {
-    const dx = s.x - s.kx, sg = Math.sign(dx) || 1, near = Math.abs(dx) < 0.75, d = Math.min(Math.abs(dx), reach), p = smooth(0, Math.max(0.12, dur), t - react);
-    if (t < react * 0.6) return; k.act = 'hecht'; const hi = clamp(s.y, 0.35, 2.0), full = near ? 0.25 : Math.acos(clamp(hi / 2.15, 0.12, 0.97)), late = smooth(react + dur + 0.1, react + dur + 0.55, t);
-    k.roll = -sg * lerp(full, near ? 0.25 : 1.42, late) * p; k.pos.x = lerp(s.kx, s.kx + sg * (d - Math.sin(full) * 1.9), p); k.lift = late > 0 ? 0.12 * late : 0;
+    const dx = s.x - s.kx, sg = Math.sign(dx) || 1, d = Math.min(Math.abs(dx), reach), near = Math.abs(dx) < 0.75, hi = clamp(s.y, 0.3, 2.0), D = Math.max(0.16, dur), HAND = 1.1;
+    if (t <= 0) return; if (k.act !== 'hecht') { k.act = 'hecht'; k.actT = 0; k.speed = 0; }
+    const load = smooth(0, Math.max(0.05, react), t), p = clamp((t - react) / D, 0, 1), after = Math.max(0, t - react - D), hb = 0.8 + k.cur.y;
+    k.jump = { sg, near, load: load * (1 - smooth(0, 0.35, p)), fly: smooth(0, 0.4, p), land: smooth(0.12, 0.5, after), low: 1 - (hi - 0.3) / 1.7 };
+    if (near) { /* Ball kommt auf den Körper: Schritt zur Seite, je nach Höhe abtauchen oder hochspringen */
+      const up = smooth(1.35, 2, hi); k.pos.x = s.kx + sg * d * 0.8 * smooth(0, 1, p); k.roll = -sg * 0.12 * k.jump.fly * (1 - k.jump.land); k.lift = up * 0.3 * Math.sin(Math.PI * clamp((t - react) / (D * 1.7), 0, 1)); return;
+    }
+    const full = Math.min(lerp(0.92, 1.5, k.jump.low), Math.asin(Math.min(1, (d + 0.2) / HAND))), goalY = clamp(hi - HAND * Math.cos(full), 0.34, 1.35), goalX = Math.max(0, d - Math.sin(full) * HAND);
+    /* Drehung kommt erst mit dem Abdruck, die Füße lösen sich zuletzt */
+    const turn = full * Math.pow(smooth(-0.1, 1.05, p), 1.15), fall = Math.max(0, goalY - 0.27), tf = Math.sqrt(2 * fall / 9.8) + 0.02, down = clamp(after / tf, 0, 1), slide = 0.42 * (1 - Math.exp(-after * 4.5)) * (d > 1.2 ? 1 : 0.4);
+    const bump = after > tf ? 0.07 * Math.abs(Math.sin((after - tf) * 13)) * Math.exp(-(after - tf) * 8) : 0;
+    const hx = goalX * Math.pow(p, 1.25) + slide, hy = p < 1 ? lerp(0.62, goalY, p) + 0.34 * p * (1 - p) * (1 - 0.6 * k.jump.low) : goalY - fall * down * down + bump, a = lerp(turn, 1.46, smooth(0, tf + 0.08, after));
+    k.roll = -sg * a; k.pos.x = s.kx + sg * (hx - Math.sin(a) * hb); k.lift = Math.max(0, hy - Math.cos(a) * hb);
+    if (after > tf && !s.dust) { s.dust = true; B.puff(s.kx + sg * (hx + 0.3), k.pos.z, 10); }
   }
 
   /* ---------- Doppelpass: im Takt weiterleiten ---------- */
@@ -507,7 +520,7 @@ const MATCH = { on: true };
   function kontra(dt) {
     const o = G.own, st = G.shooter, b = B.ball.position, own = me();
     if (o.pen) { for (const k of [...us, ...opp]) if (k !== own) k.speed = 0; } else { opp[0].runTo(-4, 11, 3.2, dt); opp[1].runTo(4.6, 12, 3.2, dt); opp[2].runTo(1, 18, 3, dt); us[0].runTo(st.pos.x - 1.7, st.pos.z + 0.8, 3.9, dt); us[1].runTo(st.pos.x + 2.1, st.pos.z + 1.3, 3.9, dt); us[2].runTo(0, st.pos.z + 5, 3.4, dt); }
-    if (o.dive) { o.dive.t += dt; dive(own, o.dive, o.dive.t, 0.02, 0.3, 2.9); } else if (!(o.ft >= 0)) { own.runTo(clamp(st.pos.x * 0.18, -0.5, 0.5), 0.9, 2, dt, 0); o.kx = own.pos.x; }
+    if (o.dive) { o.dive.t += dt; dive(own, o.dive, o.dive.t, 0.08, o.dive.dur, 2.9); } else if (!(o.ft >= 0)) { own.runTo(clamp(st.pos.x * 0.18, -0.5, 0.5), 0.9, 2, dt, 0); o.kx = own.pos.x; }
     if (o.ft >= 0) { /* Ball unterwegs */
       o.ft += dt; const u = Math.min(1, o.ft / o.fly); b.set(lerp(o.b.x, o.side * 2.35, u), lerp(o.b.y, o.y, u) + 4 * u * (1 - u) * 0.3, lerp(o.b.z, 0.75, u)); B.ball.rotation.x += dt * 24; st.speed *= Math.exp(-dt * 5);
       if (G.slow) B.spot(0, o.side * 2.35, 0.75, 0.6, '#4fe08a', 1);
@@ -526,7 +539,7 @@ const MATCH = { on: true };
   /* Wischen im Tor: Bildschirm rechts ist hier links vom Tor aus gesehen, darum das Minus */
   function doDive(dx, dy) {
     const o = G.own; if (!o || o.dive || Math.abs(dx) < 10) return; const side = dx > 0 ? -1 : 1, real = o.ft >= 0 || (o.wind >= 0 && !o.fake), y = real && side === o.side ? o.y : dy < -Math.abs(dx) * 0.5 ? 1.6 : 0.5;
-    o.dive = { x: side * 2.35, y, kx: o.kx, t: 0, real, side }; me().act = 'hecht'; buzz(15);
+    o.dive = { x: side * 2.35, y, kx: o.kx, t: 0, real, side, dur: clamp((o.ft >= 0 ? o.fly - o.ft : 0.42) - 0.08, 0.28, 0.55) }; /* Flugzeit passt zum Ball */ me().act = 'hecht'; buzz(15);
     if (!real) { o.side = -side; o.wind = 0; o.fake = false; o.feints = 0; } /* auf die Finte reingefallen: der Schuss geht in die andere Ecke */
   }
   function endKontra() {
@@ -542,7 +555,7 @@ const MATCH = { on: true };
   function after(dt) {
     const b = B.ball.position, h = G.hero, inGoal = G.result === 'goal' || G.result === 'concede';
     if (G.shot && !G.shot.chip && G.shot.r !== 'block') { G.shot.t += dt; { const e = G.free && G.free.wall ? 0.2 : 0; dive(keeper, G.shot, G.shot.t, REACT + e, G.shot.T - REACT - e, G.shot.reach); } }
-    if (G.own) { const d = G.own.dive; if (d) { d.t += dt; dive(me(), d, d.t, 0.02, 0.3, 2.9); } }
+    if (G.own) { const d = G.own.dive; if (d) { d.t += dt; dive(me(), d, d.t, 0.08, d.dur, 2.9); } }
     if (G.free3) {
       const v = G.free3; v.y -= 9.8 * dt; const ox = b.x, oz = b.z; b.addScaledVector(v, dt); spin(b.x - ox, b.z - oz);
       if (b.y < BALL_R) { b.y = BALL_R; v.y = Math.abs(v.y) > 0.9 ? -v.y * 0.5 : 0; const f = Math.exp(-dt * 6); v.x *= f; v.z *= f; }

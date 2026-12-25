@@ -24,7 +24,7 @@ class Kicker {
     b.rebuild();
     this.ch = b.ch; this.b = b; this.root = b.ch.root; this.scene = scene; this.fig = fig;
     this.cur = Object.assign({}, REST); this.tgt = Object.assign({}, REST);
-    this.pos = new THREE.Vector3(); this.yaw = Math.PI; this.yawT = Math.PI; this.speed = 0; this.phase = Math.random() * 6; this.kick = -1; this.act = 'lauf'; this.actT = 0; this.roll = 0; this.lift = 0; this.dive = 0;
+    this.pos = new THREE.Vector3(); this.yaw = Math.PI; this.yawT = Math.PI; this.speed = 0; this.phase = Math.random() * 6; this.kick = -1; this.act = 'lauf'; this.actT = 0; this.roll = 0; this.lift = 0; this.jump = null;
     this.bake(); this.face('focus'); if (scene.userData.figs) scene.userData.figs.push(this);
   }
   /* Alle Teile mit ihrem Gelenk zu einem SkinnedMesh verschmelzen */
@@ -53,12 +53,12 @@ class Kicker {
       const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), uv = new Float32Array(n * 2), si = new Uint8Array(n * 4), sw = new Float32Array(n * 4);
       const v = new T.Vector3(), nm = new T.Matrix3(); let o = 0;
       geos.forEach((g, gi) => {
-        const p = list[gi], mw = p.m.matrixWorld, flip = mw.determinant() < 0, c = g.attributes.position.count; nm.getNormalMatrix(mw);
+        const p = list[gi], vc = p.m.material.vertexColors && g.attributes.color, mw = p.m.matrixWorld, flip = mw.determinant() < 0, c = g.attributes.position.count; nm.getNormalMatrix(mw);
         for (let i = 0; i < c; i++) {
           const s = flip ? (i % 3 === 1 ? i + 1 : i % 3 === 2 ? i - 1 : i) : i, d = o + i;   /* gespiegelte Teile: Umlaufsinn drehen */
           v.fromBufferAttribute(g.attributes.position, s).applyMatrix4(mw).toArray(pos, d * 3);
           v.fromBufferAttribute(g.attributes.normal, s).applyMatrix3(nm).normalize().toArray(nor, d * 3);
-          col[d * 3] = p.col.r; col[d * 3 + 1] = p.col.g; col[d * 3 + 2] = p.col.b;
+          col[d * 3] = p.col.r * (vc ? vc.getX(s) : 1); col[d * 3 + 1] = p.col.g * (vc ? vc.getY(s) : 1); col[d * 3 + 2] = p.col.b * (vc ? vc.getZ(s) : 1);
           if (g.attributes.uv) { uv[d * 2] = g.attributes.uv.getX(s); uv[d * 2 + 1] = g.attributes.uv.getY(s); }
           si[d * 4] = p.bone; sw[d * 4] = 1;
         }
@@ -86,7 +86,7 @@ class Kicker {
     return new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.6 });
   }
   face(m) { if (this.mood !== m) { this.mood = m; this.b.setFace(m); } }
-  place(x, z, yaw) { this.pos.set(x, 0, z); if (yaw != null) this.yaw = this.yawT = yaw; this.speed = 0; this.act = 'lauf'; this.actT = 0; this.kick = -1; this.roll = 0; this.lift = 0; this.dive = 0; this.look = null; this.pep = 0; this.stance = 0; this.call = 0; this.lunge = -1; this.lean = 0; Object.assign(this.cur, REST); this.face('focus'); }
+  place(x, z, yaw) { this.pos.set(x, 0, z); if (yaw != null) this.yaw = this.yawT = yaw; this.speed = 0; this.act = 'lauf'; this.actT = 0; this.kick = -1; this.roll = 0; this.lift = 0; this.jump = null; this.look = null; this.pep = 0; this.stance = 0; this.call = 0; this.lunge = -1; this.lean = 0; Object.assign(this.cur, REST); this.face('focus'); }
   /* Auf einen Punkt zulaufen; liefert den Restweg */
   runTo(x, z, v, dt, faceYaw) {
     const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz), s = Math.min(d, v * dt);
@@ -113,7 +113,15 @@ class Kicker {
     } else if (this.act === 'bereit') { /* Torwart */
       const w = Math.sin(this.actT * 7); Object.assign(t, { lhX: -0.5, rhX: -0.5, lk: 0.85, rk: 0.85, la: -0.35, ra: -0.35, lhZ: 0.22, rhZ: -0.22, y: -0.09 + w * 0.012, spX: 0.35, hdX: -0.3, lsX: -0.5, rsX: -0.5, lsZ: 0.75 + w * 0.06, rsZ: -0.75 - w * 0.06, le: -0.55, re: -0.55 });
     } else if (this.act === 'hecht') {
-      Object.assign(t, { lhX: -0.25, rhX: 0.2, lk: 0.5, rk: 0.35, spX: 0, lsZ: 2.75, rsZ: -2.75, lsX: 0, rsX: 0, le: -0.05, re: -0.05, hdX: -0.2 });
+      /* j.load: in die Knie, j.fly: gestreckt, j.land: auf der Seite abrollen. Das Bein auf der Sprungseite drückt ab, das andere schwingt mit */
+      const j = this.jump || { sg: 1, near: true, load: 0, fly: 1, land: 0, low: 0 }, l = j.sg > 0, near = l ? 'l' : 'r', far = l ? 'r' : 'l', q = l ? 1 : -1, mix = (o, f) => { for (const k in o) t[k] = lerp(t[k], o[k], f); };
+      Object.assign(t, { lhX: -0.45, rhX: -0.45, lk: 0.8, rk: 0.8, la: -0.3, ra: -0.3, lhZ: 0.2, rhZ: -0.2, y: -0.08, spX: 0.32, hdX: -0.28, lsX: -0.5, rsX: -0.5, lsZ: 0.75, rsZ: -0.75, le: -0.55, re: -0.55 });
+      mix({ [near + 'hX']: -0.95, [near + 'k']: 1.55, [near + 'a']: -0.6, [near + 'hZ']: q * 0.42, [far + 'hX']: -0.6, [far + 'k']: 1.05, y: -0.2, spX: 0.5, spZ: -q * 0.3, lsX: 0.35, rsX: 0.35, lsZ: 0.55, rsZ: -0.55, le: -0.9, re: -0.9 }, j.load);
+      if (j.near) mix(j.low > 0.55 ? { lhX: -1.5, rhX: -1.5, lk: 2.1, rk: 2.1, la: -0.6, ra: -0.6, lhZ: 0.35, rhZ: -0.35, y: -0.42, spX: 0.75, lsX: -0.9, rsX: -0.9, lsZ: 0.12, rsZ: -0.12, le: -0.25, re: -0.25, hdX: -0.5 } : { lhX: -0.15, rhX: -0.35, lk: 0.3, rk: 0.6, y: -0.02, spX: 0.05, lsX: lerp(-2.7, -1.5, j.low * 1.8), rsX: lerp(-2.7, -1.5, j.low * 1.8), lsZ: 0.12, rsZ: -0.12, le: -0.25, re: -0.25, hdX: -0.15 }, j.fly);
+      else {
+        mix({ [near + 'hX']: 0.22, [near + 'k']: 0.12, [near + 'a']: 0.55, [near + 'hZ']: q * 0.05, [far + 'hX']: -0.95, [far + 'k']: 1.35, [far + 'a']: 0.3, [far + 'hZ']: -q * 0.12, y: 0, spX: -0.08, spY: q * 0.3, spZ: -q * 0.16, hdX: -0.12, hdY: q * 0.25, [near + 'sZ']: q * 2.95, [far + 'sZ']: -q * 2.6, [near + 'sX']: -0.1, [far + 'sX']: -0.45, le: -0.08, re: -0.12 }, j.fly);
+        mix({ [near + 'hX']: -0.55, [near + 'k']: 0.95, [far + 'hX']: -0.8, [far + 'k']: 1.15, la: 0.2, ra: 0.2, spX: 0.3, spY: q * 0.1, spZ: q * 0.12, hdX: -0.25, [near + 'sZ']: q * 2.3, [far + 'sZ']: -q * 1.5, [far + 'sX']: -1.1, [far + 'e']: -0.8, [near + 'e']: -0.4 }, j.land);
+      }
     } else if (this.act === 'jubel') {
       const h = Math.abs(Math.sin(this.actT * 6.5)); this.lift = h * 0.28;
       Object.assign(t, { lsZ: 2.6 + h * 0.2, rsZ: -2.6 - h * 0.2, lsX: -0.1, rsX: -0.1, le: -0.25, re: -0.25, hdX: -0.35, lhX: -0.3 * h, rhX: -0.1, lk: 0.7 * h, rk: 0.35 * h, spX: -0.1 });
@@ -141,8 +149,8 @@ class Kicker {
       if (k > 0.55) this.kick = -1;
     }
     if (this.look != null) t.hdY = clamp(this.look, -1.15, 1.15);
-    const f = 1 - Math.exp(-dt * (this.kick >= 0 ? 45 : 20)), c = this.cur; for (const k in REST) c[k] += (t[k] - c[k]) * f;
-    if (this.act !== 'jubel') this.lift *= Math.exp(-dt * 10);
+    const f = 1 - Math.exp(-dt * (this.kick >= 0 ? 45 : this.act === 'hecht' ? 26 : 20)), c = this.cur; for (const k in REST) c[k] += (t[k] - c[k]) * f;
+    if (this.act !== 'jubel' && this.act !== 'hecht') this.lift *= Math.exp(-dt * 10);
     let dy = this.yawT - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += dy * (1 - Math.exp(-dt * 11));
     this.apply();
   }
@@ -356,7 +364,7 @@ class Buehne {
   }
   stepBlobs() {
     const B = this.blob, m = this.bm; let n = 0; const put = (x, z, r) => { if (n < 12) B.setMatrixAt(n++, m.makeScale(r, 1, r).setPosition(x, 0.016, z)); };
-    for (const k of this.figs) if (k.root.visible) put(k.pos.x, k.pos.z, 1.05 / (1 + k.lift * 0.8)); const b = this.ball; if (b && b.visible) put(b.position.x, b.position.z, 0.62 / (1 + b.position.y * 0.35)); B.count = n; B.instanceMatrix.needsUpdate = true;
+    for (const k of this.figs) if (k.root.visible) put(k.pos.x - Math.sin(k.roll) * 0.8, k.pos.z, 1.05 / (1 + k.lift * 0.8)); const b = this.ball; if (b && b.visible) put(b.position.x, b.position.z, 0.62 / (1 + b.position.y * 0.35)); B.count = n; B.instanceMatrix.needsUpdate = true;
   }
   /* Flugbahn beim Freistoß: Punkte, die kleiner werden */
   arc(fn, n, col) {
