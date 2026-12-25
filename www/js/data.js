@@ -100,6 +100,17 @@ const MATCH_PLAN = [
   ['TAXFT', 'DTFTA', 'XTATFE', 'TFDTXA', 'ATXTFD', 'FTETAX', 'TXTAFDE', 'TAXTFTD'],
   ['AXTFD', 'FTXAE', 'DTXTFA', 'XFTATE', 'ATFXTD', 'FXTDTAE', 'XTFATXE', 'AXTFDTXF']
 ];
+/* Kurze Info vor jeder Aufgabe im Match */
+const SCENE_INFO = {
+  A: [['👀', 'Wische nach links und rechts, bis du einen freien Mitspieler siehst.'], ['👉', 'Wische zu ihm, sobald kein Gegner im Weg steht.'], ['⚽', 'Vor dem Tor: Ziehen zum Zielen, loslassen zum Schießen.']],
+  D: [['🔁', 'Der Ball fliegt zwischen dir und deinem Mitspieler hin und her.'], ['🟢', 'Der Kreis am Fuß wird grün? Dann tippe sofort auf den Bildschirm.'], ['⏳', 'Solange er gelb ist, ist es noch zu früh.']],
+  E: [['👀', 'Kreise auf dem Feld leuchten nacheinander auf: 1, 2, 3.'], ['👆', 'Danach tippst du sie in derselben Reihenfolge an.'], ['⚽', 'Stimmt alles, kommt die Flanke und du schießt aufs Tor.']],
+  T: [['🧤', 'Du stehst im Tor, ein Gegner schießt.'], ['👉', 'Wische in die Ecke, in die der Ball fliegt.'], ['⚠️', 'Manche täuschen einen Schuss nur an. Warte, bis der Ball fliegt.']],
+  X: [['👀', 'Ein Gegner nach dem anderen stellt sich dir in den Weg.'], ['👉', 'Macht er einen Schritt zur Seite, wische auf die andere Seite.'], ['⚽', 'Bist du an allen vorbei, schießt du aufs Tor.']],
+  F: [['🧱', 'Eine Mauer steht zwischen dir und dem Tor.'], ['🎯', 'Ziehen zum Zielen, loslassen zum Schießen.'], ['🌀', 'Ziehst du im Bogen, fliegt der Ball um die Mauer herum.']],
+  P: [['🎯', 'Zieh mit dem Finger, um zu zielen.'], ['⚽', 'Loslassen heißt schießen. Ziel dorthin, wo der Torwart nicht ist.']],
+  Q: [['🧤', 'Jetzt schießt der Gegner, du hältst.'], ['👉', 'Wische in die Ecke, in die der Ball fliegt.']]
+};
 const SCENE_NAME = { A: 'Angriff', D: 'Doppelpass', E: 'Ecke', T: 'Tor halten', X: 'Dribbling', F: 'Freistoß', P: 'Elfmeter', Q: 'Elfmeter halten' };
 /* Mini-Spiel, das hinter einer Szene steckt (für Kopf-Profil, Album und Erklärung beim ersten Mal) */
 const SCENE_GAME = { A: 6, D: 20, E: 1, T: 17, X: 22, F: 19, P: 19, Q: 17 };
