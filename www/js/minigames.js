@@ -1,7 +1,13 @@
 /* KickMind – die 23 Mini-Spiele (Spieltage, Kopftraining, Tages-Challenge) */
 'use strict';
 
-const BALL_SVG = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" fill="#fbfaf5" stroke="#1b1b1b" stroke-width="1.5"/><path d="M20 12.5l6.5 4.7-2.5 7.6h-8l-2.5-7.6z" fill="#1b1b1b"/><path d="M20 12.5V3M26.5 17.2l8.6-2.8M24 24.8l5.3 7.3M16 24.8l-5.3 7.3M13.5 17.2l-8.6-2.8" stroke="#1b1b1b" stroke-width="1.5" fill="none"/></svg>';
+/* Ball in den Farben aus der Kabine (für die Mini-Spiele ohne Leinwand) */
+function ballSvg() {
+  const B = figureOf(null).ball, col = (i) => (B.multi ? B.multi[i % B.multi.length] : B.patch), ink = '#1b1b1b';
+  const glow = B.glow ? ` style="filter:drop-shadow(0 0 5px ${rgba(B.glow, 0.8)})"` : '';
+  const rim = [['M20 1.5l6 3.6-6 4-6-4z', 1], ['M38 14.5l-.2 7.4-5.6-2.6-.9-5.2z', 2], ['M31.4 34.6l-6.6 2.8.8-6.4 4.6-2.6z', 3], ['M8.6 34.6l6.6 2.8-.8-6.4-4.6-2.6z', 4], ['M2 14.5l.2 7.4 5.6-2.6.9-5.2z', 5]].map(([d, i]) => `<path d="${d}" fill="${col(i)}"/>`).join('');
+  return `<svg viewBox="0 0 40 40" aria-hidden="true"${glow}><circle cx="20" cy="20" r="18.5" fill="${B.base}" stroke="${ink}" stroke-width="1.5"/>${rim}<path d="M20 12.5l6.5 4.7-2.5 7.6h-8l-2.5-7.6z" fill="${col(0)}"/><path d="M20 12.5V9M26.5 17.2l4.9-2.6M24 24.8l3.6 4.8M16 24.8l-3.6 4.8M13.5 17.2l-4.9-2.6" stroke="${ink}" stroke-opacity=".55" stroke-width="1.2" fill="none"/></svg>`;
+}
 
 /* 1) Zielschuss: tap balls before they vanish, avoid red cards */
 function TargetGame(area, lvl, api) {
@@ -24,7 +30,7 @@ function TargetGame(area, lvl, api) {
       if (items.every((o) => Math.hypot((o.fx - fx) * w, (o.fy - fy) * h) > d * 1.5)) break;
     }
     const bad = got > 0 && Math.random() < pBad && !(two && side === 0);
-    const e = bad ? el('div', 'redcard') : el('div', 'target', '<div class="ring"></div>' + BALL_SVG);
+    const e = bad ? el('div', 'redcard') : el('div', 'target', '<div class="ring"></div>' + ballSvg());
     e.style.setProperty('--d', d + 'px'); e.style.left = fx * 100 + '%'; e.style.top = fy * 100 + '%';
     area.appendChild(e);
     items.push({ e, fx, fy, born: t, bad, ring: bad ? null : e.firstChild });
@@ -130,7 +136,7 @@ function MemoryGame(area, lvl, api) {
 function TrackGame(area, lvl, api) {
   const dur = Math.min(14 + lvl * 0.6, 20), speed = 0.55 + lvl * 0.07, offLimit = 0.9, holdPer = 1.0;
   const p1 = rand(0, 6.28), p2 = rand(0, 6.28);
-  const lead = el('div', 'lead', '<div class="halo"></div>' + BALL_SVG);
+  const lead = el('div', 'lead', '<div class="halo"></div>' + ballSvg());
   const finger = el('div', 'finger'); finger.hidden = true;
   const status = el('div', 'status-line'); status.textContent = 'Finger auf den Ball legen';
   area.appendChild(lead); area.appendChild(finger); area.appendChild(status);
@@ -352,7 +358,7 @@ function drawShirt(g, x, y, d, col) {
   if (pi >= 0 && SHIRT_PAT2D[pi]) { g.save(); g.clip(SHIRT_PATH); g.fillStyle = patInk(col); g.fill(SHIRT_PAT2D[pi]); g.restore(); }
   g.lineWidth = 2.5; g.strokeStyle = '#141020'; g.lineJoin = 'round'; g.stroke(SHIRT_PATH); g.restore();
 }
-function mgBall(g, x, y, r) { g.fillStyle = '#fbfaf5'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.fillStyle = '#1b1b1b'; pent(g, x, y, r * 0.42); g.strokeStyle = '#1b1b1b'; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke(); }
+const mgBall = (g, x, y, r) => drawBall(g, x, y, r, 0); // Farben aus der Kabine, siehe highlights.js
 const rivalColor = () => { const mine = LOOKS.jersey.colors[player.jersey]; return mine === '#e63946' ? '#1f6fd6' : '#e63946'; };
 
 /* 7) Pass in die Lücke: Abwehrkette wandert, tippen, wenn die Lücke vor dem Mitspieler ist */

@@ -25,7 +25,7 @@ const visible = html => html.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/
 /* ---------- Dateien und Syntax ---------- */
 const index = R("www/index.html"), config = R("config.xml");
 const scripts = [...index.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]).filter(s => s !== "cordova.js");
-const ORDER = ["vendor/three.min.js", "vendor/gltf-loader.min.js", ...["models", "core", "i18n", "data", "state", "stage", "minigames", "highlights", "shop", "iap", "extras", "app"].map(f => `js/${f}.js`)];
+const ORDER = ["vendor/three.min.js", "vendor/gltf-loader.min.js", ...["models", "core", "i18n", "data", "state", "safe", "stage", "minigames", "highlights", "shop", "iap", "extras", "app"].map(f => `js/${f}.js`)];
 const OWN = ORDER.filter(f => f.startsWith("js/"));
 ok(JSON.stringify(scripts) === JSON.stringify(ORDER), "index.html bindet die Skripte in falscher Reihenfolge ein: " + scripts.join(", "));
 ok(index.indexOf('<script src="cordova.js"></script>') > index.indexOf("js/app.js"), "cordova.js muss nach den App-Skripten stehen");
@@ -91,6 +91,7 @@ const appId = (config.match(/<widget id="([^"]+)"/) || [])[1];
 const productId = (iapJs.match(/const PRODUCT_ID = '([^']+)'/) || [])[1];
 ok(productId === appId + ".vollversion", `PRODUCT_ID (${productId}) ist nicht ${appId}.vollversion`);
 ok(config.includes(productId) && /cordova-plugin-purchase/.test(config), "config.xml: Kauf-Plugin oder Hinweis auf die Produkt-ID fehlt");
+for (const p of ["cordova-plugin-nativestorage", "cordova-plugin-taptic-engine"]) ok(config.includes(`<plugin name="${p}"`), `config.xml: ${p} fehlt (Sicherung des Spielstands, Vibration auf dem iPhone)`);
 ok(/NON_CONSUMABLE/.test(iapJs), "Vollversion muss ein Nicht-Verbrauchsartikel sein");
 ok(/parentGate\(buyFull\)/.test(R("www/js/extras.js")), "Vor dem Kauf fehlt die Elternfrage");
 ok(/ns\.full = S\.full/.test(R("www/js/state.js")), "Ein importierter Code darf die Vollversion nicht freischalten");

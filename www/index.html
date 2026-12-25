@@ -379,6 +379,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flood); out
 .btn-main small { font-family: var(--body); font-weight: 700; font-size: 14px; letter-spacing: 0.5px; text-transform: none; opacity: 0.75; margin-left: 6px; }
 .btn-main:disabled { opacity: 0.45; box-shadow: none; transform: none; cursor: default; }
 .toast { position: fixed; top: calc(62px + env(safe-area-inset-top, 0px)); z-index: 60; }
+/* Im Spiel unter Ortsschild und Trick-Anzeige, nicht darüber */
+.in-game .toast { top: calc(104px + env(safe-area-inset-top, 0px)); }
 .coin-list { list-style: none; margin: 0; padding: 10px 12px; background: var(--night); border-radius: 10px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; text-align: left; }
 .coin-list li { display: flex; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; color: var(--chalk-dim); }
 .coin-list li.sum { color: var(--chalk); font-weight: 800; border-top: 1px solid var(--line); padding-top: 6px; margin-top: 2px; }
@@ -953,6 +955,7 @@ button.pro-badge { border: 0; cursor: pointer; }
 <script src="js/i18n.js"></script>
 <script src="js/data.js"></script>
 <script src="js/state.js"></script>
+<script src="js/safe.js"></script>
 <script src="js/stage.js"></script>
 <script src="js/minigames.js"></script>
 <script src="js/highlights.js"></script>

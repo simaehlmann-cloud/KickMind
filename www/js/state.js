@@ -135,8 +135,10 @@ function loadProfiles() {
   return { active, ids, full: o.full === true };
 }
 let PROF = loadProfiles();
-function saveProfiles() { LS.set(PROF_KEY, JSON.stringify(PROF)); }
+function saveProfiles() { LS.set(PROF_KEY, JSON.stringify(PROF)); if (typeof safe !== 'undefined') safe.touch(); }
 
+/* Lag beim Start schon ein Spielstand da? Wenn nicht, sucht safe.js nach der Sicherung. */
+const HAD_SAVE = LS.get(SAVE_KEY) != null;
 let S = loadSave();
 let player = S.player;
 let stats = S.stats;
@@ -144,7 +146,9 @@ S.full = S.full || PROF.full;
 function persist() {
   S.v = SAVE_V;
   if (S.full && !PROF.full) { PROF.full = true; saveProfiles(); }
-  return LS.set(SAVE_KEY, JSON.stringify(S));
+  const ok = LS.set(SAVE_KEY, JSON.stringify(S));
+  if (typeof safe !== 'undefined') safe.touch();
+  return ok;
 }
 function applySave(ns) { S = ns; player = S.player; stats = S.stats; audio.on = S.settings.sound; persist(); }
 audio.on = S.settings.sound;

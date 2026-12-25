@@ -125,4 +125,19 @@ function _t(s, v) { let r = (LANG === 'en' && EN[s]) || s; if (v) r = r.replace(
 
 /* Kulissen-Einfluss auf die Mini-Spiele: Regen macht Ziele kleiner, Wind lässt Bälle treiben */
 const VENUE_MOD = { tap: 1, wind: 0 };
-function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* nicht überall verfügbar */ } }
+/* Vibration: Android über navigator.vibrate. Safari und damit die iPhone-App kennen das nicht,
+   dort übernimmt cordova-plugin-taptic-engine. Aus der Länge wird die Stärke:
+   Muster = Erfolg, ab 120 ms = Fehler, sonst ein kurzer Stoß. */
+function buzz(ms) {
+  try {
+    const T = window.TapticEngine;
+    if (T && window.cordova && window.cordova.platformId === 'ios') {
+      const no = () => { /* Gerät ohne Taptic Engine */ };
+      if (Array.isArray(ms)) T.notification({ type: ms[0] >= 80 ? 'error' : 'success' }, no, no);
+      else if (ms >= 120) T.notification({ type: 'error' }, no, no);
+      else T.impact({ style: ms < 30 ? 'light' : 'medium' }, no, no);
+      return;
+    }
+    if (navigator.vibrate) navigator.vibrate(ms);
+  } catch (e) { /* nicht überall verfügbar */ }
+}

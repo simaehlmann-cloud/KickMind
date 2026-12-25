@@ -585,6 +585,8 @@ class ThreeRenderer {
     sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
     scene.add(sun);
     const rim = new T.DirectionalLight('#9ec0ff', 0.7); rim.position.set(-4, 3, -4); scene.add(rim);
+    /* Aufhellung von vorn unten: ohne sie wird das Kinn im Flutlicht fast schwarz und sieht wie ein Bart aus */
+    this.fill = new T.DirectionalLight('#ffffff', 0); this.fill.position.set(0.8, 0.2, 4); scene.add(this.fill);
     this.groundMat = mat('#ffffff', { roughness: 0.95 });
     const ground = new T.Mesh(new T.PlaneGeometry(60, 60), this.groundMat); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
     const ring = new T.Mesh(new T.RingGeometry(2.6, 2.7, 64, 1, 0.4, 2.3), new T.MeshBasicMaterial({ color: '#f3ead8', transparent: true, opacity: 0.35 })); ring.rotation.x = -Math.PI / 2; ring.position.set(-0.5, 0.005, 0.6); scene.add(ring);
@@ -743,7 +745,7 @@ class ThreeRenderer {
     scene.background = this.tex(4, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); [0, 0.45, 0.72, 1].forEach((o, k) => gr.addColorStop(o, V.sky[k])); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
     scene.fog.color.set(V.fog); scene.fog.near = V.near; scene.fog.far = V.far;
     this.hemi.color.set(V.hemi[0]); this.hemi.groundColor.set(V.hemi[1]); this.hemi.intensity = V.hemi[2];
-    this.sun.color.set(V.sun[0]); this.sun.intensity = V.sun[1]; this.renderer.toneMappingExposure = V.exp;
+    this.sun.color.set(V.sun[0]); this.sun.intensity = V.sun[1]; this.fill.intensity = STAGES[i].scene >= 2 ? 0.55 : 0.2; this.renderer.toneMappingExposure = V.exp;
     const rnd = seeded(3 + i);
     const old = this.groundMat.map;
     const gt = this.tex(256, 256, (g, w, h) => { g.fillStyle = V.ground; g.fillRect(0, 0, w, h); if (STAGES[i].scene >= 2) { g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(0, 0, w, h / 2); } for (let k = 0; k < 2600; k++) { g.fillStyle = rnd() < 0.5 ? V.speck[0] : V.speck[1]; const s = rnd() * 2.2 + 0.6; g.fillRect(rnd() * w, rnd() * h, s, s); } });

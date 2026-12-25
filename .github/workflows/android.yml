@@ -112,7 +112,7 @@ jobs:
           else
             echo "::error::Ziel-SDK ist nicht ${TARGET_SDK}. Der Upload würde abgelehnt."; FEHLER=1
           fi
-          for P in cordova-plugin-purchase cordova-plugin-statusbar; do
+          for P in cordova-plugin-purchase cordova-plugin-statusbar cordova-plugin-nativestorage cordova-plugin-taptic-engine; do
             cordova plugin ls | grep -q "^$P" && echo "Plugin $P installiert" || { echo "::error::Plugin $P fehlt."; FEHLER=1; }
           done
           grep -q 'android.permission.VIBRATE' platforms/android/app/src/main/AndroidManifest.xml \
