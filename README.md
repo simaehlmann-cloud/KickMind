@@ -107,3 +107,8 @@ Die Workflows führen beide Prüfungen vor jedem Build aus.
 `version`, `android-versionCode` und `ios-CFBundleVersion` in der
 `config.xml` sowie `APP_VERSION` in `www/js/app.js` anheben. `validate.js`
 meldet Abweichungen.
+
+## Prototyp „Ein Angriff“
+
+Spielbarer Entwurf für ein durchgehendes 3D-Match (Umschauen, Pass, Abschluss), getrennt von der App.
+Quelle in `angriff/`, bauen mit `python3 tools/make-angriff.py`, dann `angriff-build/index.html` über einen lokalen Server öffnen.
