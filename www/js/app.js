@@ -64,8 +64,9 @@ function renderTrickBar() {
 function bump() { ui.streak.classList.remove('bump'); void ui.streak.offsetWidth; ui.streak.classList.add('bump'); }
 
 function showScreen(name) {
-  if (name !== 'game' && name !== 'match') audio.crowdStop();
+  if (name !== 'game' && name !== 'match' && name !== 'jong') { audio.crowdStop(); audio.music('titel'); } else audio.music(null);
   ui.match.hidden = name !== 'match'; if (name !== 'match' && name !== 'game') MATCH.close(); // Grafikspeicher erst außerhalb der Spieltage freigeben
+  $('#screen-jong').hidden = name !== 'jong'; if (name !== 'start') $('#panel').hidden = true;
   ui.start.hidden = name !== 'start'; ui.game.hidden = name !== 'game'; ui.shop.hidden = name !== 'shop'; ui.creator.hidden = name !== 'creator';
   document.body.classList.toggle('in-game', name === 'game');
   const st = name === 'start' ? startStage : name === 'game' ? gameStage : name === 'creator' ? creatorStage : name === 'shop' ? shopStage : null;
@@ -176,7 +177,7 @@ function startRun(opts) {
   let plan = null;
   if (opts.mode === 'training') { plan = opts.practice != null && GAMES[opts.practice] ? practicePlan(opts.practice, opts.tier) : trainPlan(); opts = { mode: 'training', st: plan.st, practice: plan.practice ? opts.practice : null, tier: plan.practice ? opts.tier : null }; }
   audio.unlock();
-  endMiniGame();
+  endMiniGame(); ui.game.classList.remove('bild');
   G.run = opts; G.mode = daily ? 'match' : opts.mode; G.venue = opts.st; G.daily = !!daily; G.training = !!plan;
   G.match = plan || daily || (opts.mode === 'match' ? STAGES[opts.st].matches[opts.m] : null);
   if (!S.cnt.venues.includes(G.venue)) S.cnt.venues.push(G.venue);
@@ -187,7 +188,7 @@ function startRun(opts) {
   VENUE_MOD.tap = fx === 'rain' || (G.event && G.event.kind === 'rain') ? 0.88 : 1;
   ui.game.classList.toggle('ev-rain', !!G.event && G.event.kind === 'rain'); VENUE_MOD.wind = fx === 'leaves' ? 26 : 0;
   if (opts.mode === 'match' && MATCH.fits(opts.st)) { openMatch(opts); return; }
-  audio.crowdStart(STAGES[G.venue].crowd); renderTrickBar();
+  audio.crowdStart(STAGES[G.venue].crowd, G.venue, (G.event && G.event.kind === 'rain') || STAGES[G.venue].fx === 'rain'); renderTrickBar();
   ui.streak.textContent = '0';
   ui.streakLabel.textContent = G.mode === 'highlight' ? G.hl.unit : 'Serie';
   ui.bestLabel.textContent = G.mode === 'training' ? 'Übung ' : G.mode === 'match' ? 'Runde ' : G.mode === 'highlight' ? 'Erledigt ' : 'Rekord ';
@@ -203,13 +204,13 @@ function startRun(opts) {
 }
 /* ---------- Spieltag als Match in 3D (match.js) ---------- */
 function openMatch(opts) {
-  if (G.event && G.event.kind !== 'derby') G.event = null; // Regen und Bonusrunde gehören zu den Mini-Spielen
-  ui.game.classList.remove('ev-rain'); G.state = 'match'; G.m3 = null; ui.over.hidden = true; ui.pause.hidden = true;
+  if (G.event && G.event.kind === 'stoppage') G.event = null; // die Nachspielzeit ergibt sich im Match von selbst
+  G.from = !ui.start.hidden && !$('#panel').hidden; ui.game.classList.remove('ev-rain'); G.state = 'match'; G.m3 = null; ui.over.hidden = true; ui.pause.hidden = true;
   showScreen('match');
-  MATCH.open({ st: opts.st, m: opts.m, derby: !!G.event, onDone: matchDone, onFail: () => { G.state = 'menu'; startRun(opts); } });
+  MATCH.open({ st: opts.st, m: opts.m, derby: !!G.event && G.event.kind === 'derby', rain: !!G.event && G.event.kind === 'rain', cup: STAGES[opts.st].matches[opts.m].pokal, onDone: matchDone, onFail: () => { G.state = 'menu'; startRun(opts); } });
 }
 function matchDone(r) {
-  if (r.quit && !r.log.length) { $('#btn-menu').click(); return; } // vor der ersten Szene verlassen: kein Ergebnis
+  if (r.quit && !r.log.length) { $('#btn-menu').click(); if (!G.from) closePanel(); return; } // vor der ersten Szene verlassen: kein Ergebnis
   audio.crowdStop();
   G.m3 = r; G.hits = r.hits; G.tries = r.tries; G.cleared = 0;
   for (const x of r.log) { const k = skillResult(x.gi, G.match.lvl, x.ok, 0, 0.6, false); G.log.push(Object.assign({ gi: x.gi, ok: x.ok }, k)); if (x.ok) award('g' + x.gi); if (Math.floor(k.after) + 1 >= 5) award('k_' + k.k); }
@@ -281,7 +282,7 @@ function startBonus() {
   endMiniGame();
   const pool = GAMES.map((g, i) => i).filter((i) => i !== 16 && i !== 21 && !G.match.games.includes(i));
   G.bonus = true; G.bonusDone = true; G.bonusGame = pool[Math.floor(Math.random() * pool.length)]; G.round++;
-  audio.tone(2100, 1900, 0.25, 0.06); toast(_t('Nachspielzeit!'), 'good');
+  audio.whistle('short'); toast(_t('Nachspielzeit!'), 'good');
   beginIntro();
 }
 function bonusEnd(ok) {
@@ -356,7 +357,7 @@ function settle(res) {
   if (res.record) lines.push(['Neuer Rekord', 25]);
   if (res.won && G.bonusOk) { lines.push([_t('Nachspielzeit-Bonus'), 30]); award('e_stop'); }
   if (res.won && G.event && G.event.kind === 'derby') { const s0 = lines.reduce((a, l) => a + l[1], 0); if (s0) lines.push([_t('Derby: doppelte Münzen'), s0]); award('e_derby'); }
-  if (res.won && G.event && G.event.kind === 'rain') award('e_rain');
+  if (res.won && G.event && G.event.kind === 'rain') award('e_rain'); if (res.won && G.m3 && G.m3.late) award('e_stop'); if (res.won && G.m3 && STAGES[G.venue].fx === 'rain') award('e_rain');
   if (res.won && G.match && G.match.pokal && !G.daily) award('p' + G.venue);
   res.stickers = G.stickers.slice(); G.stickers = [];
   const id = G.daily ? null : G.match ? G.match.id : G.hl ? G.hl.id : null;
@@ -437,7 +438,16 @@ function nextOffer(res) {
   return null;
 }
 let nextRun = null;
+/* Münzen einzeln hochzählen, mit leisem Klimpern */
+let countT = 0;
+function countUp(el, sum, wait) {
+  clearInterval(countT); el.textContent = '+' + fmt(sum); if (!sum || matchMedia('(prefers-reduced-motion: reduce)').matches) return; el.textContent = '+0'; const n = Math.min(24, sum); let k = -Math.round(wait / 45);
+  countT = setInterval(() => { if (++k <= 0) return; el.textContent = '+' + fmt(Math.round(sum * k / n)); if (!ui.over.hidden && k % 2) audio.tone(1500 + k * 22, 1700 + k * 22, 0.05, 0.03); if (k >= n) clearInterval(countT); }, 45);
+}
 function fillOver(res) {
+  audio.music(res.won ? 'sieg' : 'aus'); const m3 = G.m3; ui.game.classList.toggle('bild', !!m3); ui.over.classList.toggle('bild', !!m3); $('#over-more').open = false;
+  for (const [id, name, col] of [['#over-us', _t('Wir'), look('jersey')], ['#over-them', m3 ? m3.rival.name.split(' ')[0] : '', m3 ? m3.kit : '']]) { const el = $(id); el.hidden = !m3; el.textContent = name; if (m3) { el.style.background = col; el.style.color = luminance(col) > 0.6 ? '#1b1a2e' : '#ffffff'; } }
+  countUp($('#over-plus'), res.sum || 0, m3 ? 900 : 200);
   const hl = G.mode === 'highlight', match = G.mode === 'match', trn = G.mode === 'training';
   $('#t-over').textContent = trn && G.match.practice ? _t('Üben beendet') : trn ? (res.won ? _t('Kopftraining geschafft') : _t('Training beendet')) : res.won ? (hl ? 'Highlight geschafft' : G.daily ? _t('Tages-Challenge geschafft') : 'Spieltag gewonnen') : hl ? 'Highlight vorbei' : 'Ball am Boden';
   $('#over-reason').textContent = trn ? _t(G.match.practice ? '{g}: {a} von {b} Durchgängen geschafft' : '{a} von {b} Übungen geschafft', { g: _t(GAMES[G.match.games[0]].name), a: G.log.filter((x) => x.ok).length, b: G.match.rounds }) : G.daily ? `${STAGES[G.venue].short} · ${_t('Tages-Challenge')}` + (res.won ? '' : `. ${res.reason}.`) : match ? `${STAGES[G.venue].short} · Spieltag ${G.match.m + 1}: ${G.match.title}` + (res.won ? '' : `. ${res.reason}.`) : hl ? `${STAGES[G.venue].short} · ${G.hl.name}` : `${res.reason}.`;
@@ -465,8 +475,8 @@ function fillOver(res) {
     crit.innerHTML = G.hl.thr.map((x, k) => `<li class="${G.hlScore >= x ? 'ok' : ''}">${G.hlScore >= x ? '★' : '☆'} ${k + 1}. Stern: ${x} von ${G.hl.shots || G.hl.gates} ${esc(G.hl.unit)}</li>`).join('');
     crit.hidden = false;
   } else crit.hidden = true;
-  $('#over-streak').textContent = G.m3 ? G.m3.home + ':' + G.m3.away : hl ? G.hlScore : G.streak;
-  $('#over-biglabel').textContent = G.m3 ? 'Endstand' : hl ? `${G.hl.unit} von ${G.hl.shots || G.hl.gates}` : 'Kontakte in Serie';
+  $('#over-streak').textContent = G.m3 ? G.m3.home + ':' + G.m3.away + (G.m3.so ? ` (${G.m3.so})` : '') : hl ? G.hlScore : G.streak;
+  $('#over-biglabel').textContent = G.m3 ? (G.m3.so ? 'Endstand (Elfmeterschießen)' : 'Endstand') : hl ? `${G.hl.unit} von ${G.hl.shots || G.hl.gates}` : 'Kontakte in Serie';
   $('#over-record').hidden = !res.record;
   $('#over-stats').hidden = hl || !!G.m3;
   $('#over-rounds').textContent = G.cleared;
@@ -506,7 +516,7 @@ function pauseGame() {
 function resumeGame() {
   if (G.state !== 'paused') return;
   audio.unlock();
-  ui.pause.hidden = true; G.state = G.resumeTo || 'play'; audio.crowdStart(STAGES[G.venue].crowd);
+  ui.pause.hidden = true; G.state = G.resumeTo || 'play'; audio.crowdStart(STAGES[G.venue].crowd, G.venue, STAGES[G.venue].fx === 'rain');
   if (G.state === 'between' && afterBetween) between(afterBetween.fn, 500);
 }
 
@@ -535,7 +545,7 @@ $('#btn-quit').addEventListener('click', () => {
 });
 $('#btn-again').addEventListener('click', () => startRun(G.run));
 $('#btn-next').addEventListener('click', () => { if (nextRun && nextRun.pro) openPaywall(); else if (nextRun) startRun(nextRun); });
-$('#btn-menu').addEventListener('click', () => { G.state = 'menu'; endMiniGame(); ui.over.hidden = true; hideCup(); ui.game.classList.remove('ev-rain'); renderStart(); showScreen('start'); });
+$('#btn-menu').addEventListener('click', () => { G.state = 'menu'; endMiniGame(); ui.over.hidden = true; hideCup(); ui.game.classList.remove('ev-rain', 'bild'); renderStart(); showScreen('start'); if (G.mode === 'training') openPanel('training'); else if (G.mode === 'free') openPanel('mehr'); else if (G.daily) openPanel('training'); else openPanel('karriere'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 window.addEventListener('blur', pauseGame);
 /* Zurück (Escape, Android-Zurücktaste): erst Fenster schließen, dann Pause,
@@ -550,11 +560,14 @@ function goBack() {
   if (open('#profile')) { $('#profile').hidden = true; return true; }
   if (open('#album')) { $('#album').hidden = true; return true; }
   if (open('#profiles')) { closeProfiles(); return true; }
+  if (open('#fin')) { $('#fin-close').click(); return true; }
   if (!ui.coach.hidden) { $('#coach-back').click(); return true; }
   if (!ui.settings.hidden) { closeSettings(); return true; }
   if (!ui.shop.hidden) { closeShop(); return true; }
   if (!ui.creator.hidden) { closeCreator(); return true; }
   if (!ui.match.hidden) { MATCH.back(); return true; }
+  if (JONG.active()) { JONG.close(); return true; }
+  if (!ui.start.hidden && open('#panel')) { closePanel(); return true; }
   if (!ui.game.hidden) {
     if (G.state === 'play' || G.state === 'intro') { pauseGame(); return true; }
     if (G.state === 'paused') { resumeGame(); return true; }
@@ -581,7 +594,7 @@ const COACH = [
   { icon: '1', title: 'Mini-Spiele lösen', text: 'Jede Runde ist ein kurzes Mini-Spiel auf Zeit. Jeder Treffer ist ein Ballkontakt für deinen Spieler, und deine Serie wächst.' },
   { icon: '»', title: 'Schnell = schöner Trick', text: 'Triffst du schnell und genau, gibt es Kopf oder Schulter. Knappe Treffer landen nur auf dem Fuß. Fünfmal „Perfekt“ in Folge, und dein Spieler zeigt einen Trick (Punkte oben rechts im Bild).' },
   { icon: '!', title: 'Ball nicht fallen lassen', text: 'Ein Fehler oder abgelaufene Zeit kostet einen Versuch. Jedes Mini-Spiel hat drei Versuche (grüne Punkte oben rechts). Erst wenn alle weg sind, fällt der Ball.' },
-  { icon: '★', title: 'Sterne und Münzen', text: 'Am Bolzplatz spielst du ganze Matches gegen Toni Turbo: Sterne gibt es für den Sieg, ohne Gegentor und für 2 Tore Vorsprung. In den anderen Kulissen zählen alle Mini-Spiele geschafft, eine hohe Trefferquote und höchstens 2 Fehler. Mit den Münzen kaufst du in der Kabine Schuhe, Bälle und mehr.' },
+  { icon: '★', title: 'Sterne und Münzen', text: 'In jeder Kulisse wartet ein anderer Rivale. Sterne gibt es für den Sieg, ohne Gegentor und für 2 Tore Vorsprung. Pokalspiele enden notfalls im Elfmeterschießen. Mit den Münzen kaufst du in der Kabine Schuhe, Bälle und mehr.' },
   { icon: '🧠', title: 'Kopftraining und Profil', text: 'Das Kopftraining übt jeden Tag in drei Minuten deine schwächsten Fähigkeiten: Reaktion, Auge-Hand, Timing, Gedächtnis, Konzentration und Denken. Die Übungen werden mit dir schwerer. Im Kopf-Profil siehst du deine Stufen und was sich in der Woche verbessert hat.' },
   { icon: '🏆', title: 'Tages-Challenge und Trophäen', text: 'Jeden Tag wartet eine neue Tages-Challenge mit Extra-Münzen. Im Trophäenschrank (Pokal oben) siehst du, was du schon geschafft hast. Manche Trophäen bringen Sachen, die man nicht kaufen kann.' }
 ];
@@ -605,12 +618,30 @@ $('#coach-next').addEventListener('click', () => {
 $('#btn-help').addEventListener('click', () => openCoach(null));
 
 /* ================= Startseite ================= */
+/* ---------- Startseite: Kacheln öffnen Unterseiten ---------- */
+const PANEL = { karriere: 'Karriere', training: 'Kopftraining', mehr: 'Liga und Duell', kabine: 'Dein Spieler' };
+function openPanel(name) {
+  const p = $('#panel'); $('#panel-title').textContent = _t(PANEL[name]); for (const el of p.querySelectorAll('.panel-page')) el.hidden = el.dataset.page !== name;
+  if (name === 'mehr') { LIGA.render(); DUELL.render(); $('#jong-sub').textContent = S.jong.best ? _t('Rekord: {n}', { n: S.jong.best }) : _t('Wie lange bleibt der Ball oben?'); }
+  p.hidden = false; $('.panel-body').scrollTop = 0;
+}
+function closePanel() { $('#panel').hidden = true; renderStart(); }
+$('#panel-back').addEventListener('click', closePanel);
+for (const t of document.querySelectorAll('.tile[data-panel]')) t.addEventListener('click', () => { audio.kick(0.2); openPanel(t.dataset.panel); });
+function renderHome() {
+  const sel = S.uiStage, sug = suggestedRun(sel), R = RIVALS[sel], st = liveStreak(), done = S.train.date === todayStr();
+  $('#next-title').textContent = sug && sug.mode === 'match' && MATCH.fits(sel) ? _t('gegen {n}', { n: R.name }) : sug && sug.mode === 'highlight' ? HIGHLIGHTS[sel].name : sug ? _t('Spieltag {n}', { n: sug.m + 1 }) : STAGES[sel].short;
+  $('#next-sub').textContent = sug && sug.mode === 'match' && MATCH.fits(sel) ? quote(R.lines[sug.m]) : STAGES[sel].desc;
+  $('#tile-karriere').textContent = _t('{a} von {b} Sternen', { a: totalStars(), b: STAGES.length * MAX_STAGE_STARS });
+  $('#tile-training').textContent = done ? _t('Heute geschafft') : st ? _t('Serie: {d}', { d: daysTxt(st) }) : _t('Heute noch offen'); $('.tile[data-panel="training"]').classList.toggle('hot', !done);
+  $('#tile-mehr').textContent = _t('{l}, Platz {p}', { l: _t(LIGA.DIV[S.liga.div]), p: LIGA.place() }); $('#tile-kabine').textContent = player.name;
+}
 function renderStart() {
   $('#coin-count').textContent = fmt(S.coins);
   $('#st-best').textContent = stats.best;
   $('#st-stars').textContent = totalStars();
   $('#st-rate').textContent = stats.tries ? Math.round((stats.hits / stats.tries) * 100) + ' %' : '–';
-  renderCareer(); renderDaily(); renderTrainCard(); renderPlayerCard();
+  renderCareer(); renderDaily(); renderTrainCard(); renderPlayerCard(); renderHome();
   $('#btn-trophies').setAttribute('aria-label', _t('Trophäen: {a} von {b}', { a: TROPHIES.filter((x) => S.trophies[x.id]).length, b: TROPHIES.length }));
 }
 function renderCareer() {
@@ -630,7 +661,7 @@ function renderCareer() {
   const rows = s.matches.map((m) => {
     const open = matchUnlocked(sel, m.m), st = starsOf(m.id), isNext = sug && sug.mode === 'match' && sug.m === m.m;
     const stars = `<span class="stars" aria-label="${st} von 3 Sternen">${[0, 1, 2].map((k) => `<i class="${k < st ? 'on' : ''}"></i>`).join('')}</span>`;
-    return `<li><button type="button" class="md${isNext ? ' next' : ''}${m.pokal ? ' pokal' : ''}" data-m="${m.m}"${open ? '' : ' disabled'}><span class="num">${m.pokal ? 'P' : m.m + 1}</span><span class="t">${esc(MATCH.fits(sel) ? _t(RIVALS[sel].titles[m.m]) : m.title)}<span class="g">${(MATCH.fits(sel) ? [...new Set(MATCH_PLAN[m.m])].map((k) => esc(_t(SCENE_NAME[k]))) : m.games.map((g) => esc(_t(GAMES[g].name)))).join(' · ')}</span></span>${open ? stars : '<span class="lock">gesperrt</span>'}</button></li>`;
+    return `<li><button type="button" class="md${isNext ? ' next' : ''}${m.pokal ? ' pokal' : ''}" data-m="${m.m}"${open ? '' : ' disabled'}><span class="num">${m.pokal ? 'P' : m.m + 1}</span><span class="t">${esc(MATCH.fits(sel) ? _t(RIVALS[sel].titles[m.m]) : m.title)}<span class="g">${(MATCH.fits(sel) ? [...new Set(MATCH_PLAN[sel][m.m])].map((k) => esc(_t(SCENE_NAME[k]))) : m.games.map((g) => esc(_t(GAMES[g].name)))).join(' · ')}</span></span>${open ? stars : '<span class="lock">gesperrt</span>'}</button></li>`;
   });
   const h = HIGHLIGHTS[sel], hOpen = highlightUnlocked(sel), hs = starsOf(h.id), hNext = sug && sug.mode === 'highlight';
   rows.push(`<li><button type="button" class="md hl${hNext ? ' next' : ''}" data-h="1"${hOpen ? '' : ' disabled'}><span class="num">H</span><span class="t">Highlight: ${esc(h.name)}<span class="g">${hOpen ? 'Bonus-Spiel nach dem Pokal' : 'Öffnet nach dem Pokalspiel'}</span></span>${hOpen ? `<span class="stars" aria-label="${hs} von 3 Sternen">${[0, 1, 2].map((k) => `<i class="${k < hs ? 'on' : ''}"></i>`).join('')}</span>` : '<span class="lock">gesperrt</span>'}</button></li>`);
@@ -640,7 +671,6 @@ function renderCareer() {
   if (!sug && proLocked(sel)) { btn.disabled = false; btn.innerHTML = `${esc(_t('Vollversion'))}<small>${esc(_t('ansehen'))}</small>`; }
   else if (!sug) { btn.textContent = 'Kulisse gesperrt'; btn.disabled = true; }
   else { btn.disabled = false; btn.innerHTML = `Anpfiff<small>${sug.mode === 'highlight' ? 'Highlight' : `Spieltag ${sug.m + 1}`}</small>`; }
-  $('#btn-free').textContent = un ? 'Freies Jonglieren' : 'Jonglieren: Bolzplatz';
 }
 $('#stage-tabs').addEventListener('click', (e) => {
   const b = e.target.closest('.stage-tab'); if (!b) return;
@@ -715,9 +745,6 @@ function buildCreator() {
   }
   creator.renders.push(renderSwatches);
   creator.renders.push(() => { nameIn.value = player.name; numIn.value = player.number; });
-  const sb = $('#btn-sound');
-  creator.renders.push(() => { sb.textContent = audio.on ? 'Ton an' : 'Ton aus'; sb.setAttribute('aria-pressed', String(audio.on)); });
-  sb.addEventListener('click', () => setSound(!audio.on));
   renderCreator();
 }
 function renderCreator() { for (const r of creator.renders) r(); refreshLookRows(); }
@@ -793,11 +820,12 @@ $('#pf-add').addEventListener('click', () => {
   if (!addProfile()) { $('#pf-msg').textContent = PROF.ids.length >= PROF_MAX ? _t('Alle 6 Plätze sind belegt. Lösche einen Spieler, um Platz zu schaffen.') : _t('Der Wechsel hat nicht geklappt. Ist der Speicher voll?'); $('#pf-msg').className = 'msg err'; return; }
   closeProfiles(); afterLoad(); openCreator(true);
 });
-function setSound(on) { audio.on = on; S.settings.sound = on; persist(); if (on) audio.unlock(); else audio.crowdStop(); renderCreator(); renderSettingsSound(); }
+function setMusic(on) { audio.setMusic(on); S.settings.music = on; persist(); renderSettingsSound(); }
+function setSound(on) { audio.setOn(on); S.settings.sound = on; persist(); renderCreator(); renderSettingsSound(); }
 
 /* ================= Einstellungen ================= */
 function setMsg(text, kind) { const m = $('#set-msg'); m.textContent = text; m.className = 'msg ' + (kind || ''); }
-function renderSettingsSound() { $('#set-sound').innerHTML = [['1', 'An'], ['0', 'Aus']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${audio.on === (v === '1')}">${l}</button>`).join(''); }
+function renderSettingsSound() { $('#set-sound').innerHTML = [['1', 'An'], ['0', 'Aus']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${audio.on === (v === '1')}">${l}</button>`).join(''); $('#set-music').innerHTML = segHtml([['1', _t('An')], ['0', _t('Aus')]], audio.musicOn ? '1' : '0'); }
 const APP_VERSION = '1.0.0'; // = version in config.xml (validate.js prüft das)
 function segHtml(items, cur) { return items.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${cur === v}">${esc(l)}</button>`).join(''); }
 function renderSettingsExtra() {
@@ -826,6 +854,8 @@ function afterLoad() { for (const st of STAGE_LIST) { st.setVenue(st === gameSta
 $('#btn-settings').addEventListener('click', openSettings);
 $('#set-close').addEventListener('click', closeSettings);
 $('#set-twohand').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.settings.twoHand = b.dataset.v === '1'; persist(); renderSettingsExtra(); });
+$('#set-music').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { audio.unlock(); setMusic(b.dataset.v === '1'); } });
+document.addEventListener('pointerdown', () => audio.unlock(), { capture: true, passive: true });
 $('#set-sound').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setSound(b.dataset.v === '1'); });
 $('#set-lang').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.dataset.v === S.settings.lang) return;
@@ -877,7 +907,8 @@ function frame(now) {
   const ms = now - lastT, dt = Math.min(0.05, Math.max(0, ms / 1000)); lastT = now;
   try {
     if (!ui.match.hidden) { if (MATCH.active() && !MATCH.G.paused) tickPlayClock(dt); MATCH.frame(dt, ms); }
-    else if (!ui.start.hidden) { startStage.update(dt); startStage.draw(); }
+    else if (JONG.active()) { tickPlayClock(dt); JONG.step(dt); }
+    else if (!ui.start.hidden) { if ($('#panel').hidden) { startStage.update(dt); startStage.draw(); } }
     else if (!ui.shop.hidden) { if (shopStage) { shopStage.update(dt); shopStage.draw(); } }
     else if (!ui.creator.hidden) { if (creatorStage) { creatorStage.update(dt); creatorStage.draw(); } }
     else {

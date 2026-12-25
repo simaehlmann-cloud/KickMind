@@ -50,10 +50,12 @@ class Juggle {
   celebrate(kind) { this.queue.length = 0; this.mode = 'cheer'; this.fall = null; this.cel = { kind, t: 0, dur: 2.6 }; }
   rescue() { if (this.mode === 'juggle') this.queue.unshift({ part: 'foot', q: 0, rescue: true, label: 'Rettung!', color: '#ff9b4f' }); }
   s() { return clamp(this.arc.t / this.arc.dur, 0, 1); }
-  weights() { return this.mode === 'juggle' ? blendW(this.arc.from, this.arc.next.part, this.s()) : zeroW(); }
+  /* man: von Hand gespielter Ball (jonglieren.js) mit eigener Lage und eigener Pose */
+  weights() { return this.man && this.mode === 'juggle' ? this.man.w : this.mode === 'juggle' ? blendW(this.arc.from, this.arc.next.part, this.s()) : zeroW(); }
   /* advances time; returns the touch that just landed, if any */
   step(dt) {
     this.t += dt;
+    if (this.man && this.mode === 'juggle') { const h = this.man.hit; this.man.hit = null; this.sad = Math.max(0, this.sad - dt * 2); return h; }
     if (this.mode === 'cheer') { this.sad = Math.max(0, this.sad - dt * 3); this.cel.t += dt; if (this.demo && this.cel.t > this.cel.dur + 0.4) this.reset(); return null; }
     if (this.mode !== 'juggle') { this.sad = Math.min(1, this.sad + dt * 3); return null; }
     this.sad = Math.max(0, this.sad - dt * 2);
@@ -1027,6 +1029,7 @@ class ThreeRenderer {
   ballPos() {
     const J = this.J, V3 = this.T.Vector3; if (J.mode === 'fall') return J.fall.p.clone();
     if (J.mode === 'cheer') return new V3(0.45, this.BALL_R, 0.45);
+    if (J.man) return J.man.p.clone();
     const a = J.arc, s = J.s(), A = this.ch.contacts[a.from], B = this.ch.contacts[a.next.part];
     const arc = (p, H) => H * 0.62 * 4 * p * (1 - p);
     if (a.trick === 'rainbow') { const back = (1 - smooth(0, 0.55, s)) * 0.42; return new V3(lerp(A.x, B.x, s) - back * 0.34, lerp(A.y, B.y, s) + arc(s, a.H), lerp(A.z, B.z, s) - back); }
@@ -1061,8 +1064,8 @@ class ThreeRenderer {
     const b = this.ballPos(); this.ball.position.copy(b);
     this.ball.rotation.x += dt * 7; this.ball.rotation.z += dt * 3;
     this.sp.step(this.target(J.weights(), J.sad, b), dt); this.applyPose(J.t);
-    const wide = this.w > this.h * 1.2, ang = this.yaw + Math.sin(J.t * 0.25) * 0.08, dist = wide ? 4.7 : 4.6;
-    this.camera.position.set(Math.sin(ang) * dist, 1.6, Math.cos(ang) * dist + 0.2); this.camera.lookAt(0.12, wide ? 1.32 : 1.28, 0);
+    const wide = this.w > this.h * 1.2, ang = this.yaw + Math.sin(J.t * 0.25) * 0.08, dist = (wide ? 4.7 : 4.6) * (this.zoom || 1);
+    this.camera.position.set(Math.sin(ang) * dist, 1.6, Math.cos(ang) * dist + 0.2); this.camera.lookAt(0.12, (wide ? 1.32 : 1.28) + ((this.zoom || 1) - 1) * 0.9, 0);
     this.renderer.render(this.scene, this.camera);
   }
 }

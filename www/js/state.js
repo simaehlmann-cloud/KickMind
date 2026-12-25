@@ -20,7 +20,9 @@ function defaultSave() {
     owned: SHOP.filter((i) => i.price === 0 && !i.trophy).map((i) => i.id),
     equip: Object.assign({}, DEFAULT_EQUIP),
     career: {},
-    settings: { sound: true, lang: 'auto', webFull: true, noBuy: false, twoHand: false, pauseMin: 20 },
+    liga: { div: 0, seed: 1, res: [], ups: 0, champ: 0 },  // Liga: Klasse, Startwert der Saison, eigene Ergebnisse
+    duell: { n: 0, w: 0 }, jong: { best: 0, tasks: 0 },
+    settings: { sound: true, music: true, lang: 'auto', webFull: true, noBuy: false, twoHand: false, pauseMin: 20 },
     tutorialDone: false,
     created: false,                               // Spieler beim ersten Start gestaltet
     uiStage: 0,
@@ -66,7 +68,7 @@ function sanitize(raw) {
   const rc = obj(raw.career);
   for (const id of Object.keys(rc)) if (CAREER_IDS.has(id)) { const n = toInt(rc[id], 0, 3, 0); if (n) d.career[id] = n; }
   const rs2 = obj(raw.settings);
-  d.settings.sound = rs2.sound !== false;
+  d.settings.sound = rs2.sound !== false; d.settings.music = rs2.music !== false;
   d.settings.lang = ['de', 'en'].includes(rs2.lang) ? rs2.lang : 'auto';
   d.settings.webFull = rs2.webFull !== false;
   d.settings.noBuy = rs2.noBuy === true;
@@ -94,6 +96,10 @@ function sanitize(raw) {
   }
   const rtr = obj(raw.train);
   d.train = { date: isDay(rtr.date) ? rtr.date : '', streak: toInt(rtr.streak, 0, 1e5, 0), best: toInt(rtr.best, 0, 1e5, 0), count: toInt(rtr.count, 0, 1e6, 0) };
+  d.train.rest = isDay(rtr.rest) ? rtr.rest : '';
+  const rl = obj(raw.liga), rdu = obj(raw.duell), rj = obj(raw.jong);
+  d.liga = { div: toInt(rl.div, 0, 2, 0), seed: toInt(rl.seed, 1, 1e6, 1), res: Array.isArray(rl.res) ? rl.res.slice(0, 6).filter((x) => Array.isArray(x)).map((x) => [toInt(x[0], 0, 30, 0), toInt(x[1], 0, 30, 0)]) : [], ups: toInt(rl.ups, 0, 1e6, 0), champ: toInt(rl.champ, 0, 1e6, 0) };
+  d.duell = { n: toInt(rdu.n, 0, 1e6, 0), w: toInt(rdu.w, 0, 1e6, 0) }; d.jong = { best: toInt(rj.best, 0, 1e6, 0), tasks: toInt(rj.tasks, 0, 1e6, 0) };
   d.train.best = Math.max(d.train.best, d.train.streak);
   d.tutorialDone = raw.tutorialDone === true;
   /* Wer schon gespielt hat, muss den Spieler nicht neu gestalten */
@@ -150,8 +156,8 @@ function persist() {
   if (typeof safe !== 'undefined') safe.touch();
   return ok;
 }
-function applySave(ns) { S = ns; player = S.player; stats = S.stats; audio.on = S.settings.sound; persist(); }
-audio.on = S.settings.sound;
+function applySave(ns) { S = ns; player = S.player; stats = S.stats; audio.musicOn = S.settings.music; audio.setOn(S.settings.sound); persist(); }
+audio.on = S.settings.sound; audio.musicOn = S.settings.music;
 persist(); saveProfiles();
 
 /* Ein anderes Profil lesen, ohne es zu laden */
@@ -207,6 +213,8 @@ function importCode(code) {
 /* ---------- Aussehen inklusive Kabine ---------- */
 const look = (k) => LOOKS[k].colors[player[k]];
 let tryOn = null; // Anprobe in der Kabine: { slot: itemId }
+/* Figur eines anderen Spielstands (Familien-Duell) */
+function figureOfSave(ns) { const s0 = S, p0 = player; try { S = ns; player = ns.player; return figureOf(null); } finally { S = s0; player = p0; } }
 function figureOf(over) {
   const e = (slot) => ITEM[(over && over[slot]) || S.equip[slot]] || ITEM[DEFAULT_EQUIP[slot]];
   const hairIt = e('hair');
