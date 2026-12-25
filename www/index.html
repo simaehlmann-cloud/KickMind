@@ -563,6 +563,7 @@ button.pro-badge { border: 0; cursor: pointer; }
 .m-sheet .m-day { font: 900 22px/1 var(--display); color: var(--gold); margin-block: 0 6px; }
 .m-sheet .m-line { font: 800 25px/1.15 var(--display); }
 .m-sheet .m-derby { color: var(--gold); font-weight: 600; }
+.m-steps { list-style: none; padding: 0; margin-block: 0 14px; display: grid; gap: 10px; } .m-steps li { display: flex; gap: 12px; align-items: flex-start; font-size: 17px; line-height: 1.35; } .m-steps b { flex: none; width: 30px; font-size: 22px; line-height: 1.1; text-align: center; } .m-infocard h2 { font-size: clamp(40px, 12vw, 60px); } .info #m-task, .info #m-slow, .info #m-chip { visibility: hidden; }
 .m-sheet button { display: block; width: 100%; margin-top: 10px; }
 @media (orientation: landscape) and (max-height: 560px) {
   .m-sheet { top: 0; right: auto; width: min(46%, 460px); padding: 16px 28px 16px max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; background: linear-gradient(90deg, rgba(20, 22, 46, 0.94) 72%, transparent); }
@@ -571,7 +572,7 @@ button.pro-badge { border: 0; cursor: pointer; }
 }
 @media (max-width: 350px) { .m-board { font-size: 20px; } .m-board span { padding: 0 7px; } .m-board #m-min { font-size: 16px; } }
 @media (max-height: 700px) { #m-task b { font-size: 29px; } #m-task i { font-size: 15px; } #m-task { top: calc(62px + var(--m-t)); } .m-sheet p { margin-bottom: 8px; } }
-@media (max-height: 480px) { .m-sheet { padding-top: 24px; } .m-sheet h2 { font-size: 40px; } .m-sheet .m-line { font-size: 20px; } }
+@media (max-height: 480px) { .m-steps { gap: 5px; margin-bottom: 8px; } .m-steps li { font-size: 15px; line-height: 1.25; padding-right: 24px; } .m-sheet { padding-top: 14px; padding-bottom: 10px; } .m-infocard h2 { font-size: 34px; } .m-sheet button { margin-top: 6px; } .m-sheet h2 { font-size: 40px; } .m-sheet .m-line { font-size: 20px; } }
 @media (prefers-reduced-motion: reduce) { .sub, #over.bild .sheet, .jong-task.new, #m-slow.ready, .m-shout, .m-chip.ready, .m-flash.go, .m-flash.bad { animation: none; } }
 
 /* ---------- Startseite: Held, ein Hauptknopf, vier Kacheln ---------- */
@@ -816,8 +817,16 @@ button.pro-badge { border: 0; cursor: pointer; }
         <button id="m-go" class="btn-main" type="button">Anpfiff</button>
         <button id="m-back" class="btn-ghost" type="button">Zurück</button>
       </div>
+      <div id="m-info" class="m-sheet m-infocard" role="dialog" aria-labelledby="m-i-n" hidden>
+        <h2 id="m-i-n"></h2>
+        <ul id="m-i-ex" class="m-steps"></ul>
+        <button id="m-i-go" class="btn-main" type="button">Los</button>
+        <button id="m-i-off" class="btn-ghost" type="button">Infos nicht mehr zeigen</button>
+      </div>
       <div id="m-pause" class="m-sheet" role="dialog" aria-label="Pause" hidden>
         <h2>Pause</h2>
+        <p id="m-pause-n" class="m-day"></p>
+        <ul id="m-pause-ex" class="m-steps"></ul>
         <button id="m-resume" class="btn-main" type="button">Weiterspielen</button>
         <button id="m-quit" class="btn-ghost" type="button">Match beenden</button>
       </div>
@@ -1021,6 +1030,11 @@ button.pro-badge { border: 0; cursor: pointer; }
       <div class="set-row">
         <h3>Musik</h3>
         <div id="set-music" class="seg" role="group" aria-label="Musik"></div>
+      </div>
+      <div class="set-row">
+        <h3>Infos im Match</h3>
+        <p>Vor jeder neuen Aufgabe erklärt eine kurze Karte, was zu tun ist.</p>
+        <div id="set-info" class="seg" role="group" aria-label="Infos im Match"></div>
       </div>
       <div class="set-row">
         <h3>Zwei-Hand-Modus</h3>

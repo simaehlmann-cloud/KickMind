@@ -29,7 +29,7 @@ function demoSave(lang) {
     stats: { best: 63, games: 120, hits: 2900, tries: 3300 },
     owned: ["s_classic", "s_neon", "s_glitter", "b_classic", "b_comet", "b_neon", "k_plain", "k_stripes", "k_stars", "h_none", "h_pink", "a_none", "a_captain", "a_wrist", "t_around", "t_rainbow", "t_neck", "j_fist", "j_plane", "j_heart", "j_dance"],
     equip: { shoes: "s_neon", ball: "b_comet", kit: "k_stars", hair: "h_none", acc: "a_captain", trick: "t_rainbow", cheer: "j_plane" },
-    career, settings: { sound: false, lang, webFull: true, noBuy: false },
+    career, settings: { sound: false, info: false, lang, webFull: true, noBuy: false },
     daily: { date: "", count: 12 },
     trophies: Object.fromEntries(["streak10", "streak25", "streak50", "head10", "trick1", "tricks25", "md1", "clean5", "three10", "stars50", "stage0", "stage1", "stage2", "hl1", "hl3", "games", "daily1", "daily7", "buy1", "items10", "coins1k"].map(id => [id, "2026-11-20"])),
     cnt: { tricks: 80, clean: 9, games: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], venues: [0, 1, 2, 3] },
