@@ -71,7 +71,7 @@ const MATCH = { on: true };
     G.t = 0; G.clock = 0; G.look = 0; G.lookV = 0; G.seen = [false, false, false]; G.dwell = [0, 0, 0]; setSlow(false); G.rec = []; G.drag = null; G.shot = null; G.pass = null; G.free3 = null; G.result = null; G.lostTo = null; G.own = null; G.header = false;
     const k = us.findIndex((u) => u === G.mine); if (G.mine && k !== OWN) { [us[k], us[OWN]] = [us[OWN], us[k]]; } G.mine = us[OWN];
     for (const f of everyone()) { f.ring.visible = false; f.root.visible = true; } keeper.act = 'lauf'; B.net.visible = true;
-    B.trPos.length = 0; B.ct = 0.01; B.stepConf(0.02); B.netHit = { x: 0, y: 0, t: 9 }; B.stepNet(0); B.clearSpots(); hideMarks(); ui3.shout.hidden = true;
+    B.trPos.length = 0; B.ct = 0.01; B.stepConf(0.02); B.netHit = { x: 0, y: 0, t: 9 }; B.stepNet(0); B.clearSpots(); B.stepDust(9); hideMarks(); ui3.shout.hidden = true;
   }
   function score() { ui3.score.textContent = G.home + ':' + G.away; }
   /* Eine Szene ist vorbei: fürs Kopf-Profil merken, dann weiter */
@@ -95,6 +95,7 @@ const MATCH = { on: true };
   }
 
   /* ---------- Szenen vorbereiten ---------- */
+  const TAKT = { x: 1.45, z0: 30, end: 13 }; /* Doppelpass: Abstand zur Mitte, Start und Ende des Laufs */
   function oppGoal() { keeper.place(0, 0.9, 0); keeper.act = 'bereit'; }
   const SETUP = {
     A() {
@@ -108,9 +109,9 @@ const MATCH = { on: true };
       B.ball.position.set(-2.5, BALL_R, HOME.z + 17); phase('scan');
     },
     D() {
-      const z = 26.5, own = us[OWN]; own.place(-1.9, z, Math.PI); us[0].place(1.9, z - 0.6, Math.PI); us[1].place(-5.5, 20, Math.PI); us[2].place(5.8, 19, Math.PI);
-      opp[0].place(0, 20.5, 0); opp[1].place(0.4, 16.2, 0); opp[2].place(-0.6, 12.4, 0); opp[3].place(3, 31, Math.PI); oppGoal(); G.hero = own; own.ring.visible = true;
-      Object.assign(G, { hop: 0, hops: 6, hopT: -1.15, hopAt: 0, tapped: null, perfect: 0 }); B.ball.position.set(-1.9, BALL_R, z - 0.7); phase('takt');
+      const z = TAKT.z0, own = us[OWN]; own.place(-TAKT.x, z, Math.PI); us[0].place(TAKT.x, z - 0.6, Math.PI); us[1].place(-3.9, z - 7, Math.PI); us[2].place(4, z - 8, Math.PI);
+      opp[0].place(-0.5, 24, 0); opp[1].place(0.6, 19, 0); opp[2].place(-0.4, 14.5, 0); opp[3].place(2.6, z + 3.6, Math.PI); oppGoal(); G.hero = own;
+      Object.assign(G, { hop: 0, hops: 6, hopT: -1.15, hopAt: 0, tapped: null, perfect: 0, wound: 0, arc: 0 }); B.ball.position.set(-TAKT.x * 0.8, BALL_R, z - 0.7); phase('takt');
     },
     E() {
       const own = us[OWN]; own.place(0, 14.5, Math.PI); us[0].place(-5.6, 12, Math.PI); us[1].place(5.4, 12.2, Math.PI); us[2].place(16.5, 1, -Math.PI / 2);
@@ -175,13 +176,13 @@ const MATCH = { on: true };
   }
   function doPass(i, raw) {
     const to = i >= 0 ? G.lead[i] : raw, stop = blocker(to), d = Math.hypot(to.x - G.from.x, to.z - G.from.z); count(i >= 0 && !stop);
-    G.pass = { i, to, stop, d, T: d / PASS_V, t: -LAG, from: G.from }; us[3].yawT = Math.atan2(to.x - G.from.x, to.z - G.from.z); us[3].shoot(); phase('fly'); buzz(15);
+    for (const o of opp) o.tried = false; G.pass = { i, to, stop, d, T: d / PASS_V, t: -LAG, from: G.from }; us[3].yawT = Math.atan2(to.x - G.from.x, to.z - G.from.z); us[3].shoot(); phase('fly'); buzz(15);
   }
   function doShot(x, y) {
     const r = judge(x, y), h = G.hero, kx = keeperX(LAG); count(r === 'goal'); G.shot = { x, y, r, T: h.pos.z / SHOT_V, t: -LAG, kx, gt: G.gt, reach: reachOf() };
     h.yawT = Math.atan2(x - h.pos.x, -h.pos.z); h.shoot(); phase('shot'); buzz(25);
   }
-  function lose(text) { G.result = 'lost'; phase('after'); shout(_t(text), true); audio.tone(300, 170, 0.35, 0.08); buzz(130); for (const m of us) m.act = 'enttaeuscht'; }
+  function lose(text) { for (const k of [...us, ...opp]) { k.pep = k.stance = k.call = 0; k.look = null; k.root.visible = true; } G.result = 'lost'; phase('after'); shout(_t(text), true); audio.tone(300, 170, 0.35, 0.08); buzz(130); for (const m of us) m.act = 'enttaeuscht'; }
   function endShot() {
     const s = G.shot, b = B.ball.position, sg = Math.sign(s.x - s.kx) || 1; G.result = s.r; G.goalGt = G.gt; phase('after');
     if (s.r === 'goal') {
@@ -209,19 +210,19 @@ const MATCH = { on: true };
     if (p === 'replay') { replay(rt); return; }
     STEP[p](dt, rt); if (G.phase === 'aus') return;
     for (const k of everyone()) k.animate(dt);
-    B.stepNet(dt); B.stepConf(dt); B.stepTrail(p === 'fly' || p === 'shot' || p === 'flanke' || (p === 'kontra' && G.own && G.own.ft >= 0));
+    B.stepNet(dt); B.stepConf(dt); B.stepDust(dt); B.stepTrail(p === 'fly' || p === 'shot' || p === 'flanke' || (p === 'kontra' && G.own && G.own.ft >= 0), p === 'fly' || p === 'flanke');
     if (['run', 'shot', 'after'].includes(p) && G.kind !== 'T' && G.rec.length < 900) G.rec.push({ gt: G.gt, b: B.ball.position.toArray(), k: everyone().map((k) => k.snap()) });
     camera(rt); slowUi();
   }
   function stand(dt) { for (const k of everyone()) k.speed = 0; if (G.phase === 'ende') { if (G.home > G.away) B.hype.value = Math.max(B.hype.value, 0.6); if (G.t > 2.6) done(); } }
   /* Alle ohne besondere Aufgabe beim Angriff: Gegner halten ihre Linie, Mitspieler bieten sich an */
   function shape(dt, jog) {
-    for (let k = 0; k < 3; k++) { const q = defAt(k, 0), o = opp[k]; o.runTo(q.x, q.z, 9, dt, Math.atan2(us[3].pos.x - o.pos.x, us[3].pos.z - o.pos.z)); }
-    for (let i = 0; i < 3; i++) { const m = us[i]; m.runTo(m.pos.x, m.pos.z - 1, jog, dt, Math.atan2(us[3].pos.x - m.pos.x, us[3].pos.z - m.pos.z)); }
+    for (let k = 0; k < 3; k++) { const q = defAt(k, 0), o = opp[k]; o.runTo(q.x, q.z, 9, dt, Math.atan2(us[3].pos.x - o.pos.x, us[3].pos.z - o.pos.z)); o.stance = 1; o.pep = 1.6; }
+    for (let i = 0; i < 3; i++) { const m = us[i], w = Math.sin(G.clock * 1.7 + i * 2.1); m.pep = 2.4; m.call += ((w > 0.35 ? 1 : 0) - m.call) * (1 - Math.exp(-dt * 9)); m.runTo(m.pos.x, m.pos.z - 1, jog, dt, Math.atan2(us[3].pos.x - m.pos.x, us[3].pos.z - m.pos.z)); }
     keeper.runTo(keeperX(0) * 0.6, 0.9, 3, dt, 0);
   }
-  function dribble(h, dt) {
-    const b = B.ball.position, f = 0.62 + 0.14 * Math.sin(h.phase) * clamp(h.speed / 3, 0, 1), tx = h.pos.x + Math.sin(h.yaw) * f, tz = h.pos.z + Math.cos(h.yaw) * f, k = 1 - Math.exp(-dt * 14), ox = b.x, oz = b.z;
+  function dribble(h, dt, side) {
+    const b = B.ball.position, f = 0.62 + 0.14 * Math.sin(h.phase) * clamp(h.speed / 3, 0, 1), sd = side || 0, tx = h.pos.x + Math.sin(h.yaw) * f - Math.cos(h.yaw) * sd, tz = h.pos.z + Math.cos(h.yaw) * f + Math.sin(h.yaw) * sd, k = 1 - Math.exp(-dt * 14), ox = b.x, oz = b.z;
     b.x += (tx - b.x) * k; b.z += (tz - b.z) * k; b.y += (BALL_R - b.y) * k; spin(b.x - ox, b.z - oz);
   }
   const axis = new THREE.Vector3();
@@ -251,7 +252,7 @@ const MATCH = { on: true };
     t.hidden = !p.front; t.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`;
   }
   function pass(dt) {
-    const T = lv.press, h = us[3], o = opp[3]; h.runTo(h.pos.x, h.pos.z - 1, 0.55, dt, Math.PI); anchor(); shape(dt, 0.55); dribble(h, dt); bar(1 - G.t / T);
+    const T = lv.press, h = us[3], o = opp[3]; h.runTo(h.pos.x, h.pos.z - 1, 0.55, dt, Math.PI); anchor(); shape(dt, 0.55); h.pep = 2.6; dribble(h, dt, 0.42); bar(1 - G.t / T);
     const left = Math.max(0.05, T - G.t), d = Math.hypot(h.pos.x - o.pos.x, h.pos.z - o.pos.z); o.runTo(h.pos.x + G.side * 0.5, h.pos.z - 0.35, Math.max(0, d - 0.55) / left, dt);
     const c = (i) => (blocker(G.lead[i]) ? '#ff4d5e' : '#4fe08a');
     for (let i = 0; i < 3; i++) { const sel = G.drag && G.drag.sel === i; if (G.slow) { B.lane(i, h.pos, G.lead[i], c(i), sel ? 1 : 0.6); tag(i, true); } else { B.lane(i, sel ? h.pos : null, G.lead[i], '#ffffff', 0.9); tag(i, false); } }
@@ -260,20 +261,22 @@ const MATCH = { on: true };
   }
   function fly(dt) {
     const q = G.pass, b = B.ball.position; q.t += dt; shapeFly(dt);
-    if (q.t < 0) { dribble(us[3], dt); return; }
-    if (!q.go) { q.go = true; q.bx = b.x; q.bz = b.z; audio.kick(0.9); audio.crowdSwell(0.25, 1); }
+    if (q.t < 0) { dribble(us[3], dt, 0.42); return; }
+    if (!q.go) { q.go = true; q.bx = b.x; q.bz = b.z; B.puff(b.x, b.z, 7); audio.kick(0.9); audio.crowdSwell(0.25, 1); }
     const s = Math.min(1, q.t / q.T), ox = b.x, oz = b.z; b.x = lerp(q.bx, q.to.x, s); b.z = lerp(q.bz, q.to.z, s); b.y = BALL_R + 0.12 * Math.sin(Math.PI * s); spin(b.x - ox, b.z - oz);
-    if (q.stop && s >= q.stop.s) { G.lostTo = opp[q.stop.k]; audio.kick(0.4); lose('Abgefangen'); return; }
+    if (q.stop && s >= q.stop.s) { G.lostTo = opp[q.stop.k]; audio.kick(0.4); B.puff(b.x, b.z, 5); lose('Abgefangen'); return; }
     if (s >= 1) {
       if (q.i < 0) { G.free3 = V((q.to.x - q.from.x) / q.d * 9, 0, (q.to.z - q.from.z) / q.d * 9); lose('Fehlpass'); return; }
       G.hero = us[q.i]; startRun3(opp[2]);
     }
   }
-  function startRun3(chase) { us.forEach((m) => { m.ring.visible = m === G.hero; }); G.runZ = G.hero.pos.z; G.chase = chase; audio.kick(0.3); phase('run'); }
+  function startRun3(chase) { us.forEach((m) => { m.ring.visible = m === G.hero; }); G.runZ = G.hero.pos.z; G.chase = chase; for (const k of [...us, ...opp]) { k.pep = k.stance = k.call = 0; k.look = null; k.root.visible = true; } B.puff(B.ball.position.x, B.ball.position.z, 5); audio.kick(0.3); phase('run'); }
   function shapeFly(dt) {
-    for (let k = 0; k < 3; k++) { const q = defAt(k, 0), o = opp[k]; o.runTo(q.x, q.z, 9, dt, Math.atan2(us[3].pos.x - o.pos.x, us[3].pos.z - o.pos.z)); }
+    for (let k = 0; k < 3; k++) { const q = defAt(k, 0), o = opp[k]; o.runTo(q.x, q.z, 9, dt, Math.atan2(us[3].pos.x - o.pos.x, us[3].pos.z - o.pos.z)); const b = B.ball.position, near = Math.abs(b.x - o.pos.x);
+      if (G.pass.t > 0 && !o.tried && b.z - o.pos.z < 2.4 && b.z > o.pos.z && near < 2.4) { o.tried = true; o.reach(b.x, o.pos.z); } /* wer nah dran ist, streckt sich nach dem Ball */
+      o.root.visible = o.pos.distanceTo(B.camera.position) > 2.6; }
     us[3].speed *= Math.exp(-dt * 5); opp[3].runTo(us[3].pos.x + G.side, us[3].pos.z - 0.6, 3, dt); keeper.runTo(keeperX(0) * 0.6, 0.9, 3, dt, 0);
-    const q = G.pass, left = Math.max(0.02, q.T - q.t); for (let i = 0; i < 3; i++) { const m = us[i]; if (i === q.i) { const d = Math.hypot(q.to.x - m.pos.x, q.to.z - m.pos.z); m.runTo(q.to.x, q.to.z, d / left, dt, Math.PI); } else m.runTo(m.pos.x, m.pos.z - 1, 2.4, dt); }
+    const q = G.pass, left = Math.max(0.02, q.T - q.t); for (let i = 0; i < 3; i++) { const m = us[i]; if (i === q.i) { const d = Math.hypot(q.to.x - m.pos.x, q.to.z - m.pos.z); m.call = 0; m.look = left > 0.16 ? (m.pos.x > us[3].pos.x + 0.5 ? 1.1 : -1.1) : null; m.runTo(q.to.x, q.to.z, d / left, dt, Math.PI); } else m.runTo(m.pos.x, m.pos.z - 1, 2.4, dt); }
   }
   function runners(dt) { /* Nebenrollen beim Abschluss */
     const h = G.hero; for (const m of us) if (m !== h) m.runTo(clamp(m.pos.x * 1.02, -9, 9), Math.max(m === us[3] ? 17 : 9.5, h.pos.z - 0.5), 3, dt);
@@ -310,24 +313,35 @@ const MATCH = { on: true };
 
   /* ---------- Doppelpass: im Takt weiterleiten ---------- */
   function takt(dt) {
-    const own = us[OWN], mate = us[0], T = lv.beat, end = 13, z0 = 26.5, total = 1.15 + T * G.hops; G.hopT += dt;
-    const v = (z0 - end) / total; own.runTo(-1.9, end - 1, v, dt, Math.PI); mate.runTo(1.9, end - 1.6, v, dt, Math.PI); us[1].runTo(-5.5, 11, v * 0.8, dt); us[2].runTo(5.8, 11, v * 0.8, dt);
-    for (let k = 0; k < 3; k++) { const o = opp[k], past = o.pos.z > own.pos.z - 0.4; o.runTo(past ? o.pos.x : clamp(B.ball.position.x * 0.35, -0.7, 0.7), past ? own.pos.z + 1.4 : o.pos.z, past ? 2.4 : 1.6, dt, past ? Math.PI : Math.atan2(B.ball.position.x - o.pos.x, B.ball.position.z - o.pos.z)); }
-    opp[3].runTo(3, own.pos.z + 3.4, v + 0.5, dt); keeper.runTo(keeperX(0) * 0.5, 0.9, 3, dt, 0);
-    const who = (n) => (n % 2 ? mate : own), foot = (k) => ({ x: k.pos.x * 0.82, z: k.pos.z - 0.55 }), b = B.ball.position;
-    if (G.hop === 0) { /* eigener Anspielkick, danach zählt der Takt */
-      if (G.hopT < 0) { dribble(own, dt); return; }
-      G.hop = 1; G.hopT = 0; own.shoot(); audio.kick(0.6); G.fx = b.x; G.fz = b.z; G.tapped = null;
+    const own = us[OWN], mate = us[0], T = lv.beat, X = TAKT.x, total = 1.15 + T * G.hops, v = (TAKT.z0 - TAKT.end) / total, b = B.ball.position; G.hopT += dt;
+    own.runTo(-X, TAKT.end - 1, v, dt, Math.PI); mate.runTo(X, TAKT.end - 1.6, v, dt, Math.PI); us[1].runTo(-3.9, 9, v, dt, Math.PI); us[2].runTo(4, 9, v, dt, Math.PI); for (const m of us) m.pep = 4.6;
+    own.look = clamp((b.x - own.pos.x) * -0.5, -0.9, 0.9); mate.look = clamp((b.x - mate.pos.x) * -0.5, -0.9, 0.9);
+    /* Verteidiger: lauern, auf den Ballführenden zugehen, ins Leere grätschen, hinterherlaufen */
+    for (let k = 0; k < 3; k++) {
+      const o = opp[k], d = own.pos.z - o.pos.z, hold = G.hop > 0 ? (G.hop % 2 ? -1 : 1) : -1;
+      if (d > 1) { o.stance = 1; o.pep = 1.8; o.beaten = false; o.runTo(d < 4.5 ? hold * 0.55 : b.x * 0.35, o.pos.z + (d < 4.5 ? 0.6 : 0), d < 4.5 ? 2.6 : 1.4, dt, Math.atan2(b.x - o.pos.x, b.z - o.pos.z)); }
+      else { if (!o.beaten) { o.beaten = true; o.reach(b.x, b.z); B.puff(o.pos.x, o.pos.z, 6); o.stance = 0; } if (o.lunge < 0) { o.pep = 0; o.runTo(Math.sign(o.pos.x || 1) * 2.4, own.pos.z + 1, v * 0.6, dt, Math.PI); } }
+      if (d < 1) { o.root.visible = o.pos.distanceTo(B.camera.position) > 2.9;  }
     }
-    const to = who(G.hop), f = foot(to), s = clamp(G.hopT / T, 0, 1), ox = b.x, oz = b.z; b.x = lerp(G.fx, f.x, s); b.z = lerp(G.fz, f.z, s); b.y = BALL_R; spin(b.x - ox, b.z - oz);
+    opp[3].runTo(2.6, own.pos.z + 3.2, v + 0.4, dt); keeper.runTo(keeperX(0) * 0.5, 0.9, 3, dt, 0);
+    const who = (n) => (n % 2 ? mate : own), foot = (k) => ({ x: k.pos.x * 0.8, z: k.pos.z - 0.6 });
+    const next = (from) => { /* Pass spielen: flach, oder als kleiner Heber über ein ausgestrecktes Bein */
+      G.hop++; G.hopT = 0; G.fx = b.x; G.fz = b.z; G.arc = opp.some((o, i) => i < 3 && o.pos.z < from.pos.z + 0.6 && from.pos.z - o.pos.z < v * T + 1.2) ? 0.62 : 0.1; B.puff(b.x, b.z, 4);
+    };
+    if (G.hop === 0) { /* eigener Anspielkick, danach zählt der Takt */
+      if (G.hopT < 0) { dribble(own, dt, 0.3); if (G.hopT > -LAG && !G.wound) { G.wound = 1; own.shoot(); } return; }
+      audio.kick(0.6); G.tapped = null; next(own);
+    }
+    const to = who(G.hop), f = foot(to), s = clamp(G.hopT / T, 0, 1), ox = b.x, oz = b.z; b.x = lerp(G.fx, f.x, s); b.z = lerp(G.fz, f.z, s); b.y = BALL_R + 4 * s * (1 - s) * G.arc; spin(b.x - ox, b.z - oz);
     const last = G.hop === G.hops, late = G.hopT - T;
-    if (!last) { const r = Math.max(0.5, lerp(2.3, 0.5, G.hopT / T)); B.spot(0, f.x, f.z, 0.5, '#ffffff', 0.9); B.spot(1, f.x, f.z, r, Math.abs(late) < lv.tol * 0.45 ? '#4fe08a' : '#ffd23f', 1); } else B.clearSpots();
+    if (!last && late > -LAG && G.wound <= G.hop) { G.wound = G.hop + 1; to.shoot(); } /* rechtzeitig ausholen, damit der Fuß den Ball trifft */
+    if (!last) { const r = Math.max(0.42, lerp(1.25, 0.42, G.hopT / T)), hot = Math.abs(late) < lv.tol * 0.45; B.spot(0, f.x, f.z, 0.42, '#ffffff', 0.9); B.spot(1, f.x, f.z, r, hot ? '#4fe08a' : '#ffd23f', 1); } else B.clearSpots();
     if (last && s >= 1) { B.clearSpots(); count(true); if (G.perfect >= 3) charge(0.35); G.hero = own; startRun3(opp[1]); return; }
     if (!last && G.tapped != null) {
       const e = G.tapped; if (late < 0 && Math.abs(e) <= lv.tol) return; /* leicht zu früh getippt: Ball noch ankommen lassen */
       G.tapped = null; if (Math.abs(e) > lv.tol) { missBeat(to); return; }
       const top = Math.abs(e) < lv.tol * 0.45; count(true); if (top) { G.perfect++; charge(0.12); } audio.kick(top ? 1 : 0.5); audio.tone(top ? 880 : 620, top ? 1100 : 660, 0.1, 0.07); buzz(top ? 25 : 12); pop(to, top ? 'Perfekt' : 'Gut', top);
-      to.shoot(); G.hop++; G.hopT = 0; G.fx = b.x; G.fz = b.z;
+      if (late > 0.08) to.kick = 0.1; next(to);
     } else if (!last && late > lv.tol) missBeat(to);
   }
   function missBeat(k) { B.clearSpots(); count(false); G.free3 = V(-Math.sign(k.pos.x) * 2.5, 0.8, -4); lose(G.tapped === null && G.hopT > lv.beat ? 'Zu spät' : 'Zu früh'); }
@@ -451,9 +465,9 @@ const MATCH = { on: true };
     if (p === 'rival') { const s = calm ? 0.12 : Math.sin(B.time.value * 0.4) * 0.16; cp.set(Math.sin(s) * 4.1, 1.55, 14 + Math.cos(s) * 4.1); cl.set(0.05, 0.92, 14); hf = 25; k = 50; }
     else if (p === 'ende') { const s = calm ? 0 : Math.sin(G.t * 0.4) * 0.3; cp.set(Math.sin(s) * 8.5, 1.8, 15.4 + Math.cos(s) * 8.5); cl.set(0, 1, 15.4); hf = 28; k = 50; }
     else if (p === 'scan') { const dx = Math.sin(G.look), dz = -Math.cos(G.look); cp.set(h.pos.x - dx * 3.3 - dz * 0.62, 2.5, h.pos.z - dz * 3.3 + dx * 0.62); cl.set(h.pos.x + dx * 9, 0.9, h.pos.z + dz * 9); hf = 30; k = 22; }
-    else if (p === 'pass') { cp.set(us[3].pos.x * 0.6, 7.6, us[3].pos.z + 7.6); cl.set(0, 0, us[3].pos.z - 7.4); hf = 37; k = 4.5; }
-    else if (p === 'fly') { cp.set(b.x * 0.75, 5.4, b.z + 7.2); cl.set(b.x * 0.8, 0.6, b.z - 6); hf = 32; }
-    else if (p === 'takt') { const z = me().pos.z; cp.set(0, 5.2, z + 6.6); cl.set(0, 0, z - 4.2); hf = 34; k = 7; }
+    else if (p === 'pass') { cp.set(us[3].pos.x * 0.6, 5.3, us[3].pos.z + 5.4); cl.set(0, 0.2, us[3].pos.z - 7); hf = 35; k = 5; }
+    else if (p === 'fly') { const q = G.pass, s = smooth(0, q.T, q.t), z = lerp(q.from.z + 6, q.to.z + 6.4, s); cp.set(q.to.x * 0.95 * s, lerp(5.3, 3.3, s), z); cl.set(q.to.x * lerp(0.4, 0.85, s), 0.7, z - 12.5); hf = 33; k = 6; }
+    else if (p === 'takt') { const z = me().pos.z; cp.set(b.x * 0.12, 3.7, z + 5); cl.set(b.x * 0.12, 0.6, z - 4.2); hf = 40; k = 8; }
     else if (p === 'merken' || p === 'laufen') { cp.set(0, 11.4, 19.6); cl.set(0, 0, 6.6); hf = 37; k = 4; }
     else if (p === 'flanke') { const z = me().pos.z; cp.set(me().pos.x * 1.2, 4, z + 6.6); cl.set(me().pos.x * 0.6, 0.9, 1); hf = 32; k = 5; }
     else if (p === 'run' || p === 'shot') { const n = Math.hypot(h.pos.x, h.pos.z), z = p === 'shot' ? lerp(h.pos.z, b.z, 0.25) : h.pos.z; cp.set(h.pos.x + h.pos.x / n * 4.4, 2.55, z + 4.6); cl.set(p === 'shot' ? G.shot.x * 0.35 : h.pos.x * 0.12, 1.0, 0); hf = 28; k = 5.5; }
