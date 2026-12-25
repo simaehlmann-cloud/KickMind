@@ -27,51 +27,58 @@ Kopftraining für Fußballfans
 
 **Kurzbeschreibung** (nur Play Console)
 ```
-Mini-Spiele für Kopf und Reflexe, mit täglichem Kopftraining und Karriere
+Packende 3D-Matches, tägliches Kopftraining, Liga und Familien-Duell
 ```
 
 **Werbetext** (nur App Store Connect)
 ```
-Löse schnelle Mini-Spiele und halte so den Ball in der Luft. Tägliches Kopftraining mit Profil, Karriere bis ins Finale, Tricks und Jubel.
+Umschauen, passen, dribbeln, treffen: spiel ganze Matches mit Köpfchen. Dazu Liga, Familien-Duell und tägliches Kopftraining. Ohne Werbung, ohne Konto.
 ```
 
 **Schlüsselwörter** (nur App Store Connect)
 ```
-fußball,jonglieren,minispiele,gedächtnis,reaktion,konzentration,kopftraining,kinder,karriere
+fußball,elfmeter,freistoß,liga,duell,jonglieren,gedächtnis,reaktion,kopftraining,kinder
 ```
 
 **Beschreibung**
 ```
-Kopf trifft Ball: In KickMind hält dein Spieler den Ball so lange in der Luft, wie du kurze Mini-Spiele löst. Jeder Treffer ist ein Ballkontakt. Je schneller und genauer du bist, desto schöner wird der Kontakt: Fuß, Knie, Schulter oder Kopf. Fünfmal „Perfekt“ in Folge, und dein Spieler zeigt einen Trick.
+Kopf trifft Ball: In KickMind spielst du ganze Fußball-Matches in 3D, und jede Szene fordert dein Köpfchen. Schau dich um, merk dir, wer frei steht, spiel den Pass durch die Lücke und triff ins Eck. Im richtigen Moment löst du die Zeitlupe aus.
+
+MATCHES MIT KÖPFCHEN
+Angriff, Doppelpass im Takt, Ecke mit gemerktem Laufweg, Dribbling, Freistoß mit Effet und Paraden im eigenen Tor. Fünf Rivalen warten in fünf Kulissen, und jeder spielt anders: Toni Turbo greift früh an, Fiona Finte täuscht, Mauer-Mika hält fast alles, Bruno Blitz schießt hart, und Kira Krone hat noch nie verloren. Steht es im Pokal unentschieden, geht es ins Elfmeterschießen.
+
+LIGA UND FAMILIEN-DUELL
+Acht Teams, sieben Spieltage, Aufstieg und Abstieg: Schaffst du es bis in die Topliga? Im Familien-Duell spielen zwei nacheinander dieselben fünf Szenen, jeder mit eigener Schwierigkeit. Mit einem kurzen Code klappt das auch auf zwei Handys, ganz ohne Konto.
+
+JONGLIEREN MIT DENKAUFGABEN
+Halte den Ball mit Fuß, Knie und Kopf in der Luft und löse dabei Aufgaben wie „Bei geraden Zahlen köpfen“.
 
 23 MINI-SPIELE FÜR KOPF UND REFLEXE
-Zielschuss, Laufweg merken, Ball führen, Mitspieler finden, Nummern merken, Farbwechsel, Pass in die Lücke, Torwart lesen, Taktiktafel, Echo, Spieler verfolgen, Schiri-Pfiff, Flugbahn, Rundumblick, Regelwechsel, Anzeigetafel rechnen, Eins gegen Eins, Torwart-Reflex, Abseitsfalle, Freistoß, Doppelpass, Trikot-Paare und Dribbel-Parcours. Alles in kurzen Runden. Jedes Mini-Spiel kannst du im Kopf-Profil auch einzeln üben. Jede Erklärung bleibt stehen, bis du loslegst, und beim ersten Mal zeigt ein Beispiel, wie es geht.
-
-EINS GEGEN EINS UND TORWART-REFLEX
-Spiel von oben gegen den Computer: Steuere deinen Spieler mit dem Finger und schieß aufs Tor, gegen Kreisliga, Profiliga oder Weltklasse. Im Tor hältst du mit modernen Handschuhen Schüsse, die immer schneller werden und mit Effet kommen.
+Zielschuss, Laufweg merken, Nummern merken, Farbwechsel, Torwart lesen, Taktiktafel, Schiri-Pfiff, Rundumblick, Regelwechsel, Abseitsfalle, Trikot-Paare und mehr. Alles in kurzen Runden, und jedes Mini-Spiel kannst du einzeln üben. Eins gegen Eins spielst du gegen Kreisliga, Profiliga oder Weltklasse.
 
 KOPFTRAINING MIT PROFIL
-Jeden Tag ein Training aus sechs kurzen Übungen, etwa drei Minuten. Es übt sechs Fähigkeiten: Reaktion, Auge-Hand, Timing, Gedächtnis, Konzentration und Denken. Die Schwierigkeit passt sich jeder Fähigkeit einzeln an, und das Training setzt dort an, wo du noch am wenigsten geübt hast. Im Kopf-Profil siehst du deine Stufen als Netz, ihren Verlauf und einen Wochenrückblick. Wer jeden Tag trainiert, baut eine Serie auf. Für zwei Hände gibt es beim Zielschuss einen Zwei-Hand-Modus.
+Jeden Tag ein Training aus sechs kurzen Übungen, etwa drei Minuten. Es übt sechs Fähigkeiten: Reaktion, Auge-Hand, Timing, Gedächtnis, Konzentration und Denken. Die Schwierigkeit passt sich jeder Fähigkeit einzeln an. Ab Stufe 5 schaltet jede Fähigkeit einen Spielzug fürs Match frei, zum Beispiel den Lupfer. Im Kopf-Profil siehst du deine Stufen, ihren Verlauf und einen Wochenrückblick. Wer trainiert, baut eine Serie auf, und ein Ruhetag pro Woche ist erlaubt.
 
 KARRIERE VOM BOLZPLATZ INS FINALE
-Fünf Kulissen mit je acht Spieltagen und einem Pokalspiel: Bolzplatz, Sportplatz am Waldrand, Stadion unter Flutlicht, Nationalstadion im Regen und die Final-Arena mit Konfetti. Wind und Regen verändern die Mini-Spiele, und manchmal wartet ein Derby mit doppelten Münzen, ein Regenspiel oder eine Bonusrunde in der Nachspielzeit. Pro Spieltag gibt es bis zu drei Sterne, nach dem Pokalsieg eine Siegerfeier. Nach jedem Pokalspiel wartet ein Highlight: Torwandschießen, Lattenschießen, Slalom, Elfmeter schießen und Elfmeter halten.
+Fünf Kulissen mit je acht Spieltagen und einem Pokalspiel: Bolzplatz, Sportplatz am Waldrand, Stadion unter Flutlicht, Nationalstadion im Regen und die Final-Arena mit Konfetti. Manchmal wartet ein Derby mit doppelten Münzen oder ein Regenspiel. Pro Spieltag gibt es bis zu drei Sterne, nach dem Pokalsieg eine Siegerfeier. Nach jedem Pokalspiel wartet ein Highlight: Torwandschießen, Lattenschießen, Slalom, Elfmeter schießen und Elfmeter halten.
 
 DEIN SPIELER, DEINE KABINE
 Beim ersten Start gestaltest du deinen Spieler und siehst jede Änderung sofort: Name, Rückennummer, Spieler oder Spielerin, Frisur und Farben, als 3D-Figur oder Silhouette. Bis zu sechs Kinder spielen auf einem Gerät, jedes mit eigenem Spieler, eigener Karriere und eigenem Kopf-Profil. Mit erspielten Münzen holst du dir in der Kabine Schuhe, Bälle, Trikots, Haarfarben, Zubehör, Tricks und Jubel. Münzen gibt es nur durchs Spielen, nie für Geld.
 
 TAGES-CHALLENGE UND TROPHÄEN
-Jeden Tag gibt es eine neue Challenge mit vier Mini-Spielen und Extra-Münzen. Im Trophäenschrank warten 38 Trophäen, manche mit Belohnungen, die man nicht kaufen kann, und im Sammelalbum über 30 Sticker.
+Jeden Tag gibt es eine neue Challenge mit vier Mini-Spielen und Extra-Münzen. Im Trophäenschrank warten 43 Trophäen, manche mit Belohnungen, die man nicht kaufen kann, und im Sammelalbum über 30 Sticker.
 
 FAIR UND SICHER
 - Keine Werbung, kein Konto, kein Chat, kein Tracking
 - Funktioniert komplett offline
+- Musik und Ton lassen sich getrennt ausschalten
 - Käufe nur nach einer Rechenaufgabe für Erwachsene, im Elternbereich ganz abschaltbar
 - Elternbereich mit Pausen-Hinweis und Wochenrückblick, alles bleibt auf dem Gerät
 - Hilfen bei Farbschwäche: Muster auf Trikots, Zeichen auf Fahnen
 - Deutsch und Englisch
 
 GRATIS UND VOLLVERSION
-Gratis spielst du das tägliche Kopftraining, Bolzplatz und Waldrand mit allen Spieltagen und Highlights, die Kabine und den Trophäenschrank. Die Vollversion (einmaliger Kauf, kein Abo) öffnet Stadion, Nationalstadion und Final-Arena mit 24 weiteren Spieltagen und drei Highlights sowie die Tages-Challenge.
+Gratis spielst du das tägliche Kopftraining, Bolzplatz und Waldrand mit allen Spieltagen und Highlights, die Liga, das Familien-Duell, das Jonglieren und die Kabine. Die Vollversion (einmaliger Kauf, kein Abo) öffnet Stadion, Nationalstadion und Final-Arena mit 24 weiteren Spieltagen und drei Highlights sowie die Tages-Challenge.
 ```
 
 ---
@@ -90,51 +97,58 @@ Keep it up with your brain
 
 **Short description** (Play Console only)
 ```
-Quick mini-games for brain and reflexes, with daily brain training and career
+Exciting 3D matches, daily brain training, a league and family duels
 ```
 
 **Promotional text** (App Store Connect only)
 ```
-Solve quick mini-games to keep the ball in the air. Daily brain training with a profile, a career up to the final, tricks and celebrations.
+Look around, pass, dribble, score: play full matches with your brain. Plus a league, family duels and daily brain training. No ads, no account.
 ```
 
 **Keywords** (App Store Connect only)
 ```
-football,soccer,juggling,minigames,memory,reaction,focus,brain,training,kids,tricks,career
+football,soccer,penalty,freekick,league,duel,juggling,memory,reaction,brain,training,kids
 ```
 
 **Description**
 ```
-Brains meet ball: in KickMind your player keeps the ball in the air for as long as you solve short mini-games. Every hit is a touch of the ball. The faster and more accurate you are, the fancier the touch: foot, knee, shoulder or head. Hit "Perfect" five times in a row and your player shows a trick.
+Brains meet ball: in KickMind you play full football matches in 3D, and every scene challenges your brain. Look around, remember who is open, thread the pass through the gap and find the corner. Trigger slow motion at just the right moment.
+
+MATCHES FOR CLEVER PLAYERS
+Attacks, one-twos to the beat, corners with a run to remember, dribbling, curling free kicks and saves in your own goal. Five rivals are waiting at five venues, and each one plays differently: Toni Turbo presses early, Fiona Finte feints, Mauer-Mika saves almost everything, Bruno Blitz shoots hard, and Kira Krone has never lost. If a cup match ends in a draw, it goes to penalties.
+
+LEAGUE AND FAMILY DUEL
+Eight teams, seven matchdays, promotion and relegation: can you make it to the Top League? In the family duel two players take turns at the same five scenes, each with their own difficulty. A short code makes it work on two phones too, without any account.
+
+JUGGLING WITH BRAIN TASKS
+Keep the ball up with foot, knee and head while solving tasks like "Even numbers: head".
 
 23 MINI-GAMES FOR BRAIN AND REFLEXES
-Target shot, Remember the run, Dribble, Find teammates, Remember numbers, Colour switch, Pass into the gap, Read the keeper, Tactics board, Echo, Track the players, Referee's whistle, Flight path, All-round view, Rule switch, Scoreboard sums, One on one, Keeper reflex, Offside trap, Free kick, One-two, Shirt pairs and Dribble course. All in short rounds. You can also practise any mini-game on its own from your brain profile. Every explanation stays until you are ready, and the first time an example shows how it works.
-
-ONE ON ONE AND KEEPER REFLEX
-Play top-down against the computer: steer your player with your finger and shoot at goal, against a Sunday league, pro league or world class opponent. In goal, modern gloves stop shots that get faster and curl more and more.
+Target shot, Remember the run, Remember numbers, Colour switch, Read the keeper, Tactics board, Referee's whistle, All-round view, Rule switch, Offside trap, Shirt pairs and more. All in short rounds, and you can practise each one on its own. In One on one you face a Sunday league, pro league or world class opponent.
 
 BRAIN TRAINING WITH A PROFILE
-Every day a training of six short exercises, about three minutes. It practises six skills: reaction, hand-eye, timing, memory, concentration and thinking. The difficulty adapts to each skill on its own, and the training focuses on what you have practised least. Your brain profile shows your levels as a chart, their history and a weekly review. Train every day to build a streak. Target shot also has a two-hand mode.
+Every day a training of six short exercises, about three minutes. It practises six skills: reaction, hand-eye, timing, memory, concentration and thinking. The difficulty adapts to each skill on its own. From level 5 each skill unlocks a move for your matches, such as the chip shot. Your brain profile shows your levels, their history and a weekly review. Training builds a streak, and one rest day per week is allowed.
 
 A CAREER FROM THE STREET PITCH TO THE FINAL
-Five venues, each with eight matchdays and a cup match: the street pitch, a pitch at the forest edge, a floodlit stadium, the national stadium in the rain and the final arena with confetti. Wind and rain change the mini-games, and sometimes there's a derby with double coins, a rain match or a stoppage-time bonus round. Earn up to three stars per matchday, and celebrate every cup win. After every cup match a highlight is waiting: target wall, crossbar challenge, slalom, taking penalties and saving penalties.
+Five venues, each with eight matchdays and a cup match: the street pitch, a pitch at the forest edge, a floodlit stadium, the national stadium in the rain and the final arena with confetti. Sometimes there's a derby with double coins or a rain match. Earn up to three stars per matchday, and celebrate every cup win. After every cup match a highlight is waiting: target wall, crossbar challenge, slalom, taking penalties and saving penalties.
 
 YOUR PLAYER, YOUR LOCKER ROOM
 On first launch you design your player and see every change right away: name, shirt number, boy or girl, hairstyle and colours, as a 3D figure or a silhouette. Up to six kids can play on one device, each with their own player, career and brain profile. Spend the coins you earn in the locker room on boots, balls, kits, hair colours, accessories, tricks and celebrations. Coins can only be earned by playing, never bought.
 
 DAILY CHALLENGE AND TROPHIES
-Every day brings a new challenge with four mini-games and bonus coins. The trophy cabinet holds 38 trophies, some with rewards you cannot buy, and the sticker album has over 30 stickers.
+Every day brings a new challenge with four mini-games and bonus coins. The trophy cabinet holds 43 trophies, some with rewards you cannot buy, and the sticker album has over 30 stickers.
 
 FAIR AND SAFE
 - No ads, no account, no chat, no tracking
 - Works completely offline
+- Music and sound can be switched off separately
 - Purchases only after a maths question for adults, and can be switched off in the parent area
 - Parent area with break reminder and weekly review, everything stays on the device
 - Colour-blind friendly: patterns on shirts, symbols on flags
 - English and German
 
 FREE AND FULL VERSION
-Play the daily brain training, the street pitch and the forest edge with all matchdays and highlights, the locker room and the trophy cabinet for free. The full version (one-off purchase, no subscription) opens the stadium, the national stadium and the final arena with 24 more matchdays and three highlights, plus the Daily Challenge.
+Play the daily brain training, the street pitch and the forest edge with all matchdays and highlights, the league, the family duel, juggling and the locker room for free. The full version (one-off purchase, no subscription) opens the stadium, the national stadium and the final arena with 24 more matchdays and three highlights, plus the Daily Challenge.
 ```
 
 ---
@@ -167,7 +181,7 @@ Play the daily brain training, the street pitch and the forest edge with all mat
 | Prüfungs-Screenshot | `store-assets/review-paywall-de.png` (Vollversion-Bildschirm, nur für die Prüfung) |
 
 Gratis bleibt dauerhaft: das tägliche Kopftraining mit Kopf-Profil, Bolzplatz und Waldrand mit allen 16 Spieltagen und
-2 Highlights, freies Jonglieren dort, Kabine und Trophäenschrank. Vor jedem
+2 Highlights, Liga, Familien-Duell und Jonglieren, Kabine und Trophäenschrank. Vor jedem
 Kauf steht eine Rechenaufgabe; im Elternbereich lassen sich alle Kaufknöpfe
 ausblenden.
 
@@ -224,9 +238,9 @@ Im Ordner `store-assets/` (nicht Teil der App, erzeugt mit
 |---|---|---|
 | `icon-512.png` | Play Console: App-Symbol | 512 × 512 |
 | `feature-graphic.png` | Play Console: Vorstellungsgrafik (Pflicht) | 1024 × 500 |
-| `screens/phone69-<de/en>-1…7.png` | App Store Connect: iPhone 6,9″ | 1320 × 2868 |
-| `screens/ipad13-<de/en>-1…7.png` | App Store Connect: iPad 13″ (Pflicht für iPad) | 2064 × 2752 |
-| `screens/play-<de/en>-1…7.png` | Play Console: Smartphone | 1080 × 1920 |
+| `screens/phone69-<de/en>-1…8.png` | App Store Connect: iPhone 6,9″ | 1320 × 2868 |
+| `screens/ipad13-<de/en>-1…8.png` | App Store Connect: iPad 13″ (Pflicht für iPad) | 2064 × 2752 |
+| `screens/play-<de/en>-1…8.png` | Play Console: Smartphone | 1080 × 1920 |
 | `review-paywall-de.png` | Prüfungs-Screenshot des In-App-Kaufs | 1320 × 2868 |
 
 Reihenfolge der Bilder: 1 Startseite, 2 Mini-Spiel, 3 Karriere, 4 Kabine,

@@ -2,6 +2,7 @@
    Vorher im Repo-Ordner: python3 -m http.server 8765
    Dann:                  node smoketest.js
    Nur das 3D-Match:      NUR_MATCH=1 node smoketest.js
+   In vier Teilen:        TEILE=4 TEIL=0 node smoketest.js (dann TEIL=1, 2, 3)
    Prüft Start (Deutsch und Englisch), Anleitung, das Match in 3D, alle Mini-Spiele und
    Highlights, Spieltag gewinnen und verlieren, Tages-Challenge, Trophäen,
    Kabine, Vollversion in der App (gesperrt, Kaufseite, Elternfrage),
@@ -16,6 +17,10 @@ const APP = ROOT + "/www/index.html";
 const SHOTS = "smoketest-shots";
 let fehler = 0;
 const ok = (c, m) => { if (c) console.log("✓ " + m); else { fehler++; console.error("✗ " + m); } };
+
+/* TEIL=0 TEILE=4 node smoketest.js prüft nur jeden vierten Block, so laufen vier Teile nebeneinander */
+const TEILE = +process.env.TEILE || 1, TEIL = +process.env.TEIL || 0; let block = 0;
+const dran = () => block++ % TEILE === TEIL;
 
 const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Trikot-Paare", 22: "Dribbel-Parcours" };
 (async () => {
@@ -41,6 +46,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     ok(w <= 0, `${label}: kein waagerechtes Scrollen (${w}px)`);
   };
   const vis = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); return !!e && !e.hidden && e.getClientRects().length > 0; }, sel);
+  const sub = (page, name) => page.evaluate(n => { if (n) openPanel(n); else closePanel(); }, name);
   const txt = (page, sel) => page.evaluate(s => (document.querySelector(s) || {}).textContent || "", sel);
   /* Ganzen Spieltag über die Spiel-Schnittstelle gewinnen (jede Runde: Treffer, dann geschafft) */
   const winRun = page => page.evaluate(async () => {
@@ -82,7 +88,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
   }, [m, how, st]);
 
   /* ---------- Match in 3D am Bolzplatz ---------- */
-  {
+  if (dran()) {
     const { ctx, page } = await open();
     await page.waitForFunction(() => KM_MODELS.ready);
     await page.evaluate(() => { S.created = true; S.coins = 500; S.owned.push("b_street"); persist(); showScreen("start"); });
@@ -108,6 +114,9 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     await page.evaluate(() => { S.career.s0m1 = 1; for (const k of SKILL_IDS) S.skills[k].lvl = 0; });
     const corner = await play3d(page, 2, "win");
     ok(corner.seen.includes("merken") && corner.seen.includes("laufen") && corner.seen.includes("flanke") && corner.home >= 3, "Ecke: gemerkter Laufweg führt zum Abschluss");
+    const irr = await page.evaluate(() => { startRun({ mode: "match", st: 0, m: 0 }); MATCH.kickoff(); const g = MATCH.G; g.plan[1] = "E"; MATCH.scene(1); const bis = (f) => { let n = 0; while (!f() && n++ < 2000) MATCH.step(1 / 60); }, tip = (i) => { const q = MATCH.spots[i], p = MATCH.B.toScreen(q[0], 0, q[1]); MATCH.tapSpot(p.x, p.y); }, falsch = () => tip([0, 1, 2, 3, 4].find((i) => i !== g.path[g.step] && i !== g.path[g.step - 1])), r = [];
+      const los = () => { bis(() => g.phase === "laufen"); for (let i = 0; i < 20; i++) MATCH.step(1 / 60); }; los(); tip(g.path[0]); tip(g.path[0]); r.push(g.phase, g.step); falsch(); r.push(g.phase, g.step); los(); falsch(); r.push(g.phase, g.result); $("#m-quit").click(); return r.join(); });
+    ok(irr === "laufen,1,merken,0,after,lost", "Ecke: Doppeltippen zählt nicht, erster Irrtum zeigt die Reihenfolge noch einmal (" + irr + ")");
     const pz = await page.evaluate(() => { startRun({ mode: "match", st: 0, m: 0 }); MATCH.kickoff(); window.dispatchEvent(new Event("blur")); const a = MATCH.G.paused && !$("#m-pause").hidden, t = MATCH.G.t; MATCH.frame(1, 0); const still = MATCH.G.t === t; goBack(); const b = !MATCH.G.paused; goBack(); $("#m-quit").click(); return [a, still, b, G.state, !MATCH.active(), !!MATCH.B].join(); });
     ok(/^true,true,true,[a-z]+,true/.test(pz) && !(await vis(page, "#screen-match")), "Match pausiert beim App-Wechsel, Zurück setzt fort, Beenden führt hinaus (" + pz + ")");
     ok(await page.evaluate(() => { startRun({ mode: "match", st: 0, m: 0 }); MATCH.B.renderer.domElement.dispatchEvent(new Event("webglcontextlost", { cancelable: true })); return !MATCH.active() && !MATCH.on && !MATCH.B && (G.state === "intro" || !$("#coach").hidden); }), "Grafik fällt aus: der Spieltag läuft mit Mini-Spielen weiter");
@@ -115,8 +124,48 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
   }
   if (process.env.NUR_MATCH) { ok(errors.length === 0, "Keine Fehler in der Konsole " + errors.join(" | ")); await browser.close(); process.exit(fehler ? 1 : 0); }
 
+  /* ---------- Liga, Familien-Duell, Jonglieren ---------- */
+  if (dran()) {
+    const { ctx, page } = await open({ save: { tutorialDone: true, coins: 100, settings: { pauseMin: 0 } } });
+    await page.waitForFunction(() => KM_MODELS.ready); await page.evaluate(() => { window.requestAnimationFrame = () => 0; });
+    ok(await page.evaluate(() => { const seen = new Set(); for (let r = 0; r < 7; r++) { const p = LIGA.pairs(r).flat(); if (new Set(p).size !== 8) return false; seen.add(LIGA.foe(r)); } return seen.size === 7; }), "Liga: jeder spielt genau einmal gegen jeden");
+    /* Match bis zum Ende laufen lassen; how: 1 trifft, 0 tut nichts */
+    await page.evaluate(() => { window.bis = (how) => { MATCH.kickoff(); const M = MATCH, g = M.G; let n = 0; while (M.active() && n++ < 40000) {
+      if (how) {
+        if (g.phase === "scan") g.look = Math.sin(g.t * 1.6) * 0.6; if (g.phase === "pass" && g.t > 0.3 && !M.blocker(g.lead[g.freeMate])) M.doPass(g.freeMate);
+        if (g.phase === "takt" && g.hop > 0 && g.tapped == null && g.hopT >= M.lv.beat) g.tapped = 0;
+        if (g.phase === "laufen" && g.step < g.path.length && g.t > 0.4 + g.step * 0.5) { const q = M.spots[g.path[g.step]], p = M.B.toScreen(q[0], 0, q[1]); M.tapSpot(p.x, p.y); }
+        if (g.phase === "run" && g.t > 0.3) { const x = [-2.7, 2.7].find((v) => M.judge(v, 0.8) === "goal"); if (x) M.doShot(x, 0.8); }
+        if (g.phase === "dribbel") { const f = g.drib.foes[g.drib.next]; if (f && f.st === 1 && !f.fake && f.t > 0.1 && !f.done) { f.done = true; M.doDodge(-f.side); } }
+        if (g.phase === "frei" && g.t > 0.4) { let hit = null; for (const x of [-2.7, 2.7, -2.2, 2.2]) for (const y of [0.6, 1.3, 1.9]) for (const c of [0, -2, 2, -2.6, 2.6]) if (!hit && M.judge(x, y, c) === "goal") hit = [x, y, c]; if (hit) M.doShot(...hit); }
+        if (g.phase === "kontra" && g.own.ft >= 0 && !g.own.dive) M.doDive(-g.own.side * 60, 0);
+      }
+      if (g.phase === "replay") g.rt += 1; M.step(1 / 60); } return n < 40000; }; });
+    await sub(page, "mehr"); ok(await vis(page, "#liga-tab") && await page.evaluate(() => $("#liga-tab").children.length === 8), "Liga: Tabelle mit acht Teams");
+    const l1 = await page.evaluate(() => { LIGA.play(); const c = S.coins; bis(1); return { fin: !$("#fin").hidden, res: S.liga.res.length, plus: S.coins - c, sum: LIGA.table().reduce((a, t) => a + t.n, 0), gf: LIGA.table().reduce((a, t) => a + t.f - t.a, 0), stars: totalStars() }; });
+    ok(l1.fin && l1.res === 1 && l1.plus === 20 && l1.sum === 8 && l1.gf === 0 && l1.stars === 0, "Liga: Sieg zählt in der Tabelle, 20 Münzen, keine Karriere-Sterne " + JSON.stringify(l1));
+    const l2 = await page.evaluate(() => { for (let k = 0; k < 6; k++) { S.liga.res = S.liga.res.length < 6 ? [...S.liga.res, [5, 0]] : S.liga.res; } const d = S.liga.div; $("#fin").hidden = true; LIGA.play(); bis(1); return [d, S.liga.div, S.liga.res.length, S.liga.ups, !!S.trophies.liga_up, $("#fin-sub").textContent]; });
+    ok(l2.slice(0, 5).join() === "0,1,0,1,true", "Liga: Saisonende mit Aufstieg und neuer Saison (" + l2[5] + ")");
+    ok(await page.evaluate(() => { const d = JSON.parse(localStorage.getItem("kickmind.save")); return sanitize(d).liga.div === 1 && sanitize({ liga: { div: 9, res: "x" }, jong: null }).liga.div === 2; }), "Liga: Stand gespeichert, kaputte Daten abgefangen");
+    /* Duell: beide spielen dieselben Szenen */
+    const du = await page.evaluate(() => { $("#fin").hidden = true; S.liga.div = 0; back("mehr"); DUELL.sel.la = DUELL.sel.lb = 0; DUELL.start(); const p1 = MATCH.G.plan.join(""), n1 = $("#m-r-name").textContent; bis(1); const p2 = MATCH.G.plan.join(""), n2 = $("#m-r-name").textContent, on = MATCH.active(); bis(0); return { same: p1 === p2 && p1.length === 5, n1, n2, on, score: $("#fin-score").textContent, title: $("#fin-title").textContent, rows: $("#fin-body").querySelectorAll("li").length, w: S.duell.w, me: player.name }; });
+    ok(du.same && du.on && du.n1 === du.me && du.n2 === "Gast" && /^[45]:[0-2]$/.test(du.score) && du.rows === 5 && du.w === 1, "Familien-Duell: nacheinander dieselben fünf Szenen " + JSON.stringify(du));
+    ok(await page.evaluate(() => { for (let i = 0; i < 400; i++) { const s = 1 + (i * 41) % 16000, l = i % 3, p = i % 6, c = DUELL.encode(s, l, p), d = DUELL.decode(" " + c.toLowerCase()); if (!d || d.seed !== s || d.lvl !== l || d.pts !== p || c.length !== 5) return false; } let falsch = 0; for (let i = 0; i < 300; i++) if (DUELL.decode("ABCDE".split("").map((x, k) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[(i * 7 + k * k * 5 + k) % 32]).join(""))) falsch++; return falsch < 25; }), "Duell-Code: hin und zurück gleich, Tippfehler fallen auf");
+    const co = await page.evaluate(() => { $("#fin").hidden = true; DUELL.make(); bis(1); const code = $(".fin-code").textContent, a = +$("#fin-score").textContent; $("#fin-close").click(); $("#in-code").value = code; DUELL.accept(); const plan = MATCH.G.plan.join(""); bis(1); return { a, score: $("#fin-score").textContent, plan: plan === DUELL.plan(DUELL.decode(code).seed) }; });
+    ok(co.plan && co.score.endsWith(":" + co.a), "Duell mit Code: zweites Handy spielt dieselben Szenen und vergleicht " + JSON.stringify(co));
+    /* Jonglieren */
+    const jo = await page.evaluate(() => { $("#fin").hidden = true; JONG.open(); JONG.step(0.016); JONG.start(); const J = JONG.J, c0 = S.coins; let k = 0; while (J.n < 40 && k++ < 9000) { JONG.step(1 / 60); const M = JONG.M; if (!M || J.state !== "spiel" || M.v > 0) continue; const w = J.task ? J.task.want(J.n + 1, J.last)[0] : ["foot", "knee", "head"][J.n % 3]; if (Math.abs(M.p.y - JONG.stage.three.ch.contacts[w].y) < 0.1) JONG.tap(w); } const r = { n: J.n, lives: J.lives, tasks: J.tasks }; k = 0; while (J.state !== "ende" && k++ < 4000) JONG.step(1 / 60); return Object.assign(r, { end: J.state, best: S.jong.best, plus: S.coins - c0, sheet: !$("#j-sheet").hidden, tro: !!S.trophies.jong30 }); });
+    ok(jo.n === 40 && jo.lives === 3 && jo.tasks >= 3 && jo.end === "ende" && jo.best >= 40 && jo.plus > 0 && jo.sheet && jo.tro, "Jonglieren: 40 Kontakte mit Denkaufgaben, danach Ergebnis und Rekord " + JSON.stringify(jo));
+    ok(await page.evaluate(() => { const T = JONG.TASKS; return T.every((t) => { let l = null; for (let n = 1; n < 60; n++) { const w = t.want(n, l); if (!w.length || !w.every((p) => ["foot", "knee", "head"].includes(p))) return false; l = w[0]; } return true; }); }), "Denkaufgaben: jede ist bei jeder Zahl lösbar");
+    await page.evaluate(() => goBack()); ok(await vis(page, "#screen-start") && await page.evaluate(() => !JONG.active() && !JONG.stage && STAGE_LIST.length === 2), "Jonglieren: Zurück führt zur Startseite und gibt die Grafik frei");
+    /* Ruhetag */
+    const ruhe = await page.evaluate(() => { const d = (n) => todayStr(new Date(Date.now() - n * 864e5)); S.train = { date: d(2), streak: 5, best: 5, count: 5, rest: "" }; const a = liveStreak(); finishTraining(); const b = [S.train.streak, S.train.rest === todayStr()]; S.train = { date: d(2), streak: 5, best: 5, count: 5, rest: d(3) }; return [a, ...b, liveStreak()]; });
+    ok(ruhe.join() === "5,6,true,0", "Ruhetag: ein freier Tag je Woche hält die Serie, ein zweiter nicht (" + ruhe.join() + ")");
+    await ctx.close();
+  }
+
   /* ---------- App-Hülle: Sicherung außerhalb der WebView, Vibration auf dem iPhone ---------- */
-  {
+  if (dran()) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-DE" });
     await ctx.addInitScript(() => { /* nachgebaute Plugins; der App-Speicher überlebt das Leeren von localStorage (sessionStorage) */
       window.cordova = { platformId: "ios" }; window.haptik = [];
@@ -130,7 +179,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     await page.evaluate(() => { S.created = true; S.tutorialDone = true; S.player.name = "Rettich"; S.coins = 777; persist(); addProfile(); S.player.name = "Zweite"; S.created = true; persist(); });
     await page.waitForTimeout(1100);
     await page.evaluate(() => localStorage.clear());
-    await page.goto(APP); await page.waitForFunction(() => HAD_SAVE && safe.on, null, { timeout: 15000 }).catch(() => {}); // startet dabei einmal neu
+    await page.goto(APP); for (let i = 0; i < 20; i++) { if (await page.waitForFunction(() => typeof HAD_SAVE !== "undefined" && typeof safe !== "undefined" && HAD_SAVE && safe.on, null, { timeout: 15000 }).then(() => true, () => false)) break; await page.waitForTimeout(250); } // startet dabei einmal neu
     const back = await page.evaluate(() => ({ n: S.player.name, ids: PROF.ids.length, other: profileData("p1").coins, on: safe.on }));
     ok(back.n === "Zweite" && back.ids === 2 && back.other === 777 && back.on, "App: geleerter Speicher wird samt allen Spielern zurückgeholt");
     ok(await page.evaluate(() => { const alt = sessionStorage.getItem(SAFE_KEY); localStorage.clear(); safe.flush(); return sessionStorage.getItem(SAFE_KEY) === alt; }), "App: ein leerer Speicher überschreibt die Sicherung nicht");
@@ -139,7 +188,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
   }
 
   /* ---------- Erster Start, Anleitung ---------- */
-  {
+  if (dran()) {
     const { ctx, page } = await open();
     ok(await page.evaluate(() => LANG) === "de", "Deutsch bei deutschem Gerät");
     ok(await vis(page, "#screen-creator") && await vis(page, "#cr-welcome") && !(await vis(page, "#screen-start")), "Erster Start: zuerst den Spieler gestalten");
@@ -152,7 +201,9 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     await page.reload(); await page.waitForTimeout(500);
     ok(await vis(page, "#screen-start") && !(await vis(page, "#screen-creator")), "Beim zweiten Start kein Gestalten mehr");
     ok((await txt(page, "#btn-start")).includes("Anpfiff"), "Startseite: Anpfiff sichtbar");
-    ok(await vis(page, "#daily-card") && /Mini-Spiele/.test(await txt(page, "#daily-sub")), "Tages-Challenge auf der Startseite");
+    await sub(page, "training");
+    ok(await vis(page, "#daily-card") && /Mini-Spiele/.test(await txt(page, "#daily-sub")), "Tages-Challenge unter Kopftraining");
+    await page.click("#panel-back"); ok(!(await vis(page, "#panel")) && await vis(page, "#btn-start"), "Unterseite schließt wieder");
     await page.screenshot({ path: `${SHOTS}/01-start.png` });
     await noOverflow(page, "Startseite");
     /* Am Bolzplatz beginnt der erste Anpfiff mit dem Match in 3D (eigener Block weiter unten);
@@ -204,7 +255,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
   }
 
   /* ---------- Alle Mini-Spiele und Highlights laufen ---------- */
-  {
+  if (dran()) {
     const { ctx, page } = await open({ save: { tutorialDone: true } });
     ok(await vis(page, "#screen-start"), "Alter Spielstand: kein Gestalten beim Start");
     const res = await page.evaluate(async () => {
@@ -249,7 +300,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
   }
 
   /* ---------- Neue Mini-Spiele: mit gutem Spiel zu schaffen ---------- */
-  {
+  if (dran()) {
     const { ctx, page } = await open({ save: { tutorialDone: true } });
     const out = await page.evaluate(() => {
       const res = {};
@@ -378,16 +429,16 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
   }
 
   /* ---------- Mehrere Spieler auf einem Gerät ---------- */
-  {
+  if (dran()) {
     const { ctx, page } = await open({ save: { tutorialDone: true, coins: 500, player: { name: "Mia", number: 7 }, career: { s0m0: 3 }, full: true } });
     ok(await page.evaluate(() => PROF.ids.join() === "p1" && PROF.active === "p1" && player.name === "Mia" && S.coins === 500), "Alter Spielstand wird Spieler 1");
-    await page.click("#btn-profiles"); await page.waitForTimeout(150);
+    await sub(page, "kabine"); await page.click("#btn-profiles"); await page.waitForTimeout(150);
     ok(await vis(page, "#profiles") && await page.evaluate(() => $("#pf-list").children.length === 1), "Spielerliste öffnet sich");
     await page.click("#pf-add"); await page.waitForTimeout(400);
     ok(await vis(page, "#screen-creator") && await page.evaluate(() => PROF.ids.length === 2 && S.coins === 0 && !S.created && S.full), "Neuer Spieler: eigener Stand, Gestalten, Vollversion gilt mit");
     await page.fill("#in-name", "Ben"); await page.click("#cr-done"); await page.waitForTimeout(200);
     await page.evaluate(() => { S.coins = 42; persist(); });
-    await page.click("#btn-profiles"); await page.waitForTimeout(150);
+    await sub(page, "kabine"); await page.click("#btn-profiles"); await page.waitForTimeout(150);
     await page.screenshot({ path: `${SHOTS}/11-spieler.png` });
     await page.click('#pf-list .pf-item[data-id="p1"] .pf-pick'); await page.waitForTimeout(400);
     ok(await page.evaluate(() => player.name === "Mia" && S.coins === 500 && S.career.s0m0 === 3 && PROF.active === "p1") && (await txt(page, "#pc-name")) === "Mia", "Wechsel zurück: Mias Stand ist unverändert");
@@ -395,7 +446,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     ok(await page.evaluate(() => player.name === "Mia" && PROF.ids.length === 2), "Nach dem Neustart: richtiger Spieler aktiv");
     ok(await page.evaluate(() => profileData("p2").coins === 42 && profileData("p2").player.name === "Ben"), "Bens Stand bleibt gespeichert");
     await page.evaluate(() => { S.settings.noBuy = true; persist(); });
-    await page.click("#btn-profiles"); await page.waitForTimeout(150);
+    await sub(page, "kabine"); await page.click("#btn-profiles"); await page.waitForTimeout(150);
     await page.click('#pf-list .pf-item[data-id="p2"] .pf-pick'); await page.waitForTimeout(400);
     ok(await page.evaluate(() => player.name === "Ben" && S.settings.noBuy === true && S.full === true), "Elternbereich und Vollversion gelten für alle Spieler");
     for (let i = 0; i < 4; i++) await page.evaluate(() => { addProfile(); S.created = true; persist(); });
@@ -415,9 +466,10 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
   }
 
   /* ---------- Kopftraining, Kopf-Profil, Zwei-Hand-Modus ---------- */
-  {
+  if (dran()) {
     const { ctx, page } = await open({ save: { tutorialDone: true } });
-    ok(await vis(page, "#train-card") && /Übungen/.test(await txt(page, "#train-sub")) && /Fokus/.test(await txt(page, "#train-focus")), "Kopftraining auf der Startseite");
+    await sub(page, "training");
+    ok(await vis(page, "#train-card") && /Übungen/.test(await txt(page, "#train-sub")) && /Fokus/.test(await txt(page, "#train-focus")), "Kopftraining auf seiner Unterseite");
     await page.click("#btn-train"); await page.waitForTimeout(200);
     const plan = await page.evaluate(() => ({ mode: G.mode, n: G.match.rounds, games: G.match.games, rescue: ui.rescue.hidden, skills: G.match.games.map(g => GAMES[g].skill) }));
     ok(plan.mode === "training" && plan.n === 6 && new Set(plan.games).size === 6 && !plan.rescue, "Kopftraining: 6 verschiedene Übungen, drei Versuche je Übung");
@@ -456,7 +508,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
       S.hist = [{ d: d(9), s: [0, 0, 0, 0, 0, 0], rt: 520, rtn: 20 }, { d: d(2), s: [1, 1, 1, 1, 1, 1], rt: 450, rtn: 20 }, ...S.hist.filter(e => e.d === todayStr())];
       S.skills.reaktion.lvl = 3.4; histToday(); persist(); renderStart();
     });
-    await page.click("#btn-profile"); await page.waitForTimeout(200);
+    await sub(page, "training"); await page.click("#btn-profile"); await page.waitForTimeout(200);
     const prof = await page.evaluate(() => ({ vis: !$("#profile").hidden, items: $("#prof-list").children.length, radar: !!$("#prof-radar svg"), legend: !$("#prof-legend").hidden, week: $("#prof-week").textContent }));
     ok(prof.vis && prof.items === 6 && prof.radar && prof.legend, "Kopf-Profil: Netzdiagramm, 6 Fähigkeiten, Vergleich mit letzter Woche");
     ok(/Reaktion: 3 Stufen höher/.test(prof.week) && /% schneller/.test(prof.week), "Wochenrückblick: Stufen und Reaktionszeit " + prof.week.slice(0, 80));
@@ -473,18 +525,18 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     ok(two.on && two.line && two.balls >= 2, "Zwei-Hand-Modus: Mittellinie und Bälle paarweise");
     await ctx.close();
   }
-  {
+  if (dran()) {
     const { ctx, page } = await open({ locale: "en-GB", save: { tutorialDone: true, hist: [{ d: "2026-01-01", s: [1, 1, 1, 1, 1, 1], rt: 500, rtn: 5 }] } });
-    await page.click("#btn-profile"); await page.waitForTimeout(200);
+    await sub(page, "training"); await page.click("#btn-profile"); await page.waitForTimeout(200);
     const leftover = await page.evaluate(() => { const rx = /\b(und|nicht|Stufe|Tage|Fähigkeit\w*|Übung\w*|Kopf\w*)\b|[äöüß]/; const out = []; for (const sel of ["#train-card", "#profile"]) { const tw = document.createTreeWalker($(sel), NodeFilter.SHOW_TEXT); let n; while ((n = tw.nextNode())) { const t = n.data.trim(); if (t && rx.test(t)) out.push(t.slice(0, 50)); } } return out; });
     ok(!leftover.length, "Englisch: Kopftraining und Profil ohne deutsche Reste " + leftover.slice(0, 5).join(" | "));
     await ctx.close();
   }
 
   /* ---------- Tages-Challenge, Trophäen, Kabine ---------- */
-  {
+  if (dran()) {
     const { ctx, page } = await open({ save: { tutorialDone: true, coins: 5000 } });
-    await page.click("#btn-daily"); await page.waitForTimeout(200);
+    await sub(page, "training"); await page.click("#btn-daily"); await page.waitForTimeout(200);
     ok(await page.evaluate(() => G.daily && G.match.rounds === 4), "Tages-Challenge startet mit 4 Mini-Spielen");
     ok(await winRun(page) === "won", "Tages-Challenge geschafft");
     await page.waitForTimeout(2700);
@@ -496,11 +548,11 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     ok(await page.evaluate(() => { const a = dailyDef("2026-12-24"), b = dailyDef("2026-12-24"), c = dailyDef("2026-12-25"); return JSON.stringify(a) === JSON.stringify(b) && (a.st !== c.st || a.games.join() !== c.games.join()); }), "Tages-Challenge: gleicher Tag gleich, anderer Tag anders");
     void coins;
     await page.evaluate(() => { $("#btn-menu").click(); });
-    await page.click("#btn-trophies"); await page.waitForTimeout(150);
-    ok(/von 38 Trophäen/.test(await txt(page, "#tro-count")) && await page.evaluate(() => document.querySelectorAll("#tro-list li.on").length >= 2), "Trophäenschrank zeigt geschaffte Trophäen");
+    await sub(page, "kabine"); await page.click("#btn-trophies"); await page.waitForTimeout(150);
+    ok(/von 43 Trophäen/.test(await txt(page, "#tro-count")) && await page.evaluate(() => document.querySelectorAll("#tro-list li.on").length >= 2), "Trophäenschrank zeigt geschaffte Trophäen");
     await page.screenshot({ path: `${SHOTS}/03-trophaeen.png` });
     await page.click("#tro-close");
-    await page.click("#btn-shop"); await page.waitForTimeout(400);
+    await sub(page, "kabine"); await page.click("#btn-shop"); await page.waitForTimeout(400);
     await page.click('#shop-cats button[data-c="cheer"]');
     await page.click('.item[data-id="j_cup"]');
     ok(await page.isDisabled("#btn-buy") && /Trophäe/.test(await txt(page, "#btn-buy")), "Trophäen-Sache ist nicht kaufbar");
@@ -516,7 +568,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
   }
 
   /* ---------- In der App: Vollversion gesperrt, Kaufseite, Elternfrage ---------- */
-  {
+  if (dran()) {
     const career = {}; for (let st = 0; st < 2; st++) for (let m = 0; m < 8; m++) career[`s${st}m${m}`] = 3; career.s0h = 3; career.s1h = 3;
     const { ctx, page } = await open({ app: true, save: { tutorialDone: true, career } });
     ok(await page.evaluate(() => inApp() && !isFull() && proLocked(2) && !stageUnlocked(2) && stageUnlocked(1)), "App ohne Kauf: Stadien gesperrt, Waldrand offen");
@@ -537,7 +589,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     ok(await page.evaluate(() => S.full && stageUnlocked(2) && isFull()), "Nach dem Kauf sind die Stadien offen");
     await page.evaluate(() => closePaywall());
     await page.evaluate(() => { S.full = false; persist(); });
-    await page.click("#btn-settings");
+    await sub(page); await page.click("#btn-settings");
     ok(await page.evaluate(() => $("#set-webfull-row").hidden), "In der App kein Test-Schalter für die Vollversion");
     await page.click("#set-parent");
     const a = await page.evaluate(() => gateAns); await page.fill("#gate-in", String(a)); await page.click("#gate-ok");
@@ -557,10 +609,10 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
   }
 
   /* ---------- Spielstand-Code und Namen ---------- */
-  {
+  if (dran()) {
     const { ctx, page } = await open({ save: { tutorialDone: true, coins: 777, player: { name: "<img src=x onerror=alert(1)>" } } });
     ok(await page.evaluate(() => !/[<>]/.test(player.name)), "Spielername ohne spitze Klammern");
-    await page.click("#btn-settings"); await page.click("#set-export");
+    await sub(page); await page.click("#btn-settings"); await page.click("#set-export");
     const code = await page.evaluate(() => $("#set-code-out").value);
     ok(/^KM1-/.test(code), "Sicherungs-Code wird angezeigt");
     await page.click("#set-reset"); await page.click("#set-reset-yes");
@@ -604,9 +656,9 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     await ctx.close();
   }
   /* Sprache umschalten */
-  {
+  if (dran()) {
     const { ctx, page } = await open({ save: { tutorialDone: true } });
-    await page.click("#btn-settings"); await page.click('#set-lang button[data-v="en"]'); await page.waitForTimeout(800);
+    await sub(page); await page.click("#btn-settings"); await page.click('#set-lang button[data-v="en"]'); await page.waitForTimeout(800);
     ok(await page.evaluate(() => LANG === "en" && S.settings.lang === "en") && (await txt(page, "#btn-start")).includes("Kick-off"), "Sprache auf Englisch umgestellt und gespeichert");
     await ctx.close();
   }

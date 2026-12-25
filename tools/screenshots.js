@@ -1,7 +1,7 @@
 /* KickMind – Store-Bilder erzeugen (nicht Teil der App)
    Vorher im Repo-Ordner: python3 -m http.server 8765
    Dann:                  node tools/screenshots.js
-   Legt in store-assets/ ab: screens/<format>-<de|en>-1…7.png,
+   Legt in store-assets/ ab: screens/<format>-<de|en>-1…8.png,
    review-paywall-de.png und feature-graphic.png (Play-Vorstellungsgrafik).
    Die Bilder zeigen echte Bildschirme der App mit einem vorbereiteten
    Spielstand (Sterne, Münzen, Kabine), ohne Text darüber. */
@@ -42,7 +42,9 @@ function demoSave(lang) {
 (async () => {
   fs.mkdirSync(path.join(OUT, "screens"), { recursive: true });
   const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+  /* Ein Format allein: FORMAT=play node tools/screenshots.js */
   for (const [fmt, f] of Object.entries(FORMATS)) for (const lang of ["de", "en"]) {
+    if (process.env.FORMAT && !process.env.FORMAT.split(",").includes(fmt)) continue;
     const ctx = await browser.newContext({ viewport: { width: f.w, height: f.h }, deviceScaleFactor: f.s, locale: lang === "en" ? "en-GB" : "de-DE" });
     const page = await ctx.newPage();
     page.on("pageerror", e => console.error("Seitenfehler:", e.message));
@@ -50,35 +52,29 @@ function demoSave(lang) {
     await page.evaluate(s => { localStorage.clear(); localStorage.setItem("kickmind.save", JSON.stringify(s)); }, demoSave(lang));
     await page.goto(BASE); await page.waitForTimeout(1500);
     const shot = async (n) => { await page.waitForTimeout(500); await page.screenshot({ path: path.join(OUT, "screens", `${fmt}-${lang}-${n}.png`) }); };
+    /* Ab hier läuft die Uhr nur noch von Hand, so ist jedes Bild gleich */
+    await page.waitForFunction(() => KM_MODELS.ready);
+    await page.evaluate(() => { window.requestAnimationFrame = () => 0; S.jong = { best: 31, tasks: 6 };
+      window.lauf = (s) => { for (let k = 0; k < s * 60; k++) MATCH.step(1 / 60); MATCH.B.render(); };
+      window.szene = (st, k, m) => { startRun({ mode: "match", st, m: m || 3 }); MATCH.kickoff(); const g = MATCH.G; g.home = 2; g.away = 1; g.charge = 1; g.plan[1] = k; S.cnt.games = GAMES.map((x, i) => i); MATCH.scene(1); g.home = 2; g.away = 1; $("#m-score").textContent = "2:1"; }; });
     // 1 Startseite
-    await page.evaluate(() => { S.uiStage = 2; startStage.setVenue(2); renderStart(); document.querySelector("#screen-start").scrollTop = 0; });
-    await page.waitForTimeout(800); await shot(1);
-    // 2 Mini-Spiel im Nationalstadion
-    await page.evaluate(() => { startRun({ mode: "match", st: 3, m: 5 }); });
-    await page.waitForTimeout(300);
-    await page.evaluate(() => { beginPlay(); for (let i = 0; i < 9; i++) api.hit(0.95); });
-    await page.waitForTimeout(400);
-    await page.evaluate(() => { for (let i = 0; i < 40; i++) G.mg && G.mg.update(1 / 30); });
-    await shot(2);
-    // 3 Karriere
-    await page.evaluate(() => { G.state = "menu"; endMiniGame(); ui.over.hidden = true; renderStart(); showScreen("start"); S.uiStage = 3; startStage.setVenue(3); renderCareer(); });
-    await page.evaluate(() => { const c = document.querySelector("#stage-tabs"); if (c) c.closest(".card").scrollIntoView({ block: "start" }); });
-    await shot(3);
-    // 4 Kabine
-    await page.evaluate(() => { openShop(); });
-    await page.waitForTimeout(500);
-    await page.evaluate(() => { document.querySelector('#shop-cats button[data-c="ball"]').click(); document.querySelector('.item[data-id="b_comet"]').click(); });
-    await page.waitForTimeout(600); await shot(4);
-    // 5 Ergebnis mit Sternen
-    await page.evaluate(() => { closeShop(); startRun({ mode: "match", st: 3, m: 5 }); });
-    await page.evaluate(async () => { for (let r = 0; r < 8 && (G.state === "intro" || G.state === "play"); r++) { if (G.state === "intro") beginPlay(); for (let i = 0; i < 5 && G.state === "play"; i++) api.hit(0.95); if (G.state === "play") api.complete(); await new Promise(res => setTimeout(res, 40)); } });
-    await page.waitForTimeout(2800); await shot(5);
-    // 6 Kopf-Profil
-    await page.evaluate(() => { $("#btn-menu").click(); openProfile(); });
-    await shot(6);
-    // 7 Trophäen
-    await page.evaluate(() => { $("#prof-close").click(); openTrophies(); });
-    await shot(7);
+    await page.evaluate(() => { S.uiStage = 3; startStage.setVenue(3); renderStart(); for (let i = 0; i < 50; i++) startStage.update(1 / 60); startStage.draw(); }); await shot(1);
+    await page.evaluate(() => { for (const s of STAGES) for (const m of s.matches) S.career[m.id] = S.career[m.id] || 3; });
+    // 2 Freistoß in der Final-Arena, der Ball dreht sich um die Mauer
+    await page.evaluate(() => { szene(4, "F"); lauf(0.8); const g = MATCH.G; for (const x of [-2.6, 2.6, -2.2, 2.2]) for (const c of [-2.4, 2.4]) if (!g.gut && MATCH.judge(x, 1.5, c) === "goal") g.gut = [x, 1.5, c]; const [x, y, c] = g.gut || [2.2, 1.5, 2.4], q = MATCH.B.toScreen(x, y, 0); $("#m-slow").click(); g.drag = { id: 1, aim: true, ax: q.x, ay: q.y, bow: c / 3.4 * Math.max(120, MATCH.B.w * 0.32) }; lauf(0.05); }); await shot(2);
+    // 3 Der Rivale
+    await page.evaluate(() => { startRun({ mode: "match", st: 2, m: 4 }); lauf(0.3); }); await shot(3);
+    // 4 Pass durch die Lücke am Waldrand
+    await page.evaluate(() => { szene(1, "A"); lauf(4.8); }); await shot(4);
+    // 5 Dribbling im Regen
+    await page.evaluate(() => { szene(3, "X"); const g = MATCH.G; let n = 0; while (g.drib.foes[0].st === 0 && n++ < 600) MATCH.step(1 / 60); lauf(0.3); }); await shot(5);
+    // 6 Liga
+    await page.evaluate(() => { MATCH.close(); S.liga = { div: 1, seed: 4711, res: [[3, 1], [2, 2], [4, 1], [2, 0]], ups: 1, champ: 0 }; back("mehr"); }); await shot(6);
+    // 7 Jonglieren mit Denkaufgabe
+    await page.evaluate(() => { S.uiStage = 0; JONG.open(); JONG.step(0.016); JONG.start(); const J = JONG.J, R = JONG.stage.three.renderer, malen = R.render; R.render = () => {}; let k = 0; while (J.n < 13 && k++ < 6000) { JONG.step(1 / 60); const M = JONG.M; if (!M || M.v > 0) continue; const w = J.task ? J.task.want(J.n + 1, J.last)[0] : ["foot", "knee", "head"][J.n % 3]; if (Math.abs(M.p.y - JONG.stage.three.ch.contacts[w].y) < 0.08) JONG.tap(w); } for (let i = 0; i < 26; i++) { if (i === 25) R.render = malen; JONG.step(1 / 60); } }); await shot(7);
+    // 8 Kopf-Profil
+    await page.evaluate(() => { JONG.J.n = 0; JONG.close(); S.uiStage = 2; openPanel("training"); openProfile(); }); await shot(8);
+    await page.evaluate(() => { $("#prof-close").click(); });
     if (fmt === "phone69" && lang === "de") {
       /* Zahlschranke wie in der App (Store-Preis geladen), für den App-Review-Screenshot des Kaufs */
       await page.evaluate(() => { $("#trophies").hidden = true; S.full = false; S.settings.webFull = false; persist(); window.cordova = { platformId: "ios" }; iap.ready = true; iap.price = "0,99 €"; openPaywall(); document.activeElement.blur(); });
@@ -86,7 +82,7 @@ function demoSave(lang) {
       await page.screenshot({ path: path.join(OUT, "review-paywall-de.png") });
     }
     await ctx.close();
-    console.log(`${fmt} ${lang}: 7 Bilder`);
+    console.log(`${fmt} ${lang}: 8 Bilder`);
   }
   /* Vorstellungsgrafik 1024 × 500 */
   {

@@ -86,6 +86,11 @@ const RIVALS = [
     lines: ['Hundert Spiele, hundert Siege.', 'Du bist weit gekommen. Weiter geht es nicht.', 'Ich spiele Schach. Mit dem Ball.', 'Die Krone passt nur mir.', 'Man erzählt sich von dir. Zeig, dass es stimmt.', 'Endlich jemand, der mithalten kann.', 'Morgen ist das Finale. Schlaf gut.', 'Heute hebt nur ein Team den Pokal.'],
     lost: 'Die Krone gehört dir. Trag sie gut.', won: 'Komm wieder. Ich mag Gegner, die nicht aufgeben.' }
 ];
+/* Zwei weitere Teams, die nur in der Liga spielen */
+const LIGA_TEAMS = [
+  { name: 'Rudi Rakete', team: 'SV Kometen', num: 11, amp: 1.1, look: { hair: 'locken', skin: '#e0ac84', hairCol: '#c9682c', acc: { kind: 'none' } }, kit: '#2aa8b8', style: 'Rennt viel und trifft selten.', lines: ['Drei, zwei, eins, Anstoß!', 'Heute landen wir auf Platz eins.', 'Ich habe extra gefrühstückt.'] },
+  { name: 'Nora Nacht', team: 'Die Nachteulen', num: 6, feint: 1.2, amp: 1.05, gender: 'f', look: { hair: 'zoepfe', skin: '#8d5a35', hairCol: '#1f1613', acc: { kind: 'band', c: '#b49bff' } }, kit: '#5b4bb0', style: 'Wird mit jeder Minute wacher.', lines: ['Bei Flutlicht spielen wir am besten.', 'Müde? Ich doch nicht.', 'Eulen sehen jeden Fehlpass.'] }
+];
 /* Szenenfolge je Spieltag und Kulisse: A Angriff, D Doppelpass, E Ecke, T Tor halten,
    X Dribbling, F Freistoß. Ab dem Waldrand kommt je Kulisse etwas dazu. */
 const MATCH_PLAN = [
@@ -211,6 +216,11 @@ const TROPHIES = [
   { id: 'hl1', g: 'Highlights', name: 'Showtime', desc: 'Ein Highlight schaffen' },
   { id: 'hl_all', g: 'Highlights', name: 'Alleskönner', desc: 'Alle fünf Highlights schaffen' },
   { id: 'hl3', g: 'Highlights', name: 'Perfekte Show', desc: 'Ein Highlight mit 3 Sternen' },
+  { id: 'liga_up', g: 'Liga und Duell', name: 'Aufsteiger', desc: 'In der Liga aufsteigen' },
+  { id: 'liga_champ', g: 'Liga und Duell', name: 'Ligameister', desc: 'Die Topliga gewinnen' },
+  { id: 'duell1', g: 'Liga und Duell', name: 'Familienkönig', desc: 'Ein Duell gewinnen' },
+  { id: 'jong30', g: 'Jonglieren', name: 'Ballkünstler', desc: '30 Kontakte beim Jonglieren' },
+  { id: 'jongtask', g: 'Jonglieren', name: 'Kopf und Fuß', desc: '10 Denkaufgaben beim Jonglieren lösen' },
   { id: 'games', g: 'Mini-Spiele', name: 'Neugierig', desc: 'Alle 23 Mini-Spiele gespielt' },
   { id: 'train1', g: 'Kopftraining', name: 'Erste Einheit', desc: 'Ein Kopftraining abschließen' },
   { id: 'train7', g: 'Kopftraining', name: 'Wochenserie', desc: '7 Tage in Folge trainieren', reward: 'h_brain' },

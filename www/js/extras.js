@@ -54,6 +54,11 @@ function trophyCheck(id, ctx) {
     case 'hl1': return HIGHLIGHTS.some((h) => starsOf(h.id) > 0);
     case 'hl_all': return HIGHLIGHTS.every((h) => starsOf(h.id) > 0);
     case 'hl3': return HIGHLIGHTS.some((h) => starsOf(h.id) === 3);
+    case 'liga_up': return S.liga.ups > 0;
+    case 'liga_champ': return S.liga.champ > 0;
+    case 'duell1': return S.duell.w > 0;
+    case 'jong30': return S.jong.best >= 30;
+    case 'jongtask': return S.jong.tasks >= 10;
     case 'games': return S.cnt.games.length >= GAMES.length;
     case 'daily1': return S.daily.count >= 1;
     case 'daily7': return S.daily.count >= 7;
@@ -192,7 +197,9 @@ function addReactionTimes(list) {
 function finishTraining() {
   const d = todayStr(), first = S.train.date !== d;
   if (first) {
-    S.train.streak = S.train.date && dayDiff(S.train.date, d) === 1 ? S.train.streak + 1 : 1;
+    const gap = S.train.date ? dayDiff(S.train.date, d) : 99;
+    if (gap === 2 && restFree(d)) S.train.rest = d; // ein freier Ruhetag je Woche rettet die Serie
+    S.train.streak = gap === 1 || S.train.rest === d ? S.train.streak + 1 : 1;
     S.train.best = Math.max(S.train.best, S.train.streak); S.train.date = d;
   }
   S.train.count++;
@@ -216,12 +223,15 @@ function weekReview(src) {
   } else if (now) lines.push(_t('Reaktion beim Schiri-Pfiff: im Schnitt {a} ms', { a: Math.round(now) }));
   return { lines, ready };
 }
+/* Ruhetag: höchstens einer in sieben Tagen, dann läuft die Trainingsserie trotzdem weiter */
+const restFree = (d) => !S.train.rest || dayDiff(S.train.rest, d) >= 7;
+function liveStreak() { const d = todayStr(), gap = S.train.date ? dayDiff(S.train.date, d) : 99; return gap <= 1 || (gap === 2 && restFree(d)) ? S.train.streak : 0; }
 function renderTrainCard() {
   const box = $('#train-card'); if (!box) return;
   const done = S.train.date === todayStr(), need = skillsByNeed();
   $('#train-sub').textContent = _t('{n} Übungen · etwa 3 Minuten · {c} Münzen', { n: TRAIN_ROUNDS, c: TRAIN_COINS });
   $('#train-focus').textContent = _t('Heute im Fokus: {a} und {b}', { a: skillName(need[0]), b: skillName(need[1]) });
-  const st = S.train.date && dayDiff(S.train.date, todayStr()) <= 1 ? S.train.streak : 0;
+  const st = liveStreak();
   $('#train-state').textContent = done ? _t('Heute geschafft. Serie: {d} in Folge.', { d: daysTxt(st) }) : st ? _t('Serie: {d} in Folge. Trainiere heute, damit sie weiterläuft.', { d: daysTxt(st) }) : _t('Starte deine Serie: jeden Tag ein kurzes Training.');
   $('#btn-train').textContent = done ? _t('Nochmal') : _t('Los');
   box.classList.toggle('done', done);
@@ -267,7 +277,7 @@ function openProfile() {
         : `<button type="button" data-g="${g}" aria-label="${esc(_t('{g} üben', { g: _t(GAMES[g].name) }))}">${esc(_t(GAMES[g].name))}</button>`).join('')}</div></li>`;
   }).join('');
   $('#prof-week').innerHTML = wr.lines.length ? wr.lines.map((l) => `<li>${esc(l)}</li>`).join('') : `<li>${esc(wr.ready ? _t('Diese Woche keine neue Stufe. Mit dem Kopftraining geht es schneller voran.') : _t('Nach einer Woche siehst du hier, was sich verbessert hat.'))}</li>`;
-  const st = S.train.date && dayDiff(S.train.date, d) <= 1 ? S.train.streak : 0;
+  const st = liveStreak();
   $('#prof-stats').textContent = _t('Trainings: {a} · Serie: {b} · Beste Serie: {c}', { a: S.train.count, b: daysTxt(st), c: daysTxt(S.train.best) });
   $('#profile').hidden = false; $('#prof-close').focus({ preventScroll: true });
 }

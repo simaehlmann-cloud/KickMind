@@ -25,7 +25,7 @@ const visible = html => html.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/
 /* ---------- Dateien und Syntax ---------- */
 const index = R("www/index.html"), config = R("config.xml");
 const scripts = [...index.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]).filter(s => s !== "cordova.js");
-const ORDER = ["vendor/three.min.js", "vendor/gltf-loader.min.js", ...["models", "core", "i18n", "data", "state", "safe", "stage", "buehne", "match", "minigames", "highlights", "shop", "iap", "extras", "app"].map(f => `js/${f}.js`)];
+const ORDER = ["vendor/three.min.js", "vendor/gltf-loader.min.js", ...["models", "core", "klang", "i18n", "data", "state", "safe", "stage", "buehne", "match", "minigames", "highlights", "shop", "iap", "extras", "jonglieren", "liga", "app"].map(f => `js/${f}.js`)];
 const OWN = ORDER.filter(f => f.startsWith("js/"));
 ok(JSON.stringify(scripts) === JSON.stringify(ORDER), "index.html bindet die Skripte in falscher Reihenfolge ein: " + scripts.join(", "));
 ok(index.indexOf('<script src="cordova.js"></script>') > index.indexOf("js/app.js"), "cordova.js muss nach den App-Skripten stehen");
@@ -156,12 +156,12 @@ const sandbox = {
   performance: { now: () => Date.now() }, setTimeout: () => 0, clearTimeout: () => {},
   localStorage: { getItem: k => (k in memory ? memory[k] : null), setItem: (k, v) => { memory[k] = String(v); }, removeItem: k => { delete memory[k]; } },
   navigator: { language: "de-DE", languages: ["de-DE"], userAgent: "node" },
-  document: { documentElement: { lang: "" }, querySelector: () => null, createElement: () => ({}) }
+  document: { addEventListener: () => {}, documentElement: { lang: "" }, querySelector: () => null, createElement: () => ({}) }
 };
 sandbox.window = sandbox;
 vm.createContext(sandbox);
-for (const f of ["core", "i18n", "data", "state", "minigames"]) vm.runInContext(R(`www/js/${f}.js`), sandbox, { filename: f + ".js" });
-const K = vm.runInContext("({ EN, _t, tr: typeof tr === 'function' ? tr : null, LOOKS, HAIRSTYLES, SKILLS, SKILL_MAX, PART_LABEL, STAGES, HIGHLIGHTS, MD_TEMPLATES, RIVALS, MOVES, MATCH_PLAN, SCENE_GAME, SCENE_NAME, TIERS, SHOP_CATS, SHOP, ITEM, TROPHIES, DEFAULT_EQUIP, GAMES, GAME_COUNT, ARROWS, KICK_TIERS, defaultSave, sanitize, exportCode, importCode, getS: () => S, setLang: (l) => { LANG = l; } })", sandbox);
+for (const f of ["core", "klang", "i18n", "data", "state", "minigames"]) vm.runInContext(R(`www/js/${f}.js`), sandbox, { filename: f + ".js" });
+const K = vm.runInContext("({ EN, _t, tr: typeof tr === 'function' ? tr : null, LOOKS, HAIRSTYLES, SKILLS, SKILL_MAX, PART_LABEL, STAGES, HIGHLIGHTS, MD_TEMPLATES, RIVALS, LIGA_TEAMS, MOVES, MATCH_PLAN, SCENE_GAME, SCENE_NAME, TIERS, SHOP_CATS, SHOP, ITEM, TROPHIES, DEFAULT_EQUIP, GAMES, GAME_COUNT, ARROWS, KICK_TIERS, defaultSave, sanitize, exportCode, importCode, getS: () => S, setLang: (l) => { LANG = l; } })", sandbox);
 
 /* ---------- Spieldaten ---------- */
 ok(K.GAMES.length === 23 && K.GAME_COUNT === K.GAMES.length, `23 Mini-Spiele (GAME_COUNT ${K.GAME_COUNT}, GAMES ${K.GAMES.length})`);
@@ -196,7 +196,7 @@ for (const it of K.SHOP) {
 }
 for (const [slot, id] of Object.entries(K.DEFAULT_EQUIP)) ok(K.ITEM[id] && K.ITEM[id].cat === slot && K.ITEM[id].price === 0 && !K.ITEM[id].trophy, `Standard ${slot} (${id}) ist gratis und im Fach`);
 const tids = K.TROPHIES.map(x => x.id);
-ok(new Set(tids).size === tids.length && tids.length >= 30 && tids.length <= 40, `30–40 Trophäen mit eindeutiger ID (${tids.length})`);
+ok(new Set(tids).size === tids.length && tids.length >= 30 && tids.length <= 50, `30–50 Trophäen mit eindeutiger ID (${tids.length})`);
 for (const x of K.TROPHIES) if (x.reward) ok(K.ITEM[x.reward] && K.ITEM[x.reward].trophy === x.id, `Trophäe ${x.id}: Belohnung ${x.reward} fehlt oder ist kaufbar`);
 const extras = R("www/js/extras.js");
 for (const id of tids) ok(new RegExp(`case '${id}'`).test(extras), `Trophäe ${id} hat keine Prüfung in extras.js`);
@@ -244,6 +244,9 @@ for (const g of K.GAMES) { add(g.name); add(g.type); add(g.hint); (g.ex || []).f
 K.KICK_TIERS.forEach(t => add(t.name));
 for (const it of K.SHOP) { add(it.name); add(it.desc); }
 for (const x of K.TROPHIES) { add(x.g); add(x.name); add(x.desc); }
+for (const R of K.LIGA_TEAMS) { add(R.team); add(R.style); R.lines.forEach(add); }
+/* Auch Texte in Bedingungen: jedes deutsche Wort in _t(...) und die Denkaufgaben */
+for (const f of ['jonglieren', 'liga']) { const src = R(`www/js/${f}.js`); for (const m of src.matchAll(/_t\((?!')([^;]*?)\)/g)) for (const q of m[1].matchAll(/'([A-ZÄÖÜ][^'\\]+)'/g)) add(q[1]); for (const m of src.matchAll(/text: '([^']+)'/g)) add(m[1]); }
 for (const R of K.RIVALS) { add(R.team); add(R.style); add(R.lost); add(R.won); R.lines.forEach(add); R.titles.forEach(add); }
 Object.values(K.SCENE_NAME).forEach(add);
 ok(K.SKILLS.every(k => K.MOVES[k[0]]), 'Jede Fähigkeit schaltet einen Spielzug frei'); Object.values(K.MOVES).flat().forEach(add);
