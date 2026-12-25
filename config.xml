@@ -88,4 +88,9 @@
          www/js/iap.js). App Store Connect: „Nicht-Verbrauchsartikel“.
          Play Console: Einmalkauf. Preis 0,99 €. -->
     <plugin name="cordova-plugin-purchase" spec="^13.10.0" />
+    <!-- Sicherung des Spielstands außerhalb der WebView (www/js/safe.js): iOS darf den
+         WebView-Speicher leeren, wenn das Gerät voll ist. -->
+    <plugin name="cordova-plugin-nativestorage" spec="^2.3.2" />
+    <!-- Vibration auf dem iPhone (buzz() in www/js/core.js) -->
+    <plugin name="cordova-plugin-taptic-engine" spec="^2.2.0" />
 </widget>

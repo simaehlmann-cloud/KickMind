@@ -191,7 +191,7 @@ jobs:
             echo "::warning::UIRequiresFullScreen ist gesetzt – auf dem iPad ohne Split View."
           fi
 
-          for P in cordova-plugin-purchase cordova-plugin-statusbar; do
+          for P in cordova-plugin-purchase cordova-plugin-statusbar cordova-plugin-nativestorage cordova-plugin-taptic-engine; do
             cordova plugin ls | grep -q "^$P" && echo "Plugin $P installiert" || { echo "::error::Plugin $P fehlt."; FEHLER=1; }
           done
           if grep -q 'StoreKit.framework' "$PBX"; then

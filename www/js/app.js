@@ -33,8 +33,15 @@ function renderRescue() {
 }
 /* Zeit um, aber noch Versuche übrig: dasselbe Mini-Spiel startet neu */
 function retryRound() {
-  endMiniGame(); G.state = 'between';
-  setTimeout(() => { if (G.state === 'between') beginPlay(); }, 900);
+  endMiniGame(); between(beginPlay, 900);
+}
+/* Kurze Atempause zwischen zwei Mini-Spielen. Wird dabei pausiert (App-Wechsel),
+   läuft der Schritt erst nach „Weiter“. */
+let afterBetween = null;
+function between(fn, ms) {
+  G.state = 'between';
+  const step = { fn }; afterBetween = step;
+  setTimeout(() => { if (G.state === 'between' && afterBetween === step) { afterBetween = null; fn(); } }, ms);
 }
 function renderBest() {
   if (G.mode === 'match' || G.mode === 'training') { ui.best.textContent = `${Math.min(G.round + 1, G.match.rounds)}/${G.match.rounds}`; ui.best.classList.remove('beaten'); return; }
@@ -59,6 +66,7 @@ function bump() { ui.streak.classList.remove('bump'); void ui.streak.offsetWidth
 function showScreen(name) {
   if (name !== 'game') audio.crowdStop();
   ui.start.hidden = name !== 'start'; ui.game.hidden = name !== 'game'; ui.shop.hidden = name !== 'shop'; ui.creator.hidden = name !== 'creator';
+  document.body.classList.toggle('in-game', name === 'game');
   const st = name === 'start' ? startStage : name === 'game' ? gameStage : name === 'creator' ? creatorStage : shopStage;
   requestAnimationFrame(() => { if (st) st.resize(); }); // Leinwände messen 0, solange sie verborgen sind
 }
@@ -84,7 +92,7 @@ const api = {
   /* true: Rettung hat den Lauf gerettet, das Mini-Spiel läuft weiter */
   error(reason) {
     if (G.state !== 'play') return false;
-    if (G.bonus) { G.tries++; G.combo = 0; renderTrickBar(); bonusEnd(false); return false; }
+    if (G.bonus) { G.combo = 0; renderTrickBar(); /* zählt nicht für die Trefferquote */ bonusEnd(false); return false; }
     G.tries++; G.combo = 0; G.rErr++; G.errs++; G.lives--; renderTrickBar(); renderRescue();
     if (G.lives > 0) {
       gameStage.rescue();
@@ -287,7 +295,7 @@ function trainFail(reason) {
   G.streak = 0; renderBest(); ui.streak.textContent = '0';
   toast(_t('{r}. Weiter mit der nächsten Übung', { r: reason }), 'warn'); audio.tone(420, 260, 0.2, 0.12); buzz(60);
   endMiniGame();
-  if (G.round + 1 >= G.match.rounds) winTraining(); else { G.state = 'between'; setTimeout(() => { if (G.state === 'between') nextRound(); }, 700); }
+  if (G.round + 1 >= G.match.rounds) winTraining(); else between(nextRound, 700);
 }
 function winTraining() {
   endMiniGame();
@@ -456,13 +464,14 @@ function fillOver(res) {
 
 /* ---------- Pause ---------- */
 function pauseGame() {
-  if (G.state !== 'play' && G.state !== 'intro') return;
+  if (G.state !== 'play' && G.state !== 'intro' && G.state !== 'between') return;
   G.resumeTo = G.state; G.state = 'paused'; ui.pause.hidden = false; audio.crowdStop();
 }
 function resumeGame() {
   if (G.state !== 'paused') return;
   audio.unlock();
   ui.pause.hidden = true; G.state = G.resumeTo || 'play'; audio.crowdStart(STAGES[G.venue].crowd);
+  if (G.state === 'between' && afterBetween) between(afterBetween.fn, 500);
 }
 
 /* ---------- Eingaben im Spielfeld ---------- */

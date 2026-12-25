@@ -52,6 +52,29 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     return G.state;
   });
 
+  /* ---------- App-Hülle: Sicherung außerhalb der WebView, Vibration auf dem iPhone ---------- */
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-DE" });
+    await ctx.addInitScript(() => { /* nachgebaute Plugins; der App-Speicher überlebt das Leeren von localStorage (sessionStorage) */
+      window.cordova = { platformId: "ios" }; window.haptik = [];
+      window.TapticEngine = { impact: (o) => haptik.push(o.style), notification: (o) => haptik.push(o.type) };
+      window.NativeStorage = { putString: (k, v, ok) => { sessionStorage.setItem(k, v); setTimeout(() => ok(v), 5); }, getString: (k, ok) => { const v = sessionStorage.getItem(k); setTimeout(() => ok(v), 5); } };
+      window.addEventListener("load", () => setTimeout(() => document.dispatchEvent(new Event("deviceready")), 50));
+    });
+    const page = await ctx.newPage(); watch(page);
+    await page.goto(APP); await page.waitForFunction(() => safe.on && !!sessionStorage.getItem(SAFE_KEY), null, { timeout: 15000 });
+    ok(await page.evaluate(() => safe.on && !!sessionStorage.getItem(SAFE_KEY)), "App: erste Sicherung angelegt");
+    await page.evaluate(() => { S.created = true; S.tutorialDone = true; S.player.name = "Rettich"; S.coins = 777; persist(); addProfile(); S.player.name = "Zweite"; S.created = true; persist(); });
+    await page.waitForTimeout(1100);
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(APP); await page.waitForFunction(() => HAD_SAVE && safe.on, null, { timeout: 15000 }).catch(() => {}); // startet dabei einmal neu
+    const back = await page.evaluate(() => ({ n: S.player.name, ids: PROF.ids.length, other: profileData("p1").coins, on: safe.on }));
+    ok(back.n === "Zweite" && back.ids === 2 && back.other === 777 && back.on, "App: geleerter Speicher wird samt allen Spielern zurückgeholt");
+    ok(await page.evaluate(() => { const alt = sessionStorage.getItem(SAFE_KEY); localStorage.clear(); safe.flush(); return sessionStorage.getItem(SAFE_KEY) === alt; }), "App: ein leerer Speicher überschreibt die Sicherung nicht");
+    ok(await page.evaluate(() => { haptik.length = 0; buzz(25); buzz(60); buzz(140); buzz([40, 40, 80]); return haptik.join() === "light,medium,error,success"; }), "iPhone: Vibration läuft über die Taptic Engine");
+    await ctx.close();
+  }
+
   /* ---------- Erster Start, Anleitung ---------- */
   {
     const { ctx, page } = await open();
@@ -232,6 +255,32 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     });
     ok(ev.bonus && ev.wonAfterBonusFail, "Nachspielzeit: Bonusrunde nach dem Sieg, ein Fehler dort kostet den Sieg nicht");
     ok(ev.coach, "Trainer-Spruch auf der Auswertung");
+    const quote = await page.evaluate(() => {
+      startRun({ mode: "match", st: 0, m: 1 }); G.event = { kind: "stoppage" }; beginIntro();
+      for (let i = 0; i < G.match.rounds; i++) { beginPlay(); api.hit(0.9); api.complete(); }
+      const before = G.hits / G.tries; beginPlay(); api.error("x"); const after = G.hits / G.tries; $("#btn-menu").click(); return before === 1 && after === 1;
+    });
+    ok(quote, "Nachspielzeit: ein Fehler senkt die Trefferquote nicht");
+
+    /* App-Wechsel in der Atempause nach „Zeit um“: Pause, danach geht es weiter */
+    const gap = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((res) => setTimeout(res, ms)), r = [];
+      startRun({ mode: "match", st: 0, m: 1 }); G.event = null; beginIntro(); beginPlay(); api.timeout();
+      r.push(G.state); window.dispatchEvent(new Event("blur")); await wait(1200); r.push(G.state, !ui.pause.hidden);
+      resumeGame(); await wait(900); r.push(G.state, !!G.mg); $("#btn-menu").click(); return r;
+    });
+    ok(gap.join() === "between,paused,true,play,true", "App-Wechsel zwischen zwei Versuchen pausiert, „Weiter“ setzt fort (" + gap.join() + ")");
+
+    /* Meldungen liegen unter Ortsschild und Trick-Anzeige; der gekaufte Ball ist in den Mini-Spielen zu sehen */
+    const look = await page.evaluate(() => {
+      const eq = S.equip.ball; S.owned.push("b_street"); S.equip.ball = "b_street";
+      startRun({ mode: "training", practice: 2, tier: null }); beginPlay(); toast("Zeit um. Noch 2 Versuche", "warn");
+      const t = ui.toast.getBoundingClientRect(), hit = (s) => { const b = $(s).getBoundingClientRect(); return !(b.right < t.left || b.left > t.right || b.bottom <= t.top || b.top >= t.bottom); };
+      const r = { free: !hit("#venue-game") && !hit("#trick-bar"), ball: ui.play.innerHTML.includes(ITEM.b_street.base) };
+      $("#btn-menu").click(); S.equip.ball = eq; S.owned = S.owned.filter((x) => x !== "b_street"); return r;
+    });
+    ok(look.free, "Meldung verdeckt weder Ortsschild noch Trick-Anzeige");
+    ok(look.ball, "Ball aus der Kabine ist auch in den Mini-Spielen zu sehen");
     ok(ev.derby, "Derby: doppelte Münzen in der Abrechnung");
     ok(ev.sticker && ev.album, "Sammelalbum: Sticker werden vergeben und angezeigt");
 
