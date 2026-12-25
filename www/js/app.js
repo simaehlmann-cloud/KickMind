@@ -3,7 +3,7 @@
 'use strict';
 
 const ui = {
-  start: $('#screen-start'), game: $('#screen-game'), shop: $('#screen-shop'), creator: $('#screen-creator'), play: $('#play'),
+  start: $('#screen-start'), match: $('#screen-match'), game: $('#screen-game'), shop: $('#screen-shop'), creator: $('#screen-creator'), play: $('#play'),
   streak: $('#hud-streak'), streakLabel: $('#hud-streak-label'), best: $('#hud-best'), bestLabel: $('#hud-best-label'), rescue: $('#hud-rescue'),
   round: $('#mg-round'), name: $('#mg-name'), progress: $('#mg-progress'),
   timer: $('#timer'), fill: $('#timer-fill'), toast: $('#toast'),
@@ -64,10 +64,11 @@ function renderTrickBar() {
 function bump() { ui.streak.classList.remove('bump'); void ui.streak.offsetWidth; ui.streak.classList.add('bump'); }
 
 function showScreen(name) {
-  if (name !== 'game') audio.crowdStop();
+  if (name !== 'game' && name !== 'match') audio.crowdStop();
+  ui.match.hidden = name !== 'match'; if (name !== 'match' && name !== 'game') MATCH.close(); // Grafikspeicher erst außerhalb der Spieltage freigeben
   ui.start.hidden = name !== 'start'; ui.game.hidden = name !== 'game'; ui.shop.hidden = name !== 'shop'; ui.creator.hidden = name !== 'creator';
   document.body.classList.toggle('in-game', name === 'game');
-  const st = name === 'start' ? startStage : name === 'game' ? gameStage : name === 'creator' ? creatorStage : shopStage;
+  const st = name === 'start' ? startStage : name === 'game' ? gameStage : name === 'creator' ? creatorStage : name === 'shop' ? shopStage : null;
   requestAnimationFrame(() => { if (st) st.resize(); }); // Leinwände messen 0, solange sie verborgen sind
 }
 
@@ -180,11 +181,12 @@ function startRun(opts) {
   G.match = plan || daily || (opts.mode === 'match' ? STAGES[opts.st].matches[opts.m] : null);
   if (!S.cnt.venues.includes(G.venue)) S.cnt.venues.push(G.venue);
   G.hl = opts.mode === 'highlight' ? HIGHLIGHTS[opts.st] : null;
-  Object.assign(G, { state: 'intro', clock: 0, round: 0, streak: 0, lives: LIVES, errs: 0, hits: 0, tries: 0, cleared: 0, parts: {}, mg: null, hlScore: 0, hlTries: 0, combo: 0, tricks: 0, chantT: 0, rHits: 0, rErr: 0, rQ: 0, rts: [], log: [], event: null, bonus: false, bonusDone: false, bonusOk: false, stickers: [] });
+  Object.assign(G, { state: 'intro', clock: 0, round: 0, streak: 0, lives: LIVES, errs: 0, hits: 0, tries: 0, cleared: 0, parts: {}, mg: null, hlScore: 0, hlTries: 0, combo: 0, tricks: 0, chantT: 0, rHits: 0, rErr: 0, rQ: 0, rts: [], log: [], event: null, bonus: false, bonusDone: false, bonusOk: false, stickers: [], m3: null });
   G.event = rollEvent(opts, daily);
   const fx = STAGES[G.venue].fx;
   VENUE_MOD.tap = fx === 'rain' || (G.event && G.event.kind === 'rain') ? 0.88 : 1;
   ui.game.classList.toggle('ev-rain', !!G.event && G.event.kind === 'rain'); VENUE_MOD.wind = fx === 'leaves' ? 26 : 0;
+  if (opts.mode === 'match' && MATCH.fits(opts.st)) { openMatch(opts); return; }
   audio.crowdStart(STAGES[G.venue].crowd); renderTrickBar();
   ui.streak.textContent = '0';
   ui.streakLabel.textContent = G.mode === 'highlight' ? G.hl.unit : 'Serie';
@@ -198,6 +200,26 @@ function startRun(opts) {
   gameStage.reset();
   if (!S.tutorialDone && G.mode !== 'highlight') { G.state = 'coach'; openCoach(beginIntro); }
   else beginIntro();
+}
+/* ---------- Spieltag als Match in 3D (match.js) ---------- */
+function openMatch(opts) {
+  if (G.event && G.event.kind !== 'derby') G.event = null; // Regen und Bonusrunde gehören zu den Mini-Spielen
+  ui.game.classList.remove('ev-rain'); G.state = 'match'; G.m3 = null; ui.over.hidden = true; ui.pause.hidden = true;
+  showScreen('match');
+  MATCH.open({ st: opts.st, m: opts.m, derby: !!G.event, onDone: matchDone, onFail: () => { G.state = 'menu'; startRun(opts); } });
+}
+function matchDone(r) {
+  if (r.quit && !r.log.length) { $('#btn-menu').click(); return; } // vor der ersten Szene verlassen: kein Ergebnis
+  audio.crowdStop();
+  G.m3 = r; G.hits = r.hits; G.tries = r.tries; G.cleared = 0;
+  for (const x of r.log) { const k = skillResult(x.gi, G.match.lvl, x.ok, 0, 0.6, false); G.log.push(Object.assign({ gi: x.gi, ok: x.ok }, k)); if (x.ok) award('g' + x.gi); if (Math.floor(k.after) + 1 >= 5) award('k_' + k.k); }
+  G.state = r.won ? 'won' : 'over';
+  const crit = [r.won, r.won && !r.away, r.won && r.home - r.away >= 2], cup = r.won && G.match.pokal;
+  const res = settle({ won: r.won, stars: crit.filter(Boolean).length, crit, reason: r.quit ? 'Match beendet' : '' });
+  gameStage.setVenue(G.venue); showScreen('game'); gameStage.reset(); if (r.won) { gameStage.celebrate(figureOf(null).cheer.kind); audio.tone(523, 1046, 0.35, 0.14); }
+  fillOver(res);
+  const show = () => { if (G.state === 'won' || G.state === 'over') { hideCup(); ui.over.hidden = false; ($('#btn-next').hidden ? $('#btn-again') : $('#btn-next')).focus({ preventScroll: true }); } };
+  if (cup) { showCup(); setTimeout(show, 3000); } else show();
 }
 function curDef() {
   if (G.mode === 'highlight') return G.hl;
@@ -312,7 +334,13 @@ const STAR_BONUS = [10, 20, 30];
 function settle(res) {
   const lines = [];
   const prevBest = stats.best;
-  if (G.mode !== 'highlight') {
+  if (G.m3) {
+    const r = G.m3; stats.games++; stats.hits += G.hits; stats.tries += G.tries;
+    if (G.hits) lines.push(['Gute Aktionen', G.hits * 2]);
+    if (r.goals) lines.push([r.goals === 1 ? 'Tor' : 'Tore', r.goals * 10]);
+    if (r.saves) lines.push([r.saves === 1 ? 'Parade' : 'Paraden', r.saves * 8]);
+    if (r.won) lines.push(['Sieg', 25]);
+  } else if (G.mode !== 'highlight') {
     stats.games++; stats.hits += G.hits; stats.tries += G.tries;
     stats.best = Math.max(stats.best, G.streak);
     if (G.hits) lines.push(['Kontakte', G.hits]);
@@ -323,7 +351,7 @@ function settle(res) {
   S.cnt.tricks += G.tricks;
   addReactionTimes(G.rts); G.rts = [];
   if (res.training && !G.match.practice && finishTraining()) lines.push([_t('Kopftraining heute'), TRAIN_COINS]);
-  if (res.won && G.match && !G.training && !G.daily && G.errs === 0) S.cnt.clean++;
+  if (res.won && G.match && !G.training && !G.daily && (G.m3 ? !G.m3.away : G.errs === 0)) S.cnt.clean++;
   if (G.daily && res.won && !dailyDoneToday()) { S.daily = { date: todayStr(), count: S.daily.count + 1 }; lines.push([_t('Tages-Challenge'), DAILY_COINS]); }
   if (res.record) lines.push(['Neuer Rekord', 25]);
   if (res.won && G.bonusOk) { lines.push([_t('Nachspielzeit-Bonus'), 30]); award('e_stop'); }
@@ -417,7 +445,13 @@ function fillOver(res) {
   starsEl.hidden = !(match || hl);
   starsEl.querySelectorAll('i').forEach((i, k) => i.classList.toggle('on', k < res.stars));
   const crit = $('#over-crit');
-  if (match) {
+  if (G.m3) {
+    const r = G.m3;
+    $('#t-over').textContent = res.won ? 'Spieltag gewonnen' : r.home === r.away && !r.quit ? 'Unentschieden' : r.quit ? 'Match beendet' : 'Knapp verloren';
+    $('#over-reason').textContent = `${STAGES[G.venue].short} · Spieltag ${G.match.m + 1} · ` + _t('gegen {n}', { n: r.rival.name });
+    crit.innerHTML = [['Spiel gewonnen', res.crit[0]], ['Kein Gegentor', res.crit[1]], ['Mindestens 2 Tore Vorsprung', res.crit[2]]].map(([t, ok]) => `<li class="${ok ? 'ok' : ''}">${ok ? '★' : '☆'} ${esc(_t(t))}</li>`).join('');
+    crit.hidden = false;
+  } else if (match) {
     const q = G.match.quote, quote = G.tries ? G.hits / G.tries : 0;
     const items = [[`Alle ${G.match.rounds} Mini-Spiele geschafft`, res.won], [`Trefferquote ab ${Math.round(q * 100)} % (deine: ${G.tries ? Math.round(quote * 100) + ' %' : '–'})`, res.won && quote >= q], [_t('Höchstens 2 Fehler (deine: {n})', { n: G.errs }), res.won && G.errs <= 2]];
     crit.innerHTML = items.map(([t, ok]) => `<li class="${ok ? 'ok' : ''}">${ok ? '★' : '☆'} ${esc(t)}</li>`).join('');
@@ -431,10 +465,10 @@ function fillOver(res) {
     crit.innerHTML = G.hl.thr.map((x, k) => `<li class="${G.hlScore >= x ? 'ok' : ''}">${G.hlScore >= x ? '★' : '☆'} ${k + 1}. Stern: ${x} von ${G.hl.shots || G.hl.gates} ${esc(G.hl.unit)}</li>`).join('');
     crit.hidden = false;
   } else crit.hidden = true;
-  $('#over-streak').textContent = hl ? G.hlScore : G.streak;
-  $('#over-biglabel').textContent = hl ? `${G.hl.unit} von ${G.hl.shots || G.hl.gates}` : 'Kontakte in Serie';
+  $('#over-streak').textContent = G.m3 ? G.m3.home + ':' + G.m3.away : hl ? G.hlScore : G.streak;
+  $('#over-biglabel').textContent = G.m3 ? 'Endstand' : hl ? `${G.hl.unit} von ${G.hl.shots || G.hl.gates}` : 'Kontakte in Serie';
   $('#over-record').hidden = !res.record;
-  $('#over-stats').hidden = hl;
+  $('#over-stats').hidden = hl || !!G.m3;
   $('#over-rounds').textContent = G.cleared;
   $('#over-rate').textContent = G.tries ? Math.round((G.hits / G.tries) * 100) + ' %' : '–';
   $('#over-best').textContent = stats.best;
@@ -447,11 +481,12 @@ function fillOver(res) {
   let nx = '';
   if (res.trophies && res.trophies.length) nx = res.trophies.map((x) => '🏆 ' + _t(x.name)).join(' · ') + '. ';
   if (res.stickers && res.stickers.length) nx += _t('Neue Sticker im Album: {s}.', { s: res.stickers.map((id) => _t(STICKER[id].name)).join(', ') }) + ' ';
-  $('#over-coach').textContent = coachLine(res);
+  $('#over-coach').textContent = G.m3 ? G.m3.rival.name + ': ' + quote(res.won ? G.m3.rival.lost : G.m3.rival.won) : coachLine(res);
   if (res.newStage >= 0) nx += `Neue Kulisse freigeschaltet: ${STAGES[res.newStage].name}!`;
   else if (G.daily && res.won) nx += _t('Morgen wartet eine neue Tages-Challenge.');
   else if (trn && G.match.practice) nx += _t('Mehr Mini-Spiele zum Üben findest du im Kopf-Profil.');
   else if (trn) nx += S.train.date === todayStr() ? _t('Serie: {d} in Folge. Dein Kopf-Profil findest du auf der Startseite.', { d: daysTxt(S.train.streak) }) : '';
+  else if (G.m3 && !res.won) nx += _t('Für den nächsten Spieltag brauchst du einen Sieg.');
   else if (match && !res.won) nx += `Du hast ${G.round} von ${G.match.rounds} Mini-Spielen geschafft.`;
   else if (!match && !hl) { const n = STAGES.find((s, i) => !starUnlocked(i)); nx += n ? `Nächste Kulisse: ${n.name} ab ${n.need} Sternen. Du hast ${totalStars()}.` : 'Alle Kulissen sind offen.'; }
   $('#over-next').textContent = nx;
@@ -464,6 +499,7 @@ function fillOver(res) {
 
 /* ---------- Pause ---------- */
 function pauseGame() {
+  if (G.state === 'match') { MATCH.pause(true); return; }
   if (G.state !== 'play' && G.state !== 'intro' && G.state !== 'between') return;
   G.resumeTo = G.state; G.state = 'paused'; ui.pause.hidden = false; audio.crowdStop();
 }
@@ -518,6 +554,7 @@ function goBack() {
   if (!ui.settings.hidden) { closeSettings(); return true; }
   if (!ui.shop.hidden) { closeShop(); return true; }
   if (!ui.creator.hidden) { closeCreator(); return true; }
+  if (!ui.match.hidden) { MATCH.back(); return true; }
   if (!ui.game.hidden) {
     if (G.state === 'play' || G.state === 'intro') { pauseGame(); return true; }
     if (G.state === 'paused') { resumeGame(); return true; }
@@ -544,7 +581,7 @@ const COACH = [
   { icon: '1', title: 'Mini-Spiele lösen', text: 'Jede Runde ist ein kurzes Mini-Spiel auf Zeit. Jeder Treffer ist ein Ballkontakt für deinen Spieler, und deine Serie wächst.' },
   { icon: '»', title: 'Schnell = schöner Trick', text: 'Triffst du schnell und genau, gibt es Kopf oder Schulter. Knappe Treffer landen nur auf dem Fuß. Fünfmal „Perfekt“ in Folge, und dein Spieler zeigt einen Trick (Punkte oben rechts im Bild).' },
   { icon: '!', title: 'Ball nicht fallen lassen', text: 'Ein Fehler oder abgelaufene Zeit kostet einen Versuch. Jedes Mini-Spiel hat drei Versuche (grüne Punkte oben rechts). Erst wenn alle weg sind, fällt der Ball.' },
-  { icon: '★', title: 'Sterne und Münzen', text: 'Ein Spieltag besteht aus mehreren Mini-Spielen. Schaffst du alle, gibt es einen Stern, dazu je einen für hohe Trefferquote und für höchstens 2 Fehler im ganzen Spieltag. Für jeden Kontakt gibt es Münzen, in der Kabine kaufst du davon Schuhe, Bälle und mehr.' },
+  { icon: '★', title: 'Sterne und Münzen', text: 'Am Bolzplatz spielst du ganze Matches gegen Toni Turbo: Sterne gibt es für den Sieg, ohne Gegentor und für 2 Tore Vorsprung. In den anderen Kulissen zählen alle Mini-Spiele geschafft, eine hohe Trefferquote und höchstens 2 Fehler. Mit den Münzen kaufst du in der Kabine Schuhe, Bälle und mehr.' },
   { icon: '🧠', title: 'Kopftraining und Profil', text: 'Das Kopftraining übt jeden Tag in drei Minuten deine schwächsten Fähigkeiten: Reaktion, Auge-Hand, Timing, Gedächtnis, Konzentration und Denken. Die Übungen werden mit dir schwerer. Im Kopf-Profil siehst du deine Stufen und was sich in der Woche verbessert hat.' },
   { icon: '🏆', title: 'Tages-Challenge und Trophäen', text: 'Jeden Tag wartet eine neue Tages-Challenge mit Extra-Münzen. Im Trophäenschrank (Pokal oben) siehst du, was du schon geschafft hast. Manche Trophäen bringen Sachen, die man nicht kaufen kann.' }
 ];
@@ -593,7 +630,7 @@ function renderCareer() {
   const rows = s.matches.map((m) => {
     const open = matchUnlocked(sel, m.m), st = starsOf(m.id), isNext = sug && sug.mode === 'match' && sug.m === m.m;
     const stars = `<span class="stars" aria-label="${st} von 3 Sternen">${[0, 1, 2].map((k) => `<i class="${k < st ? 'on' : ''}"></i>`).join('')}</span>`;
-    return `<li><button type="button" class="md${isNext ? ' next' : ''}${m.pokal ? ' pokal' : ''}" data-m="${m.m}"${open ? '' : ' disabled'}><span class="num">${m.pokal ? 'P' : m.m + 1}</span><span class="t">${esc(m.title)}<span class="g">${m.games.map((g) => esc(_t(GAMES[g].name))).join(' · ')}</span></span>${open ? stars : '<span class="lock">gesperrt</span>'}</button></li>`;
+    return `<li><button type="button" class="md${isNext ? ' next' : ''}${m.pokal ? ' pokal' : ''}" data-m="${m.m}"${open ? '' : ' disabled'}><span class="num">${m.pokal ? 'P' : m.m + 1}</span><span class="t">${esc(MATCH.fits(sel) ? _t(RIVALS[sel].titles[m.m]) : m.title)}<span class="g">${(MATCH.fits(sel) ? [...new Set(MATCH_PLAN[m.m])].map((k) => esc(_t(SCENE_NAME[k]))) : m.games.map((g) => esc(_t(GAMES[g].name)))).join(' · ')}</span></span>${open ? stars : '<span class="lock">gesperrt</span>'}</button></li>`;
   });
   const h = HIGHLIGHTS[sel], hOpen = highlightUnlocked(sel), hs = starsOf(h.id), hNext = sug && sug.mode === 'highlight';
   rows.push(`<li><button type="button" class="md hl${hNext ? ' next' : ''}" data-h="1"${hOpen ? '' : ' disabled'}><span class="num">H</span><span class="t">Highlight: ${esc(h.name)}<span class="g">${hOpen ? 'Bonus-Spiel nach dem Pokal' : 'Öffnet nach dem Pokalspiel'}</span></span>${hOpen ? `<span class="stars" aria-label="${hs} von 3 Sternen">${[0, 1, 2].map((k) => `<i class="${k < hs ? 'on' : ''}"></i>`).join('')}</span>` : '<span class="lock">gesperrt</span>'}</button></li>`);
@@ -837,9 +874,10 @@ $('#set-reset-yes').addEventListener('click', () => {
 /* ================= Hauptschleife ================= */
 let lastT = performance.now();
 function frame(now) {
-  const dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000)); lastT = now;
+  const ms = now - lastT, dt = Math.min(0.05, Math.max(0, ms / 1000)); lastT = now;
   try {
-    if (!ui.start.hidden) { startStage.update(dt); startStage.draw(); }
+    if (!ui.match.hidden) { if (MATCH.active() && !MATCH.G.paused) tickPlayClock(dt); MATCH.frame(dt, ms); }
+    else if (!ui.start.hidden) { startStage.update(dt); startStage.draw(); }
     else if (!ui.shop.hidden) { if (shopStage) { shopStage.update(dt); shopStage.draw(); } }
     else if (!ui.creator.hidden) { if (creatorStage) { creatorStage.update(dt); creatorStage.draw(); } }
     else {
