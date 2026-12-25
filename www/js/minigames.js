@@ -1220,7 +1220,7 @@ function OffsideGame(area, lvl, api) {
     update(dt) {
       if (done) return;
       t += dt; phaseT += dt; if (fl.t > 0) fl.t -= dt;
-      if (phase === 'run' && phaseT >= 0.75) { phase = 'freeze'; phaseT = 0; freezeAt = t; audio.tone(2100, 1900, 0.18, 0.05); }
+      if (phase === 'run' && phaseT >= 0.75) { phase = 'freeze'; phaseT = 0; freezeAt = t; audio.whistle('short'); }
       else if (phase === 'freeze' && phaseT >= win) { phase = 'show'; phaseT = 0; pick = null; fl.t = 0.7; fl.ok = false; total++; if (!api.error(_t('Zu langsam'))) return; }
       else if (phase === 'show' && phaseT >= 1.1) scene();
       if (done) return;

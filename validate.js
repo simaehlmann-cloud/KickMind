@@ -161,7 +161,7 @@ const sandbox = {
 sandbox.window = sandbox;
 vm.createContext(sandbox);
 for (const f of ["core", "i18n", "data", "state", "minigames"]) vm.runInContext(R(`www/js/${f}.js`), sandbox, { filename: f + ".js" });
-const K = vm.runInContext("({ EN, _t, tr: typeof tr === 'function' ? tr : null, LOOKS, HAIRSTYLES, SKILLS, SKILL_MAX, PART_LABEL, STAGES, HIGHLIGHTS, MD_TEMPLATES, RIVALS, MATCH_PLAN, SCENE_GAME, SCENE_NAME, TIERS, SHOP_CATS, SHOP, ITEM, TROPHIES, DEFAULT_EQUIP, GAMES, GAME_COUNT, ARROWS, KICK_TIERS, defaultSave, sanitize, exportCode, importCode, getS: () => S, setLang: (l) => { LANG = l; } })", sandbox);
+const K = vm.runInContext("({ EN, _t, tr: typeof tr === 'function' ? tr : null, LOOKS, HAIRSTYLES, SKILLS, SKILL_MAX, PART_LABEL, STAGES, HIGHLIGHTS, MD_TEMPLATES, RIVALS, MOVES, MATCH_PLAN, SCENE_GAME, SCENE_NAME, TIERS, SHOP_CATS, SHOP, ITEM, TROPHIES, DEFAULT_EQUIP, GAMES, GAME_COUNT, ARROWS, KICK_TIERS, defaultSave, sanitize, exportCode, importCode, getS: () => S, setLang: (l) => { LANG = l; } })", sandbox);
 
 /* ---------- Spieldaten ---------- */
 ok(K.GAMES.length === 23 && K.GAME_COUNT === K.GAMES.length, `23 Mini-Spiele (GAME_COUNT ${K.GAME_COUNT}, GAMES ${K.GAMES.length})`);
@@ -184,7 +184,7 @@ const used = new Set(K.MD_TEMPLATES.flatMap(t => t.games));
 ok(used.size === K.GAMES.length, "Jedes Mini-Spiel kommt in der Karriere vor");
 ok(K.MD_TEMPLATES[K.MD_TEMPLATES.length - 1].pokal, "Letzter Spieltag ist das Pokalspiel");
 for (const R of K.RIVALS) ok(R.lines.length === K.MD_TEMPLATES.length && R.titles.length === K.MD_TEMPLATES.length, `Rivale ${R.name}: ein Spruch und ein Titel je Spieltag`);
-ok(K.MATCH_PLAN.length === K.MD_TEMPLATES.length && K.MATCH_PLAN.every(p => /^[ADET]+$/.test(p) && p.replace(/T/g, "").length >= 3), "Match-Plan: jeder Spieltag hat gültige Szenen und mindestens 3 eigene Torchancen");
+ok(K.MATCH_PLAN.length === K.STAGES.length && K.RIVALS.length === K.STAGES.length && K.MATCH_PLAN.every(v => v.length === K.MD_TEMPLATES.length) && K.MATCH_PLAN.flat().every(p => /^[ADETXF]+$/.test(p) && p.replace(/T/g, "").length >= 3), "Match-Plan: jeder Spieltag hat gültige Szenen und mindestens 3 eigene Torchancen");
 for (const [k, g] of Object.entries(K.SCENE_GAME)) ok(K.GAMES[g] && K.SCENE_NAME[k], `Match-Szene ${k} hat Namen und Mini-Spiel`);
 const ids = new Set(); let dup = false;
 for (const it of K.SHOP) { if (ids.has(it.id)) dup = true; ids.add(it.id); }
@@ -246,7 +246,8 @@ for (const it of K.SHOP) { add(it.name); add(it.desc); }
 for (const x of K.TROPHIES) { add(x.g); add(x.name); add(x.desc); }
 for (const R of K.RIVALS) { add(R.team); add(R.style); add(R.lost); add(R.won); R.lines.forEach(add); R.titles.forEach(add); }
 Object.values(K.SCENE_NAME).forEach(add);
-{ const src = R("www/js/match.js"), task = src.slice(src.indexOf("const TASK = {"), src.indexOf("}, TIMED")); ok(task.length > 200, "Match-Aufgaben gefunden");
+ok(K.SKILLS.every(k => K.MOVES[k[0]]), 'Jede Fähigkeit schaltet einen Spielzug frei'); Object.values(K.MOVES).flat().forEach(add);
+{ const src = R("www/js/match.js"), task = src.slice(src.indexOf("const TASK = {"), src.indexOf("  function phase(p)")); ok(task.length > 200, "Match-Aufgaben gefunden");
   for (const m of (task + (src.match(/(lose|_t|pop)\([^;]*;/g) || []).join("\n")).matchAll(/'([A-ZÄÖÜ][^'\\]+)'/g)) add(m[1]); }
 K.ARROWS.forEach(a => add(a[1]));
 for (const f of OWN) for (const m of R("www/" + f).matchAll(/_t\('((?:[^'\\]|\\.)*)'/g)) add(m[1].replace(/\\'/g, "'"));

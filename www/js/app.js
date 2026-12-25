@@ -64,7 +64,7 @@ function renderTrickBar() {
 function bump() { ui.streak.classList.remove('bump'); void ui.streak.offsetWidth; ui.streak.classList.add('bump'); }
 
 function showScreen(name) {
-  if (name !== 'game' && name !== 'match') audio.crowdStop();
+  if (name !== 'game' && name !== 'match') { audio.crowdStop(); audio.music('titel'); } else audio.music(null);
   ui.match.hidden = name !== 'match'; if (name !== 'match' && name !== 'game') MATCH.close(); // Grafikspeicher erst außerhalb der Spieltage freigeben
   ui.start.hidden = name !== 'start'; ui.game.hidden = name !== 'game'; ui.shop.hidden = name !== 'shop'; ui.creator.hidden = name !== 'creator';
   document.body.classList.toggle('in-game', name === 'game');
@@ -187,7 +187,7 @@ function startRun(opts) {
   VENUE_MOD.tap = fx === 'rain' || (G.event && G.event.kind === 'rain') ? 0.88 : 1;
   ui.game.classList.toggle('ev-rain', !!G.event && G.event.kind === 'rain'); VENUE_MOD.wind = fx === 'leaves' ? 26 : 0;
   if (opts.mode === 'match' && MATCH.fits(opts.st)) { openMatch(opts); return; }
-  audio.crowdStart(STAGES[G.venue].crowd); renderTrickBar();
+  audio.crowdStart(STAGES[G.venue].crowd, G.venue, (G.event && G.event.kind === 'rain') || STAGES[G.venue].fx === 'rain'); renderTrickBar();
   ui.streak.textContent = '0';
   ui.streakLabel.textContent = G.mode === 'highlight' ? G.hl.unit : 'Serie';
   ui.bestLabel.textContent = G.mode === 'training' ? 'Übung ' : G.mode === 'match' ? 'Runde ' : G.mode === 'highlight' ? 'Erledigt ' : 'Rekord ';
@@ -203,10 +203,10 @@ function startRun(opts) {
 }
 /* ---------- Spieltag als Match in 3D (match.js) ---------- */
 function openMatch(opts) {
-  if (G.event && G.event.kind !== 'derby') G.event = null; // Regen und Bonusrunde gehören zu den Mini-Spielen
+  if (G.event && G.event.kind === 'stoppage') G.event = null; // die Nachspielzeit ergibt sich im Match von selbst
   ui.game.classList.remove('ev-rain'); G.state = 'match'; G.m3 = null; ui.over.hidden = true; ui.pause.hidden = true;
   showScreen('match');
-  MATCH.open({ st: opts.st, m: opts.m, derby: !!G.event, onDone: matchDone, onFail: () => { G.state = 'menu'; startRun(opts); } });
+  MATCH.open({ st: opts.st, m: opts.m, derby: !!G.event && G.event.kind === 'derby', rain: !!G.event && G.event.kind === 'rain', cup: STAGES[opts.st].matches[opts.m].pokal, onDone: matchDone, onFail: () => { G.state = 'menu'; startRun(opts); } });
 }
 function matchDone(r) {
   if (r.quit && !r.log.length) { $('#btn-menu').click(); return; } // vor der ersten Szene verlassen: kein Ergebnis
@@ -281,7 +281,7 @@ function startBonus() {
   endMiniGame();
   const pool = GAMES.map((g, i) => i).filter((i) => i !== 16 && i !== 21 && !G.match.games.includes(i));
   G.bonus = true; G.bonusDone = true; G.bonusGame = pool[Math.floor(Math.random() * pool.length)]; G.round++;
-  audio.tone(2100, 1900, 0.25, 0.06); toast(_t('Nachspielzeit!'), 'good');
+  audio.whistle('short'); toast(_t('Nachspielzeit!'), 'good');
   beginIntro();
 }
 function bonusEnd(ok) {
@@ -356,7 +356,7 @@ function settle(res) {
   if (res.record) lines.push(['Neuer Rekord', 25]);
   if (res.won && G.bonusOk) { lines.push([_t('Nachspielzeit-Bonus'), 30]); award('e_stop'); }
   if (res.won && G.event && G.event.kind === 'derby') { const s0 = lines.reduce((a, l) => a + l[1], 0); if (s0) lines.push([_t('Derby: doppelte Münzen'), s0]); award('e_derby'); }
-  if (res.won && G.event && G.event.kind === 'rain') award('e_rain');
+  if (res.won && G.event && G.event.kind === 'rain') award('e_rain'); if (res.won && G.m3 && G.m3.late) award('e_stop'); if (res.won && G.m3 && STAGES[G.venue].fx === 'rain') award('e_rain');
   if (res.won && G.match && G.match.pokal && !G.daily) award('p' + G.venue);
   res.stickers = G.stickers.slice(); G.stickers = [];
   const id = G.daily ? null : G.match ? G.match.id : G.hl ? G.hl.id : null;
@@ -438,6 +438,7 @@ function nextOffer(res) {
 }
 let nextRun = null;
 function fillOver(res) {
+  audio.music(res.won ? 'sieg' : 'aus');
   const hl = G.mode === 'highlight', match = G.mode === 'match', trn = G.mode === 'training';
   $('#t-over').textContent = trn && G.match.practice ? _t('Üben beendet') : trn ? (res.won ? _t('Kopftraining geschafft') : _t('Training beendet')) : res.won ? (hl ? 'Highlight geschafft' : G.daily ? _t('Tages-Challenge geschafft') : 'Spieltag gewonnen') : hl ? 'Highlight vorbei' : 'Ball am Boden';
   $('#over-reason').textContent = trn ? _t(G.match.practice ? '{g}: {a} von {b} Durchgängen geschafft' : '{a} von {b} Übungen geschafft', { g: _t(GAMES[G.match.games[0]].name), a: G.log.filter((x) => x.ok).length, b: G.match.rounds }) : G.daily ? `${STAGES[G.venue].short} · ${_t('Tages-Challenge')}` + (res.won ? '' : `. ${res.reason}.`) : match ? `${STAGES[G.venue].short} · Spieltag ${G.match.m + 1}: ${G.match.title}` + (res.won ? '' : `. ${res.reason}.`) : hl ? `${STAGES[G.venue].short} · ${G.hl.name}` : `${res.reason}.`;
@@ -465,8 +466,8 @@ function fillOver(res) {
     crit.innerHTML = G.hl.thr.map((x, k) => `<li class="${G.hlScore >= x ? 'ok' : ''}">${G.hlScore >= x ? '★' : '☆'} ${k + 1}. Stern: ${x} von ${G.hl.shots || G.hl.gates} ${esc(G.hl.unit)}</li>`).join('');
     crit.hidden = false;
   } else crit.hidden = true;
-  $('#over-streak').textContent = G.m3 ? G.m3.home + ':' + G.m3.away : hl ? G.hlScore : G.streak;
-  $('#over-biglabel').textContent = G.m3 ? 'Endstand' : hl ? `${G.hl.unit} von ${G.hl.shots || G.hl.gates}` : 'Kontakte in Serie';
+  $('#over-streak').textContent = G.m3 ? G.m3.home + ':' + G.m3.away + (G.m3.so ? ` (${G.m3.so})` : '') : hl ? G.hlScore : G.streak;
+  $('#over-biglabel').textContent = G.m3 ? (G.m3.so ? 'Endstand (Elfmeterschießen)' : 'Endstand') : hl ? `${G.hl.unit} von ${G.hl.shots || G.hl.gates}` : 'Kontakte in Serie';
   $('#over-record').hidden = !res.record;
   $('#over-stats').hidden = hl || !!G.m3;
   $('#over-rounds').textContent = G.cleared;
@@ -506,7 +507,7 @@ function pauseGame() {
 function resumeGame() {
   if (G.state !== 'paused') return;
   audio.unlock();
-  ui.pause.hidden = true; G.state = G.resumeTo || 'play'; audio.crowdStart(STAGES[G.venue].crowd);
+  ui.pause.hidden = true; G.state = G.resumeTo || 'play'; audio.crowdStart(STAGES[G.venue].crowd, G.venue, STAGES[G.venue].fx === 'rain');
   if (G.state === 'between' && afterBetween) between(afterBetween.fn, 500);
 }
 
@@ -581,7 +582,7 @@ const COACH = [
   { icon: '1', title: 'Mini-Spiele lösen', text: 'Jede Runde ist ein kurzes Mini-Spiel auf Zeit. Jeder Treffer ist ein Ballkontakt für deinen Spieler, und deine Serie wächst.' },
   { icon: '»', title: 'Schnell = schöner Trick', text: 'Triffst du schnell und genau, gibt es Kopf oder Schulter. Knappe Treffer landen nur auf dem Fuß. Fünfmal „Perfekt“ in Folge, und dein Spieler zeigt einen Trick (Punkte oben rechts im Bild).' },
   { icon: '!', title: 'Ball nicht fallen lassen', text: 'Ein Fehler oder abgelaufene Zeit kostet einen Versuch. Jedes Mini-Spiel hat drei Versuche (grüne Punkte oben rechts). Erst wenn alle weg sind, fällt der Ball.' },
-  { icon: '★', title: 'Sterne und Münzen', text: 'Am Bolzplatz spielst du ganze Matches gegen Toni Turbo: Sterne gibt es für den Sieg, ohne Gegentor und für 2 Tore Vorsprung. In den anderen Kulissen zählen alle Mini-Spiele geschafft, eine hohe Trefferquote und höchstens 2 Fehler. Mit den Münzen kaufst du in der Kabine Schuhe, Bälle und mehr.' },
+  { icon: '★', title: 'Sterne und Münzen', text: 'In jeder Kulisse wartet ein anderer Rivale. Sterne gibt es für den Sieg, ohne Gegentor und für 2 Tore Vorsprung. Pokalspiele enden notfalls im Elfmeterschießen. Mit den Münzen kaufst du in der Kabine Schuhe, Bälle und mehr.' },
   { icon: '🧠', title: 'Kopftraining und Profil', text: 'Das Kopftraining übt jeden Tag in drei Minuten deine schwächsten Fähigkeiten: Reaktion, Auge-Hand, Timing, Gedächtnis, Konzentration und Denken. Die Übungen werden mit dir schwerer. Im Kopf-Profil siehst du deine Stufen und was sich in der Woche verbessert hat.' },
   { icon: '🏆', title: 'Tages-Challenge und Trophäen', text: 'Jeden Tag wartet eine neue Tages-Challenge mit Extra-Münzen. Im Trophäenschrank (Pokal oben) siehst du, was du schon geschafft hast. Manche Trophäen bringen Sachen, die man nicht kaufen kann.' }
 ];
@@ -630,7 +631,7 @@ function renderCareer() {
   const rows = s.matches.map((m) => {
     const open = matchUnlocked(sel, m.m), st = starsOf(m.id), isNext = sug && sug.mode === 'match' && sug.m === m.m;
     const stars = `<span class="stars" aria-label="${st} von 3 Sternen">${[0, 1, 2].map((k) => `<i class="${k < st ? 'on' : ''}"></i>`).join('')}</span>`;
-    return `<li><button type="button" class="md${isNext ? ' next' : ''}${m.pokal ? ' pokal' : ''}" data-m="${m.m}"${open ? '' : ' disabled'}><span class="num">${m.pokal ? 'P' : m.m + 1}</span><span class="t">${esc(MATCH.fits(sel) ? _t(RIVALS[sel].titles[m.m]) : m.title)}<span class="g">${(MATCH.fits(sel) ? [...new Set(MATCH_PLAN[m.m])].map((k) => esc(_t(SCENE_NAME[k]))) : m.games.map((g) => esc(_t(GAMES[g].name)))).join(' · ')}</span></span>${open ? stars : '<span class="lock">gesperrt</span>'}</button></li>`;
+    return `<li><button type="button" class="md${isNext ? ' next' : ''}${m.pokal ? ' pokal' : ''}" data-m="${m.m}"${open ? '' : ' disabled'}><span class="num">${m.pokal ? 'P' : m.m + 1}</span><span class="t">${esc(MATCH.fits(sel) ? _t(RIVALS[sel].titles[m.m]) : m.title)}<span class="g">${(MATCH.fits(sel) ? [...new Set(MATCH_PLAN[sel][m.m])].map((k) => esc(_t(SCENE_NAME[k]))) : m.games.map((g) => esc(_t(GAMES[g].name)))).join(' · ')}</span></span>${open ? stars : '<span class="lock">gesperrt</span>'}</button></li>`;
   });
   const h = HIGHLIGHTS[sel], hOpen = highlightUnlocked(sel), hs = starsOf(h.id), hNext = sug && sug.mode === 'highlight';
   rows.push(`<li><button type="button" class="md hl${hNext ? ' next' : ''}" data-h="1"${hOpen ? '' : ' disabled'}><span class="num">H</span><span class="t">Highlight: ${esc(h.name)}<span class="g">${hOpen ? 'Bonus-Spiel nach dem Pokal' : 'Öffnet nach dem Pokalspiel'}</span></span>${hOpen ? `<span class="stars" aria-label="${hs} von 3 Sternen">${[0, 1, 2].map((k) => `<i class="${k < hs ? 'on' : ''}"></i>`).join('')}</span>` : '<span class="lock">gesperrt</span>'}</button></li>`);
@@ -793,11 +794,12 @@ $('#pf-add').addEventListener('click', () => {
   if (!addProfile()) { $('#pf-msg').textContent = PROF.ids.length >= PROF_MAX ? _t('Alle 6 Plätze sind belegt. Lösche einen Spieler, um Platz zu schaffen.') : _t('Der Wechsel hat nicht geklappt. Ist der Speicher voll?'); $('#pf-msg').className = 'msg err'; return; }
   closeProfiles(); afterLoad(); openCreator(true);
 });
-function setSound(on) { audio.on = on; S.settings.sound = on; persist(); if (on) audio.unlock(); else audio.crowdStop(); renderCreator(); renderSettingsSound(); }
+function setMusic(on) { audio.setMusic(on); S.settings.music = on; persist(); renderSettingsSound(); }
+function setSound(on) { audio.setOn(on); S.settings.sound = on; persist(); renderCreator(); renderSettingsSound(); }
 
 /* ================= Einstellungen ================= */
 function setMsg(text, kind) { const m = $('#set-msg'); m.textContent = text; m.className = 'msg ' + (kind || ''); }
-function renderSettingsSound() { $('#set-sound').innerHTML = [['1', 'An'], ['0', 'Aus']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${audio.on === (v === '1')}">${l}</button>`).join(''); }
+function renderSettingsSound() { $('#set-sound').innerHTML = [['1', 'An'], ['0', 'Aus']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${audio.on === (v === '1')}">${l}</button>`).join(''); $('#set-music').innerHTML = segHtml([['1', _t('An')], ['0', _t('Aus')]], audio.musicOn ? '1' : '0'); }
 const APP_VERSION = '1.0.0'; // = version in config.xml (validate.js prüft das)
 function segHtml(items, cur) { return items.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${cur === v}">${esc(l)}</button>`).join(''); }
 function renderSettingsExtra() {
@@ -826,6 +828,8 @@ function afterLoad() { for (const st of STAGE_LIST) { st.setVenue(st === gameSta
 $('#btn-settings').addEventListener('click', openSettings);
 $('#set-close').addEventListener('click', closeSettings);
 $('#set-twohand').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.settings.twoHand = b.dataset.v === '1'; persist(); renderSettingsExtra(); });
+$('#set-music').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { audio.unlock(); setMusic(b.dataset.v === '1'); } });
+document.addEventListener('pointerdown', () => audio.unlock(), { capture: true, passive: true });
 $('#set-sound').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setSound(b.dataset.v === '1'); });
 $('#set-lang').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.dataset.v === S.settings.lang) return;

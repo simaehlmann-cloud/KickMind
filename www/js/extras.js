@@ -179,6 +179,7 @@ function skillResult(gi, lvlPlayed, ok, errs, q, training) {
   else if (ok && lvlPlayed >= s.lvl - 1) s.lvl += errs ? 0.15 : 0.35;
   else if (!ok && lvlPlayed <= s.lvl) s.lvl -= 0.2;
   s.lvl = clamp(Math.round(s.lvl * 100) / 100, 0, SKILL_MAX);
+  if (Math.floor(before) + 1 < MOVE_LEVEL && Math.floor(s.lvl) + 1 >= MOVE_LEVEL) toast(_t('Neuer Spielzug im Match: {m}', { m: _t(MOVES[k][0]) }), 'good');
   histToday();
   return { k, before, after: s.lvl };
 }
@@ -259,6 +260,7 @@ function openProfile() {
     const s = S.skills[k], frac = (s.lvl - Math.floor(s.lvl)) * 100;
     return `<li><div class="pl-top"><b>${esc(skillName(k))}</b><span class="pl-lvl">${esc(_t('Stufe {n}', { n: skillStufe(k) }))}</span></div>`
       + `<div class="pl-bar" role="img" aria-label="${esc(_t('Fortschritt zur nächsten Stufe: {p} %', { p: Math.round(frac) }))}"><i style="width:${Math.round(frac)}%"></i></div>`
+      + `<div class="pl-move${skillStufe(k) >= MOVE_LEVEL ? ' on' : ''}"><b>${esc(_t(MOVES[k][0]))}</b> ${esc(skillStufe(k) >= MOVE_LEVEL ? _t(MOVES[k][1]) : _t('Spielzug im Match ab Stufe {n}', { n: MOVE_LEVEL }))}</div>`
       + `<div class="pl-bot"><small>${esc(_t('Verlauf der letzten zwei Wochen'))}</small>${sparkSvg(last.map((e) => e.s[i]))}</div>`
       + `<div class="pl-games">${gamesOfSkill(k).map((g) => g === KICK_GAME
         ? `<span class="tiers">${esc(_t(GAMES[g].name))}${KICK_TIERS.map((tt, ti) => `<button type="button" data-g="${g}" data-tier="${ti}" aria-label="${esc(_t('{g} üben, Gegner: {t}', { g: _t(GAMES[g].name), t: _t(tt.name) }))}">${esc(_t(tt.name))}</button>`).join('')}</span>`
@@ -287,7 +289,7 @@ const STICKERS = [
   ...STAGES.map((s, i) => ({ id: 'p' + i, g: 'Pokale', icon: '🏆', name: s.short, desc: 'Pokalspiel gewonnen', col: '#8a6a12' })),
   { id: 'e_derby', g: 'Spieltage', icon: '🔥', name: 'Derbysieger', desc: 'Ein Derby gewonnen', col: '#8a2a2f' },
   { id: 'e_rain', g: 'Spieltage', icon: '🌧️', name: 'Regenkämpfer', desc: 'Ein Regenspiel gewonnen', col: '#2a4a8a' },
-  { id: 'e_stop', g: 'Spieltage', icon: '⏱️', name: 'Nachspielzeit-Held', desc: 'Eine Bonusrunde geschafft', col: '#5a2a8a' },
+  { id: 'e_stop', g: 'Spieltage', icon: '⏱️', name: 'Nachspielzeit-Held', desc: 'In der Nachspielzeit oder im Elfmeterschießen gewonnen', col: '#5a2a8a' },
   ...SKILLS.map(([k, n]) => ({ id: 'k_' + k, g: 'Kopf-Profil', icon: SKILL_ICON[k], name: n, desc: 'Stufe 5 erreicht', col: '#1f3a6d' }))
 ];
 const STICKER = Object.fromEntries(STICKERS.map((s) => [s.id, s]));

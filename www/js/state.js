@@ -20,7 +20,7 @@ function defaultSave() {
     owned: SHOP.filter((i) => i.price === 0 && !i.trophy).map((i) => i.id),
     equip: Object.assign({}, DEFAULT_EQUIP),
     career: {},
-    settings: { sound: true, lang: 'auto', webFull: true, noBuy: false, twoHand: false, pauseMin: 20 },
+    settings: { sound: true, music: true, lang: 'auto', webFull: true, noBuy: false, twoHand: false, pauseMin: 20 },
     tutorialDone: false,
     created: false,                               // Spieler beim ersten Start gestaltet
     uiStage: 0,
@@ -66,7 +66,7 @@ function sanitize(raw) {
   const rc = obj(raw.career);
   for (const id of Object.keys(rc)) if (CAREER_IDS.has(id)) { const n = toInt(rc[id], 0, 3, 0); if (n) d.career[id] = n; }
   const rs2 = obj(raw.settings);
-  d.settings.sound = rs2.sound !== false;
+  d.settings.sound = rs2.sound !== false; d.settings.music = rs2.music !== false;
   d.settings.lang = ['de', 'en'].includes(rs2.lang) ? rs2.lang : 'auto';
   d.settings.webFull = rs2.webFull !== false;
   d.settings.noBuy = rs2.noBuy === true;
@@ -150,8 +150,8 @@ function persist() {
   if (typeof safe !== 'undefined') safe.touch();
   return ok;
 }
-function applySave(ns) { S = ns; player = S.player; stats = S.stats; audio.on = S.settings.sound; persist(); }
-audio.on = S.settings.sound;
+function applySave(ns) { S = ns; player = S.player; stats = S.stats; audio.musicOn = S.settings.music; audio.setOn(S.settings.sound); persist(); }
+audio.on = S.settings.sound; audio.musicOn = S.settings.music;
 persist(); saveProfiles();
 
 /* Ein anderes Profil lesen, ohne es zu laden */

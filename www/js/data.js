@@ -29,7 +29,7 @@ const STAGES = [
   { short: 'Stadion', scene: 2, fx: 'flood', crowd: 0.55, name: 'Städtisches Stadion', desc: 'Flutlicht, Tribünen und Fangesänge', need: 30, pro: true,
     sil: { sky: ['#05081a', '#0d1640', '#1e2d6b', '#3a4f9a', '#6d7fc2'], sun: '#c9d6ff', skyline: '#0a0f2a', ground: ['#14301f', '#050c08'], glow: '160,190,255', rim: '#bcd0ff', lights: true },
     three: { sky: ['#070b22', '#14214f', '#2d3f7d', '#4a5f9e'], fog: '#1d2a55', near: 12, far: 30, ground: '#3f7d3c', speck: ['rgba(20,50,20,0.35)', 'rgba(120,190,110,0.25)'], hemi: ['#9fb6ff', '#1c2a1c', 0.6], sun: ['#f3f6ff', 1.9], exp: 1.1 } },
-  { short: 'Nationalstadion', scene: 3, fx: 'rain', crowd: 0.75, name: 'Nationalstadion', desc: 'Regen und volle Ränge, Ziele etwas kleiner', need: 52, pro: true,
+  { short: 'Nationalstadion', scene: 3, fx: 'rain', crowd: 0.75, name: 'Nationalstadion', desc: 'Regen und volle Ränge', need: 52, pro: true,
     sil: { sky: ['#120a2e', '#3a1d6b', '#7b3b8f', '#d4608a', '#ffb070'], sun: '#ffd1a0', skyline: '#1f1240', ground: ['#1d2a1c', '#090d08'], glow: '255,150,120', rim: '#ffc09a', lights: true },
     three: { sky: ['#3a2a7a', '#8a5fb0', '#f08f8f', '#ffc78f'], fog: '#d99aa0', near: 14, far: 34, ground: '#4c8a45', speck: ['rgba(30,60,30,0.35)', 'rgba(150,210,130,0.25)'], hemi: ['#e8d6ff', '#4a3a50', 0.85], sun: ['#ffc8a0', 1.6], exp: 1.05 } },
   { short: 'Final-Arena', scene: 4, fx: 'confetti', crowd: 1, name: 'Final-Arena', desc: 'Konfetti und das lauteste Publikum', need: 76, pro: true,
@@ -64,13 +64,50 @@ const RIVALS = [
     titles: ['Auftakt', 'Rückspiel', 'Staubwolke', 'Unter Druck', 'Tempo-Tag', 'Hitzeschlacht', 'Halbfinale', 'Pokalspiel'],
     style: 'Greift früh an und liebt das Tempo.',
     lines: ['Der Platz gehört uns. Seit immer.', 'Schon wieder du? Mutig.', 'Ich bin schneller als dein Schatten.', 'Heute trage ich die schnellen Schuhe.', 'Meine Oma schießt härter als du. Und die ist gut!', 'Na gut, ihr seid nicht schlecht. Aber wir sind besser.', 'Wenn ihr heute gewinnt, gebe ich ein Eis aus.', 'Um den Platz. Hier und jetzt.'],
-    lost: 'Nicht schlecht. Revanche!', won: 'Übt noch ein bisschen, dann kommt ihr wieder.' }
+    lost: 'Nicht schlecht. Revanche!', won: 'Übt noch ein bisschen, dann kommt ihr wieder.' },
+  { name: 'Fiona Finte', team: 'Die Waldkicker', num: 10, feint: 1.6, amp: 1.12, fake: 0.45, gender: 'f', look: { hair: 'zopf', skin: '#f3d2b3', hairCol: '#b4522a', acc: { kind: 'band', c: '#4fe08a' } }, kit: '#1f8f5f',
+    titles: ['Waldluft', 'Wurzelpass', 'Blätterwirbel', 'Fuchsjagd', 'Gegenwind', 'Abendsonne', 'Halbfinale', 'Pokalspiel'],
+    style: 'Täuscht ständig an. Glaub ihr keine Bewegung.',
+    lines: ['Links? Rechts? Rate mal.', 'Du hast nach links geschaut. Falsch!', 'Der Ball ist hier. Oder doch dort?', 'Ich habe heute drei neue Tricks dabei.', 'Sogar die Eichhörnchen fallen auf mich rein.', 'Du lernst schnell. Das wird spannend.', 'Heute keine Tricks. Ehrlich. Vielleicht.', 'Im Pokal zeige ich dir alle auf einmal.'],
+    lost: 'Du hast mich durchschaut!', won: 'Schau auf den Ball, nicht auf meine Füße.' },
+  { name: 'Mauer-Mika', team: 'FC Stahlhandschuh', num: 1, goalie: true, keeper: 1.16, amp: 0.94, look: { hair: 'buzz', skin: '#e0ac84', hairCol: '#3a2a26', acc: { kind: 'none' } }, kit: '#e07a1f',
+    titles: ['Flutlicht an', 'Erste Mauer', 'Volle Ränge', 'Handschuhtag', 'Nachtschicht', 'Dauerdruck', 'Halbfinale', 'Pokalspiel'],
+    style: 'Hinter dieser Abwehr steht ein Torwart, der fast alles hält.',
+    lines: ['Zu null. Wie immer.', 'Mein Tor ist mein Zimmer. Kein Zutritt!', 'Ich habe Hände wie Bratpfannen.', 'Schieß ruhig. Ich warte.', 'Der letzte Ball, der drin war? Lange her.', 'In die Ecke? Kenne ich schon.', 'Gut, einen hast du gemacht. Aber zwei?', 'Heute halte ich sogar mit geschlossenen Augen.'],
+    lost: 'Wie kam der denn rein?', won: 'Mein Kasten bleibt sauber.' },
+  { name: 'Bruno Blitz', team: 'Die Sturmvögel', num: 9, press: 0.84, fly: 0.86, beat: 0.93, look: { hair: 'iro', skin: '#f3d2b3', hairCol: '#d9b13b', acc: { kind: 'band', c: '#e0394a' } }, kit: '#7a4fd4',
+    titles: ['Regentanz', 'Donnerschuss', 'Rutschpartie', 'Blitzstart', 'Gewitter', 'Sturmwarnung', 'Halbfinale', 'Pokalspiel'],
+    style: 'Schießt hart und sofort. Du brauchst schnelle Hände.',
+    lines: ['Hörst du das? Das war mein Schuss.', 'Bei Regen werde ich erst richtig schnell.', 'Blinzeln ist verboten.', 'Eins, zwei, Tor.', 'Der Ball hat Angst vor mir.', 'Deine Handschuhe rauchen ja schon.', 'Noch ein Sieg, dann stehen wir im Finale.', 'Heute donnert es.'],
+    lost: 'Schneller als der Blitz. Respekt!', won: 'Du hast geblinzelt.' },
+  { name: 'Kira Krone', team: 'Die Unbesiegten', num: 7, press: 0.9, feint: 1.3, fake: 0.35, keeper: 1.08, fly: 0.92, beat: 0.96, amp: 0.95, gender: 'f', look: { hair: 'dutt', skin: '#c68654', hairCol: '#1c1a22', acc: { kind: 'band', c: '#ffd23f' } }, kit: '#f3ead2',
+    titles: ['Goldregen', 'Im Rampenlicht', 'Königsspiel', 'Kopfsache', 'Nervenprobe', 'Gipfeltreffen', 'Halbfinale', 'Das große Finale'],
+    style: 'Kann alles und hat noch nie verloren.',
+    lines: ['Hundert Spiele, hundert Siege.', 'Du bist weit gekommen. Weiter geht es nicht.', 'Ich spiele Schach. Mit dem Ball.', 'Die Krone passt nur mir.', 'Man erzählt sich von dir. Zeig, dass es stimmt.', 'Endlich jemand, der mithalten kann.', 'Morgen ist das Finale. Schlaf gut.', 'Heute hebt nur ein Team den Pokal.'],
+    lost: 'Die Krone gehört dir. Trag sie gut.', won: 'Komm wieder. Ich mag Gegner, die nicht aufgeben.' }
 ];
-/* Szenenfolge je Spieltag: A Angriff, D Doppelpass, E Ecke, T Tor halten */
-const MATCH_PLAN = ['ATDA', 'DTAEA', 'AETDA', 'DATATE', 'ATDTAD', 'EATDEA', 'ADTEATD', 'ATDETAD'];
-const SCENE_NAME = { A: 'Angriff', D: 'Doppelpass', E: 'Ecke', T: 'Tor halten' };
+/* Szenenfolge je Spieltag und Kulisse: A Angriff, D Doppelpass, E Ecke, T Tor halten,
+   X Dribbling, F Freistoß. Ab dem Waldrand kommt je Kulisse etwas dazu. */
+const MATCH_PLAN = [
+  ['ATDA', 'DTAEA', 'AETDA', 'DATATE', 'ATXTAD', 'EATDXA', 'ADTEATX', 'ATDETXA'],
+  ['XTAD', 'AXTEA', 'DTXAT', 'XATEX', 'ATXDTA', 'EXTADX', 'XTAETDA', 'AXTDTEX'],
+  ['FTAX', 'AFTDX', 'XTFEA', 'DAFTX', 'FTXATE', 'ADTFXA', 'XFTDTAE', 'AFTXDTF'],
+  ['TAXFT', 'DTFTA', 'XTATFE', 'TFDTXA', 'ATXTFD', 'FTETAX', 'TXTAFDE', 'TAXTFTD'],
+  ['AXTFD', 'FTXAE', 'DTXTFA', 'XFTATE', 'ATFXTD', 'FXTDTAE', 'XTFATXE', 'AXTFDTXF']
+];
+const SCENE_NAME = { A: 'Angriff', D: 'Doppelpass', E: 'Ecke', T: 'Tor halten', X: 'Dribbling', F: 'Freistoß', P: 'Elfmeter', Q: 'Elfmeter halten' };
 /* Mini-Spiel, das hinter einer Szene steckt (für Kopf-Profil, Album und Erklärung beim ersten Mal) */
-const SCENE_GAME = { A: 6, D: 20, E: 1, T: 17 };
+const SCENE_GAME = { A: 6, D: 20, E: 1, T: 17, X: 22, F: 19, P: 19, Q: 17 };
+/* Spielzüge, die das Kopftraining freischaltet: je Fähigkeit einer ab Stufe 5 */
+const MOVE_LEVEL = 5;
+const MOVES = {
+  reaktion: ['Lupfer', 'Kommt der Torwart raus, hebst du den Ball über ihn.'],
+  augehand: ['Effet', 'Wische beim Schuss im Bogen, und der Ball dreht sich um den Torwart.'],
+  timing: ['Turbo-Takt', 'Jedes „Perfekt“ lädt die Zeitlupe doppelt auf.'],
+  gedaechtnis: ['Spickzettel', 'Bei der Ecke leuchtet der erste Punkt noch einmal auf.'],
+  konzentration: ['Langer Atem', 'Deine Zeitlupe hält länger.'],
+  denken: ['Passgespür', 'Zu Beginn siehst du kurz, welche Passwege offen sind.']
+};
 
 /* ================= Highlights =================
    Nach dem Pokalspiel jeder Kulisse wartet ein Highlight. Sterne zählen mit. */

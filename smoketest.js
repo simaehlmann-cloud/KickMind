@@ -55,8 +55,8 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
 
   /* Einen Bolzplatz-Spieltag im 3D-Match Schritt für Schritt durchspielen, ohne auf die Uhr zu warten.
      how: "win" trifft und hält alles, "lose" tut nichts, "draw" hält und verschießt alles */
-  const play3d = (page, m, how) => page.evaluate(async ([m, how]) => {
-    window.requestAnimationFrame = () => 0; startRun({ mode: "match", st: 0, m }); if (G.state !== "match") return "kein Match";
+  const play3d = (page, m, how, st = 0) => page.evaluate(async ([m, how, st]) => {
+    window.requestAnimationFrame = () => 0; startRun({ mode: "match", st, m }); if (G.state !== "match") return "kein Match";
     MATCH.kickoff(); const M = MATCH, g = M.G, seen = {}; let n = 0, extra = false;
     while (M.active() && n++ < 30000) {
       seen[g.phase] = 1; extra = extra || g.extra;
@@ -66,6 +66,11 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
         if (g.phase === "takt" && g.hop > 0 && g.tapped == null && g.hopT >= M.lv.beat) g.tapped = 0;
         if (g.phase === "laufen" && g.step < g.path.length && g.t > 0.4 + g.step * 0.5) { const q = M.spots[g.path[g.step]], p = M.B.toScreen(q[0], 0, q[1]); M.tapSpot(p.x, p.y); }
         if (g.phase === "run" && g.t > 0.3) { if (how === "draw") M.doShot(0, 3.4); else { const x = [-2.7, 2.7].find((v) => M.judge(v, 0.8) === "goal"); if (x) M.doShot(x, 0.8); } }
+        if (g.phase === "dribbel") { const f = g.drib.foes[g.drib.next]; if (f && f.st === 1 && !f.fake && f.t > 0.1 && f.now === f.side && !f.done) { f.done = true; M.doDodge(-f.side); } }
+        if (g.phase === "frei" && g.t > 0.4) {
+          let hit = null; if (how === "draw") hit = [0, 5.5, 0]; else for (const x of [-2.7, 2.7, -2.2, 2.2, 0]) for (const y of [0.6, 1.3, 1.9]) for (const c of [0, -2, 2, -2.6, 2.6]) if (!hit && M.judge(x, y, c) === "goal") hit = [x, y, c];
+          if (hit) M.doShot(...hit);
+        }
         if (g.phase === "kontra" && g.own.ft >= 0 && !g.own.dive) M.doDive(-g.own.side * 60, 0);
       }
       if (g.phase === "replay") g.rt += 1;
@@ -73,8 +78,8 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
       const b = M.B && M.B.ball.position; if (b && !isFinite(b.x + b.y + b.z)) return "NaN in " + g.phase;
     }
     await new Promise((r) => setTimeout(r, how === "win" ? 3800 : 900));
-    return { state: G.state, home: g.home, away: g.away, extra, seen: Object.keys(seen), over: !$("#over").hidden, stars: S.career["s0m" + m] || 0, coins: S.coins };
-  }, [m, how]);
+    return { state: G.state, home: g.home, away: g.away, extra, seen: Object.keys(seen), over: !$("#over").hidden, stars: S.career["s" + st + "m" + m] || 0, coins: S.coins, so: g.so && [g.so.h, g.so.a], plan: g.plan.join("") };
+  }, [m, how, st]);
 
   /* ---------- Match in 3D am Bolzplatz ---------- */
   {
@@ -90,7 +95,17 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     ok(again.state === "over" && again.away === 1 && again.stars === 3, "Niederlage: Gegentor, frühere Sterne bleiben");
     const draw = await play3d(page, 1, "draw");
     ok(draw.extra && draw.home === 0 && draw.away === 0 && draw.state === "over" && !draw.stars && await page.evaluate(() => !matchUnlocked(0, 2)), "Unentschieden: ein Angriff Nachspielzeit, kein Stern");
-    await page.evaluate(() => { S.career.s0m1 = 1; });
+    /* Alle fünf Kulissen: eigener Rivale, neue Szenen, Pokal mit Elfmeterschießen */
+    await page.evaluate(() => { for (const s of STAGES) for (const m of s.matches) if (m.id !== "s0m1" && !m.pokal) S.career[m.id] = S.career[m.id] || 3; S.full = true; });
+    for (let st = 1; st < 5; st++) {
+      const m = st + 1, r = await play3d(page, m, "win", st), won = r.home > r.away && !r.away && r.state === "won";
+      ok(won && ["dribbel", "frei"].every((p) => r.seen.includes(p) || !r.plan.includes(p === "frei" ? "F" : "X")) && new RegExp(await page.evaluate((s) => RIVALS[s].name, st)).test(await txt(page, "#over-coach")), `Kulisse ${st + 1}: eigener Rivale, Match gewonnen (${r.plan} ${r.home}:${r.away})`);
+    }
+    const cup = await page.evaluate(() => { S.career.s4m6 = 3; delete S.career.s1m7; startRun({ mode: "match", st: 1, m: 7 }); return !!MATCH.G; }) && await play3d(page, 7, "draw", 1);
+    ok(cup.so && cup.home === cup.away && !cup.extra && cup.so[0] === cup.so[1] && cup.so[0] === 0 && cup.state === "over", "Pokal unentschieden: Elfmeterschießen statt Nachspielzeit (" + JSON.stringify(cup.so) + " " + cup.plan.length + ")");
+    ok(await page.evaluate(() => { for (const k of SKILL_IDS) S.skills[k].lvl = 0; const a = SKILL_IDS.some((k) => MATCH.can(k)); for (const k of SKILL_IDS) S.skills[k].lvl = 4; return !a && SKILL_IDS.every((k) => MATCH.can(k)); }), "Kopftraining ab Stufe 5 schaltet je Fähigkeit einen Spielzug frei");
+    ok(await page.evaluate(() => { startRun({ mode: "match", st: 0, m: 0 }); MATCH.kickoff(); const g = MATCH.G; g.plan[1] = "A"; MATCH.scene(1); g.look = 0; let n = 0; while (g.phase !== "run" && n++ < 3000) { if (g.phase === "pass" && !MATCH.blocker(g.lead[g.freeMate])) MATCH.doPass(g.freeMate); MATCH.step(1 / 60); } g.rush = true; n = 0; while (g.kz < 1.8 && g.phase === "run" && n++ < 300) MATCH.step(1 / 60); MATCH.doChip(); n = 0; while (g.phase === "shot" && n++ < 300) MATCH.step(1 / 60); const r = g.result; g.phase = "aus"; G.state = "menu"; return r === "goal"; }), "Lupfer über den herauskommenden Torwart trifft");
+    await page.evaluate(() => { S.career.s0m1 = 1; for (const k of SKILL_IDS) S.skills[k].lvl = 0; });
     const corner = await play3d(page, 2, "win");
     ok(corner.seen.includes("merken") && corner.seen.includes("laufen") && corner.seen.includes("flanke") && corner.home >= 3, "Ecke: gemerkter Laufweg führt zum Abschluss");
     const pz = await page.evaluate(() => { startRun({ mode: "match", st: 0, m: 0 }); MATCH.kickoff(); window.dispatchEvent(new Event("blur")); const a = MATCH.G.paused && !$("#m-pause").hidden, t = MATCH.G.t; MATCH.frame(1, 0); const still = MATCH.G.t === t; goBack(); const b = !MATCH.G.paused; goBack(); $("#m-quit").click(); return [a, still, b, G.state, !MATCH.active(), !!MATCH.B].join(); });
