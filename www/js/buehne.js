@@ -5,7 +5,7 @@
    Maße: 1 Einheit = 1 Meter, Torlinie bei z = 0, das Feld liegt bei z > 0. */
 'use strict';
 
-const GOAL_W = 6.4, GOAL_H = 2.3, BALL_R = 0.17;
+const GOAL_W = 6.4, GOAL_H = 2.3, BALL_R = 0.2;
 
 /* Gemeinsamer Unterbau: nutzt die Bau-Methoden der App ohne deren eigene Leinwand */
 function borrow(scene, fig) {
@@ -86,7 +86,7 @@ class Kicker {
     return new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.6 });
   }
   face(m) { if (this.mood !== m) { this.mood = m; this.b.setFace(m); } }
-  place(x, z, yaw) { this.pos.set(x, 0, z); if (yaw != null) this.yaw = this.yawT = yaw; this.speed = 0; this.act = 'lauf'; this.actT = 0; this.kick = -1; this.roll = 0; this.lift = 0; this.dive = 0; this.look = null; Object.assign(this.cur, REST); this.face('focus'); }
+  place(x, z, yaw) { this.pos.set(x, 0, z); if (yaw != null) this.yaw = this.yawT = yaw; this.speed = 0; this.act = 'lauf'; this.actT = 0; this.kick = -1; this.roll = 0; this.lift = 0; this.dive = 0; this.look = null; this.pep = 0; this.stance = 0; this.call = 0; this.lunge = -1; Object.assign(this.cur, REST); this.face('focus'); }
   /* Auf einen Punkt zulaufen; liefert den Restweg */
   runTo(x, z, v, dt, faceYaw) {
     const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz), s = Math.min(d, v * dt);
@@ -96,8 +96,11 @@ class Kicker {
     return d - s;
   }
   shoot() { this.kick = 0; }
+  /* Zum Punkt x, z grätschen (nur Bewegung, ob der Ball abgefangen wird, entscheidet match.js) */
+  reach(x, z) { if (this.lunge >= 0) return; const dx = x - this.pos.x, dz = z - this.pos.z; this.side = dx * Math.cos(this.yaw) - dz * Math.sin(this.yaw) > 0 ? 1 : -1; this.lunge = 0; }
   animate(dt) {
-    const t = this.tgt, v = this.speed; Object.assign(t, REST); this.actT += dt;
+    const t = this.tgt, v = Math.max(this.speed, this.pep || 0); /* pep: Trittfrequenz, damit niemand schlurft oder starr steht */
+    Object.assign(t, REST); this.actT += dt;
     this.phase += dt * (3 + v * 1.9);
     const p = this.phase, a = clamp(v / 5, 0, 1), sL = Math.sin(p), sR = -sL, cL = Math.cos(p);
     if (this.act === 'lauf') {
@@ -119,6 +122,16 @@ class Kicker {
       Object.assign(t, { lhX: -0.1 - 0.8 * sL * a, rhX: -0.1 - 0.8 * sR * a, lk: 0.3 + a * Math.max(0, cL), rk: 0.3 + a * Math.max(0, -cL), lsZ: 1.55, rsZ: -1.55, lsX: 0, rsX: 0, le: 0, re: 0, spX: 0.25, spZ: w * 0.3, hdX: -0.3 });
     } else if (this.act === 'enttaeuscht') {
       Object.assign(t, { spX: 0.35, hdX: 0.45, lsZ: 0.75, rsZ: -0.75, lsX: -0.5, rsX: -0.5, le: -1.9, re: -1.9 });
+    }
+    if (this.act === 'lauf' && this.stance) { /* Abwehrhaltung: tief, Arme breit */
+      const q = this.stance * (1 - clamp((this.speed - 2) / 3, 0, 0.8)), w = Math.sin(this.actT * 8 + this.phase * 0.2);
+      for (const [k, x] of [['lhZ', 0.24], ['rhZ', -0.24], ['spX', 0.38], ['hdX', -0.32], ['lsZ', 0.95 + w * 0.08], ['rsZ', -0.95 - w * 0.08], ['le', -0.5], ['re', -0.5], ['y', -0.08 + w * 0.012]]) t[k] = lerp(t[k], x, q);
+    }
+    if (this.call) { t.rsZ = lerp(t.rsZ, -2.65 + Math.sin(this.actT * 9) * 0.22, this.call); t.rsX = lerp(t.rsX, 0, this.call); t.re = lerp(t.re, -0.15, this.call); } /* „Hier!“ */
+    if (this.lunge >= 0) { /* Ausfallschritt zum Ball, seite 1 = eigenes linkes Bein */
+      this.lunge += dt; const q = smooth(0, 0.12, this.lunge) * (1 - smooth(0.42, 0.75, this.lunge)), l = this.side > 0;
+      for (const [k, x] of [[l ? 'lhZ' : 'rhZ', l ? 1.05 : -1.05], [l ? 'lk' : 'rk', 0.05], [l ? 'rk' : 'lk', 1.25], [l ? 'rhX' : 'lhX', -0.75], ['spZ', l ? 0.4 : -0.4], ['y', -0.24], ['lsZ', 1.4], ['rsZ', -1.4]]) t[k] = lerp(t[k], x, q);
+      if (this.lunge > 0.75) this.lunge = -1;
     }
     if (this.kick >= 0) { /* Schuss: ausholen, durchziehen, auspendeln (rechtes Bein) */
       this.kick += dt; const k = this.kick, back = smooth(0, 0.09, k) * (1 - smooth(0.09, 0.15, k)), thru = smooth(0.09, 0.17, k) * (1 - smooth(0.26, 0.5, k));
@@ -301,12 +314,17 @@ class Buehne {
     for (let i = 0; i < 16; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: this.glowTex, color: '#fff3c4', transparent: true, opacity: 0.5 * (1 - i / 16), blending: T.AdditiveBlending, depthWrite: false })); s.scale.setScalar(0.62 * (1 - i / 20)); s.visible = false; this.scene.add(s); this.tr.push(s); }
     this.trPos = [];
   }
-  stepTrail(on) {
+  /* soft: flacher Pass, nur ein leichter Schweif; voll beim Torschuss */
+  stepTrail(on, soft) {
     if (on) { this.trPos.unshift(this.ball.position.clone()); if (this.trPos.length > 16) this.trPos.pop(); } else if (this.trPos.length) this.trPos.pop();
-    this.tr.forEach((s, i) => { const p = this.trPos[i]; s.visible = !!p; if (p) s.position.copy(p); });
+    this.tr.forEach((s, i) => { const p = this.trPos[i]; s.visible = !!p; if (p) { s.position.copy(p); s.material.opacity = (soft ? 0.16 : 0.5) * (1 - i / 16); s.scale.setScalar((soft ? 0.42 : 0.62) * (1 - i / 20)); } });
   }
+  /* Staub: kleine Wolke beim Antritt und bei der Ballannahme */
+  puff(x, z, n) { for (let i = 0; i < n; i++) { const d = this.dust[this.di = (this.di + 1) % this.dust.length], a = Math.random() * 6.28; d.t = 0; d.s.position.set(x, 0.08, z); d.vx = Math.cos(a) * rand(0.3, 1.1); d.vz = Math.sin(a) * rand(0.3, 1.1); } }
+  stepDust(dt) { for (const d of this.dust) { d.t += dt; const q = d.t / 0.55; d.s.visible = q < 1; if (q < 1) { d.s.position.x += d.vx * dt; d.s.position.z += d.vz * dt; d.s.position.y += dt * 0.5; d.s.scale.setScalar(0.3 + q * 0.75); d.s.material.opacity = 0.6 * (1 - q); } } }
   marks() {
     const T = THREE;
+    this.di = 0; this.dust = Array.from({ length: 24 }, () => { const s = new T.Sprite(new T.SpriteMaterial({ map: this.glowTex, color: this.sceneId === 0 ? '#e9c694' : '#cfe3c4', transparent: true, depthWrite: false })); s.visible = false; this.scene.add(s); return { s, t: 9, vx: 0, vz: 0 }; });
     /* Passweg: flaches Band mit laufenden Pfeilen */
     const at = this.tex(64, 64, (g) => { g.fillStyle = 'rgba(255,255,255,0.28)'; g.fillRect(6, 0, 52, 64); g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(32, 8); g.lineTo(56, 38); g.lineTo(56, 54); g.lineTo(32, 26); g.lineTo(8, 54); g.lineTo(8, 38); g.closePath(); g.fill(); });
     at.wrapT = T.RepeatWrapping;
