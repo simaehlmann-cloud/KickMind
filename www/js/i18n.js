@@ -625,6 +625,32 @@ Object.assign(EN, {
 });
 
 Object.assign(EN, {
+  /* Wochenziele und Pokal */
+  'Wochenziele': 'Weekly goals', 'Diese Woche': 'This week', 'Ausrüstung zum Erspielen': 'Gear you can earn',
+  'Diese Sachen gibt es nicht für Münzen, nur für geschaffte Wochenziele.': 'You cannot buy these with coins, only earn them with weekly goals.',
+  '{a} von 3 geschafft · {n} Münzen je Ziel': '{a} of 3 done · {n} coins per goal', '{a} von 3 geschafft': '{a} of 3 done', 'Alle drei geschafft': 'All three done',
+  'Stark, alles geschafft! Am Montag kommen drei neue Ziele.': 'Great, all done! Three new goals arrive on Monday.',
+  'Schaffst du alle drei, gibt es {n} Münzen dazu. Am Montag kommen drei neue Ziele.': 'Complete all three for {n} extra coins. Three new goals arrive on Monday.',
+  'Insgesamt geschafft: {n}. Geschaffte Ziele verfallen nie.': 'Completed in total: {n}. Completed goals never expire.', 'Insgesamt geschafft: {n}. Du hast die ganze Ausrüstung!': 'Completed in total: {n}. You have all the gear!',
+  '{a} von {b} Zielen': '{a} of {b} goals', 'Gehört dir': 'Yours', 'Alle drei Wochenziele geschafft! +{n} Münzen': 'All three weekly goals done! +{n} coins', 'Wochenziel geschafft! +{n} Münzen': 'Weekly goal done! +{n} coins',
+  'Schieße {n} Tore im Match': 'Score {n} goals in matches', 'Gewinne {n} Spiele': 'Win {n} games', 'Halte {n} Schüsse im Tor': 'Save {n} shots in goal', 'Schaffe {n} Szenen im Match': 'Complete {n} scenes in matches',
+  'Mach {n}-mal das Kopftraining': 'Do the brain training {n} times', 'Löse {n} Übungen im Kopftraining': 'Solve {n} brain training exercises',
+  'Sammle {n} Kontakte beim Jonglieren': 'Collect {n} touches in keep-ups', 'Spiele {n}-mal in Liga oder Pokal': 'Play {n} league or cup games', 'Zeige {n} Tricks': 'Show {n} tricks',
+  'Pokal': 'Cup', 'Viertelfinale': 'Quarter-final', 'Halbfinale': 'Semi-final', 'Finale': 'Final', 'Pokalspiel offen': 'Cup game open', 'Pokal, {r}': 'Cup, {r}',
+  'Raus im Viertelfinale.': 'Out in the quarter-final.', 'Raus im Halbfinale.': 'Out in the semi-final.', 'Finale verloren.': 'Lost the final.',
+  'Schon {n}-mal gewonnen': 'Won {n} times so far', 'Drei Siege bis zum Pokal': 'Three wins to the cup', 'Du hast den Pokal gewonnen!': 'You won the cup!', 'Du hast den Pokal gewonnen! +{n} Münzen': 'You won the cup! +{n} coins',
+  'In der nächsten Ligasaison startet ein neuer.': 'A new cup starts with the next league season.', '{r} gegen {t}': '{r} against {t}', 'Bei Gleichstand gibt es Elfmeterschießen.': 'A draw goes to penalties.',
+  'Öffnet nach dem {n}. Spieltag der Liga.': 'Opens after league matchday {n}.', 'Beendet': 'Finished', 'Der Pokal braucht die 3D-Ansicht.': 'The cup needs the 3D view.',
+  '{s} im Elfmeterschießen.': '{s} on penalties.', 'Du stehst im {r}! +{n} Münzen': 'You are in the {r}! +{n} coins', 'Eine Runde weiter': 'Through to the next round', 'Ausgeschieden': 'Knocked out',
+  'Nächste Runde': 'Next round', 'Weiter in der Liga': 'Back to the league', 'Die nächste Pokalrunde ist offen.': 'The next cup round is open.', '* nach Elfmeterschießen': '* after penalties',
+  'Pokalheld': 'Cup hero', 'Den Pokal gewinnen': 'Win the cup', 'Pokalschreck': 'Cup specialist', 'Den Pokal 3-mal gewinnen': 'Win the cup 3 times',
+  'Auf Kurs': 'On track', '3 Wochenziele schaffen (egal wann)': 'Complete 3 weekly goals (any time)', 'Zielstrebig': 'Determined', '10 Wochenziele schaffen (egal wann)': 'Complete 10 weekly goals (any time)', 'Unaufhaltsam': 'Unstoppable', '25 Wochenziele schaffen (egal wann)': 'Complete 25 weekly goals (any time)',
+  'Wochen-Stirnband': 'Weekly headband', 'Leuchtorange, für 3 Wochenziele.': 'Bright orange, for 3 weekly goals.', 'Sternschnuppe': 'Shooting star', 'Nachtblau mit leuchtendem Streifen, für 10 Wochenziele.': 'Midnight blue with a glowing stripe, for 10 weekly goals.',
+  'Blitz-Trikot': 'Lightning shirt', 'Goldene Zacken auf der Brust, für 25 Wochenziele.': 'Golden zigzags on the chest, for 25 weekly goals.', 'Aufsteiger-Binde': 'Promotion armband', 'Grüne Binde für deinen ersten Aufstieg.': 'Green armband for your first promotion.',
+  'Topliga-Trikot': 'Top league shirt', 'Karos für den Meister der Topliga.': 'Checks for the champion of the top league.', 'Goldmedaille': 'Gold medal', 'Für deinen ersten Pokalsieg.': 'For your first cup win.', 'Finalball': 'Final ball', 'Goldener Endspielball für 3 Pokalsiege.': 'Golden match ball for 3 cup wins.'
+});
+
+Object.assign(EN, {
   /* Kopftraining: neue Mini-Spiele */
   'Spieler verfolgen': 'Track the players', 'Schiri-Pfiff': "Referee's whistle", 'Flugbahn': 'Flight path', 'Rundumblick': 'All-round view', 'Regelwechsel': 'Rule switch', 'Anzeigetafel rechnen': 'Scoreboard sums',
   'Konzentration': 'Concentration', 'Denken': 'Thinking',

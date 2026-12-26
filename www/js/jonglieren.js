@@ -64,7 +64,7 @@ const JONG = (() => {
   function drop() { stage.drop(() => { if (J.state === 'fällt') { if (J.lives > 0) { J.last = null; serve(); } else finish(); } }); stage.three.J.man = null; J.state = 'fällt'; lives(J.lives - 1); buzz(130); audio.miss(); setTimeout(() => audio.kick(0.2), 420); }
   function finish() {
     if (J.state === 'ende') return; J.state = 'ende'; const c = Math.min(60, Math.floor(J.n / 2) + J.tasks * 5), record = J.n > S.jong.best; S.jong.best = Math.max(S.jong.best, J.n); S.jong.tasks += J.tasks; S.coins = Math.min(9999999, S.coins + c); S.earned += c;
-    for (const k of ['timing', 'konzentration']) if (J.n >= 10) { S.skills[k].n++; } persist(); const tr = checkTrophies({ run: {} }); setTask(null);
+    for (const k of ['timing', 'konzentration']) if (J.n >= 10) { S.skills[k].n++; } persist(); const tr = checkTrophies({ run: {} }).concat(WOCHE.add({ jong: J.n })); setTask(null);
     if (record && J.n >= 5) { stage.three.J.man = null; stage.celebrate(figureOf(null).cheer.kind); audio.cheer(0.25); } $('#j-best').textContent = _t('Rekord: {n}', { n: S.jong.best });
     sheet({ n: J.n, t: J.tasks, c, record: record && J.n >= 5 }); if (tr && tr.length) $('#j-res').textContent = '🏆 ' + tr.map((x) => _t(x.name)).join(' · ');
   }

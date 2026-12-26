@@ -56,6 +56,11 @@ function trophyCheck(id, ctx) {
     case 'hl3': return HIGHLIGHTS.some((h) => starsOf(h.id) === 3);
     case 'liga_up': return S.liga.ups > 0;
     case 'liga_champ': return S.liga.champ > 0;
+    case 'pokal1': return S.pokal.siege >= 1;
+    case 'pokal3': return S.pokal.siege >= 3;
+    case 'woche3': return S.woche.n >= 3;
+    case 'woche10': return S.woche.n >= 10;
+    case 'woche25': return S.woche.n >= 25;
     case 'duell1': return S.duell.w > 0;
     case 'jong30': return S.jong.best >= 30;
     case 'jongtask': return S.jong.tasks >= 10;

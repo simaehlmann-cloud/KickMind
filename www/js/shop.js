@@ -22,10 +22,12 @@ function itemSwatch(it) {
       case 'fade': return `linear-gradient(180deg, ${j}, ${c2})`;
       case 'stars': return `radial-gradient(circle at 30% 30%, ${j} 0 2px, transparent 3px), radial-gradient(circle at 70% 55%, ${j} 0 2px, transparent 3px), radial-gradient(circle at 40% 75%, ${j} 0 2px, transparent 3px), #1b1f33`;
       case 'gold': return `linear-gradient(180deg, ${j} 0 30%, #e8b931 30% 38%, ${j} 38% 62%, #e8b931 62% 70%, ${j} 70%)`;
+      case 'blitz': return `linear-gradient(135deg, transparent 0 33%, ${c2} 33% 50%, transparent 50%) 0 50% / 16px 16px repeat-x, linear-gradient(225deg, transparent 0 33%, ${c2} 33% 50%, transparent 50%) 0 50% / 16px 16px repeat-x, ${j}`;
+      case 'karo': return `conic-gradient(${j} 25%, ${c2} 0 50%, ${j} 0 75%, ${c2} 0) 0 0 / 18px 18px`;
       default: return j;
     }
     case 'hair': return it.c || look('hair');
-    case 'acc': return it.kind === 'none' ? `repeating-linear-gradient(45deg, #2a3157 0 6px, #1d2446 6px 12px)` : it.kind === 'captain' ? `linear-gradient(180deg, ${j} 0 35%, ${it.c} 35% 65%, ${j} 65%)` : `radial-gradient(circle, ${j} 0 38%, ${it.c} 40% 62%, ${j} 64%)`;
+    case 'acc': return it.kind === 'none' ? `repeating-linear-gradient(45deg, #2a3157 0 6px, #1d2446 6px 12px)` : it.kind === 'medal' ? `radial-gradient(circle at 50% 64%, #fff3c4 0 8%, ${it.c} 9% 24%, transparent 25%), linear-gradient(62deg, transparent 0 40%, #e63946 40% 47%, transparent 47%), linear-gradient(-62deg, transparent 0 40%, #e63946 40% 47%, transparent 47%), ${j}` : it.kind === 'captain' ? `linear-gradient(180deg, ${j} 0 35%, ${it.c} 35% 65%, ${j} 65%)` : `radial-gradient(circle, ${j} 0 38%, ${it.c} 40% 62%, ${j} 64%)`;
     case 'trick': case 'cheer': return `radial-gradient(circle at 50% 45%, ${rgba(it.c, 0.95)} 0 30%, ${rgba(it.c, 0.25)} 31% 58%, #1d2446 60%)`;
   }
   return '#333';

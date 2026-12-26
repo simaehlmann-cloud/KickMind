@@ -233,8 +233,8 @@ function rimLight(mat, col) {
 }
 
 class Buehne {
-  constructor(cv, scene, ball, col, rain) {
-    const th = THEMES[scene] || THEMES[3]; this.th = rain ? Object.assign({}, th, { fall: 'regen', wet: true }) : th; this.col = col || '#2f7fe8';
+  constructor(cv, scene, ball, col, rain, gast) {
+    const th = THEMES[scene] || THEMES[3]; this.th = rain ? Object.assign({}, th, { fall: 'regen', wet: true }) : th; this.col = col || '#2f7fe8'; this.gast = gast || '#e0394a';
     this.sceneId = scene; const T = THREE, r = this.renderer = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
     if (T.ColorManagement) T.ColorManagement.legacyMode = false;
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.outputEncoding = T.sRGBEncoding; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.12;

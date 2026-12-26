@@ -27,8 +27,8 @@ const MATCH = { on: true };
   function build() {
     G.mine = null; const cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true'); box.prepend(cv);
     const me = opts.me || figureOf(null), R = foe(), kit = (pattern, c2) => Object.assign({}, ITEM[DEFAULT_EQUIP.kit], { pattern, c2 }), none = ITEM[DEFAULT_EQUIP.acc];
-    B = new Buehne(cv, STAGES[opts.st].scene, me.ball, me.jersey, opts.rain);
     const own = { jersey: me.jersey, shorts: me.shorts, kit: me.kit, acc: none }, away = { jersey: [R.kit].concat(AWAY_KITS).filter(Boolean).reduce((a, c) => (dist(a, me.jersey) < 140 && dist(c, me.jersey) > dist(a, me.jersey) + 60 ? c : a)), shorts: '#33203a', kit: me.kit.pattern === 'plain' ? kit('hoops', '#f7f3e6') : kit('plain'), acc: none };
+    B = new Buehne(cv, STAGES[opts.st].scene, me.ball, me.jersey, opts.rain, away.jersey);
     const P = (base, hair, hairCol, skin, number, gender, fine) => new Kicker(B.scene, Object.assign({ hair, hairCol, skin, number, gender: gender || 'm' }, base), !fine); /* nur du und der Rivale stehen groß im Bild, alle anderen bekommen einfachere Haare */
     const rival = (yes, base, num) => (yes ? P(Object.assign({}, base, { acc: Object.assign({}, none, R.look.acc) }), R.look.hair, R.look.hairCol, R.look.skin, R.num, R.gender, true) : P(base, 'kurz', '#1f1613', '#c68654', num));
     const nums = [11, 9, 7, 5, 3].filter((n) => n !== me.number);
@@ -66,6 +66,7 @@ const MATCH = { on: true };
     size(); score(); setSlow(false); ui3.pause.hidden = true; ui3.shout.hidden = true; ui3.replay.hidden = true; ui3.hud.hidden = true; ui3.rival.hidden = false; tagsOff();
     const R = foe(), solo = !!(o.hl || o.calm); $('#m-go').textContent = _t(solo ? 'Los' : 'Anpfiff'); $('#m-quit').textContent = _t(o.hl ? 'Highlight beenden' : o.calm ? 'Übungsmatch beenden' : 'Match beenden'); $('#m-home').textContent = o.hl ? _t(o.hl.unit) : _t(o.ghost ? 'Du' : 'Wir'); { const a = $('#m-away'), c = o.ghost ? o.ghost.col : G.kit; a.textContent = o.ghost ? o.ghost.name : foe().name.split(' ')[0]; a.style.background = c; a.style.color = luminance(c) > 0.6 ? '#1b1a2e' : '#ffffff'; } $('#m-away').hidden = solo; $('#m-r-day').textContent = o.day || _t('Spieltag {n}', { n: o.m + 1 }); $('#m-r-name').textContent = o.head || R.name; $('#m-r-name').classList.toggle('lang', (o.head || '').length > 12); $('#m-r-team').textContent = o.sub || _t(R.team) + '. ' + _t(R.style); $('#m-r-line').textContent = o.line === '' ? '' : quote(o.line || R.lines[o.m]);
     $('#m-r-event').hidden = !o.derby && !o.rain; $('#m-r-event').textContent = o.rain ? _t('Regenspiel! Auf nassem Boden rollt jeder Pass schneller.') : _t('Derby! Gewinnst du, gibt es doppelte Münzen.'); clear(); lineUp(); G.snap = true; step(0.001); B.render();
+    sound(); audio.music(solo ? null : o.cup ? 'pokal' : o.st ? 'einlauf' : 'titel'); /* Einlaufmusik, solange die Karte mit dem Gegner steht */
     $('#m-go').focus({ preventScroll: true });
   }
   function lineUp() { /* Anstoß-Bild: der Rivale vorn, sein Team dahinter */
@@ -75,7 +76,7 @@ const MATCH = { on: true };
   const sound = () => { audio.crowdStart(Math.max(0.3, STAGES[opts.st].crowd), opts.st, opts.rain || STAGES[opts.st].fx === 'rain'); audio.mood(clamp(G.home - G.away, -1, 1)); };
   function kickoff() {
     if (G.phase !== 'rival') return;
-    audio.unlock(); sound(); audio.whistle(); ui3.rival.hidden = true; ui3.hud.hidden = false; scene(0);
+    audio.unlock(); audio.music(null); if (!audio.crowdOn()) sound(); audio.whistle(); ui3.rival.hidden = true; ui3.hud.hidden = false; scene(0);
   }
   function scene(n) {
     if (n !== G.n) G.retry = 0; G.n = n; G.kind = G.plan[n]; if (opts.seed) { rnd = seeded(opts.seed * 97 + n * 7919); G.lastFree = -1; G.swap = n % 2 === 0; G.last = null; } /* im Duell hängt keine Szene von der vorigen ab */ ui3.min.textContent = opts.calm || opts.hl ? (opts.hl && opts.hl.gates ? '0/' + opts.hl.gates : (n + 1) + '/' + G.plan.length) : G.so ? _t('i. E.') : G.extra ? _t('90.+3') : Math.round(88 * (n + 0.75) / G.plan.length) + (LANG === 'en' ? '\u2032' : '.');
@@ -96,7 +97,7 @@ const MATCH = { on: true };
     G.t = 0; G.clock = 0; G.look = 0; G.lookV = 0; G.seen = [false, false, false]; G.dwell = [0, 0, 0]; setSlow(false); G.rec = []; G.drag = null; G.shot = null; G.pass = null; G.free3 = null; G.result = null; G.lostTo = null; G.own = null; G.free = null; G.drib = null; G.chip = false; G.rush = false; G.kz = 0.9; G.slal = null; G.fp = null; padOff(); G.cur = G.mv = null; G.inS = -1; G.sta = 1; G.puste = false; B.gates(null); B.wand(false); if (B.arc) B.arc(null); ui3.chip.hidden = true;
     const k = us.findIndex((u) => u === G.mine); if (G.mine && k !== OWN) { [us[k], us[OWN]] = [us[OWN], us[k]]; } G.mine = us[OWN];
     for (const f of everyone()) { f.ring.visible = false; f.root.visible = true; } keeper.act = 'lauf'; B.net.visible = true;
-    B.trPos.length = 0; B.ct = 0.01; B.stepConf(0.02); B.netHit = { x: 0, y: 0, t: 9 }; B.stepNet(0); B.clearSpots(); B.stepDust(9); hideMarks(); ui3.shout.hidden = true;
+    B.trPos.length = 0; B.ct = 0.01; B.stepConf(0.02); B.netHit = { x: 0, y: 0, t: 9 }; B.stepNet(0); B.clearSpots(); B.stepDust(9); B.mood.clear(); hideMarks(); ui3.shout.hidden = true;
   }
   /* Duell: es zählen die geschafften Szenen, neben denen des Freundes bis hierher */
   const pts = () => G.log.filter((x) => x.ok).length, theirs = () => opts.ghost.ok.slice(0, G.log.length).filter(Boolean).length;
@@ -127,7 +128,7 @@ const MATCH = { on: true };
     phase('ende'); ui3.hud.hidden = true; ui3.btn.hidden = false; audio.whistle('end');
     const won = ahead(); clear(); G.phase = 'ende'; G.t = 0;
     us.forEach((m, i) => { m.place([-1.5, 1.5, 0.75, -0.55][i], [15.4, 15.4, 14.6, 16][i], 0); m.act = won ? 'jubel' : 'enttaeuscht'; m.actT = i * 0.31; m.face(won ? 'cheer' : 'focus'); });
-    opp.forEach((o, i) => { o.place(9 + i, 5, 0); }); keeper.place(3, 1, 0); B.ball.position.set(0.6, BALL_R, 17); G.snap = true; if (won) { B.burst(); B.hype.value = 1; audio.cheer(0.28); }
+    opp.forEach((o, i) => { o.place(9 + i, 5, 0); }); keeper.place(3, 1, 0); B.ball.position.set(0.6, BALL_R, 17); G.snap = true; if (won) { B.burst(); B.hype.value = 1; audio.cheer(0.28); } if (!opts.calm && !(G.home === G.away && !G.so)) B.mood.react(won ? 'heim' : 'gast', 6);
     shout(opts.hl ? String(G.hlN) : opts.calm ? _t('Geschafft!') : G.so ? G.so.h + ':' + G.so.a : opts.ghost ? pts() + ':' + theirs() : G.home + ':' + G.away, !!opts.calm); score();
   }
   function done(quit) {
@@ -266,7 +267,7 @@ const MATCH = { on: true };
     G.phase = p; G.t = 0; G.drag = null; hideMarks(); const T = taskOf(p); ui3.chip.hidden = !((p === 'run' || (p === 'spiel' && G.fp.finish)) && can('reaktion'));
     ui3.task.hidden = !T; ui3.bar.hidden = !TIMED.includes(p) || !!opts.calm; ui3.replay.hidden = p !== 'replay';
     if (T) { ui3.t.textContent = _t(T[0], p === 'laufen' ? { n: 1, m: G.path.length } : null); ui3.s.textContent = _t(opts.calm && p === 'pass' ? 'Wische zum freien Mitspieler. Probier auch die Zeitlupe unten rechts: Freie Wege leuchten grün.' : T[1]); ui3.s.hidden = false; }
-    padSet(p);
+    padSet(p); if ((p === 'run' || p === 'frei' || p === 'kontra') && !opts.calm) audio.tense();
     if (!SLOWABLE.includes(p)) setSlow(false);
     if (p === 'run') G.jx = rand(0, 6); if (opts.calm && p === 'pass') G.charge = 1;
     slowUi();
@@ -311,7 +312,7 @@ const MATCH = { on: true };
   function endZiel(s, b) {
     const ok = good(s.r), h = G.hero, wand = G.free.ziel === 'wand'; phase('after'); buzz(ok ? [60, 40, 120] : 60);
     G.result = ok ? (wand ? 'in' : 'hit') : s.r === 'low' ? 'low' : 'miss'; shout(_t(ok ? (wand ? 'Treffer!' : 'Latte!') : { wall: 'Gegen die Wand', low: 'Ins Tor, zu tief', over: 'Drüber', wide: 'Vorbei', post: 'Pfosten' }[s.r]), true);
-    if (ok) { addGoal(true); audio.cheer(0.22); B.hype.value = 0.9; h.act = 'jubel'; h.actT = 0; h.face('cheer'); } else { audio.miss(); h.act = 'enttaeuscht'; }
+    if (ok) { addGoal(true); audio.cheer(0.22); B.hype.value = 0.9; B.mood.react('heim', 1.6); h.act = 'jubel'; h.actT = 0; h.face('cheer'); } else { audio.miss(); B.mood.react('knapp', 1.4); h.act = 'enttaeuscht'; }
     if (s.r === 'in' || s.r === 'low') { audio.net(); B.hitNet(s.x, s.y); G.free3 = V(s.x * 0.15, 0.4, -5); b.z = -0.1; }
     else if (s.r === 'wall') { audio.thud(0.6, 260); G.free3 = V(s.x * 0.4, 1.4, 5.5); b.z = 0.25; }
     else if (s.r === 'bar' || s.r === 'post') { audio.post(); G.free3 = V(s.x * 0.3, 3.2, 5.5); b.z = 0.25; }
@@ -320,8 +321,8 @@ const MATCH = { on: true };
   function endShot() {
     const s = G.shot, b = B.ball.position, sg = Math.sign(s.x - (s.dv ? s.dv.kx : s.kx)) || 1; if (G.free && G.free.ziel) { endZiel(s, b); return; } G.result = s.r; G.goalGt = G.gt; phase('after');
     if (s.r === 'goal') {
-      addGoal(true); shout(_t('TOR!')); audio.net(); audio.cheer(0.32); buzz([60, 40, 120]);
-      B.hitNet(s.x, s.y); B.burst(); B.hype.value = 1.1; G.free3 = V((s.x - G.hero.pos.x) * 0.5, 1.2, -5);
+      addGoal(true); shout(_t('TOR!')); audio.goal(); buzz([60, 40, 120]);
+      B.hitNet(s.x, s.y); B.burst(); B.hype.value = 1.1; B.mood.react('heim'); G.free3 = V((s.x - G.hero.pos.x) * 0.5, 1.2, -5);
       G.hero.act = 'flieger'; G.hero.face('cheer'); us.forEach((m) => { if (m !== G.hero) { m.act = 'lauf'; m.face('cheer'); } }); opp.forEach((o) => { o.act = 'enttaeuscht'; });
     } else {
       shout(_t({ save: 'Gehalten', block: G.fp ? 'Geblockt' : 'In die Mauer', over: 'Drüber', wide: 'Vorbei', post: 'Pfosten', bar: 'Latte' }[s.r]), true); buzz(130);
@@ -329,6 +330,7 @@ const MATCH = { on: true };
       else if (s.r === 'save') { audio.save(); G.free3 = V(sg * 3.5, 2.6, 5); B.hype.value = 0.6; }
       else if (s.r === 'post' || s.r === 'bar') { audio.post(); G.free3 = s.r === 'bar' ? V(0, 4, 6) : V(-Math.sign(s.x) * 3, 1, 6); B.hype.value = 0.7; }
       else G.free3 = V((s.x - G.hero.pos.x) * 1.2, 1, -SHOT_V * 0.8);
+      if (['post', 'bar', 'over', 'wide'].includes(s.r)) B.mood.react('knapp', 1.6);
       audio.miss(); us.forEach((m) => { m.act = 'enttaeuscht'; });
     }
     if (s.r !== 'block') b.z = Math.min(b.z, 0.2);
@@ -341,7 +343,7 @@ const MATCH = { on: true };
     if (G.freeze > 0) { G.freeze -= rt; camera(rt * 0.2); return; } /* kurzer Stillstand beim Treffer */
     const want = G.slow ? SLOW : 1; G.ts += (want - G.ts) * (1 - Math.exp(-rt * 14)); const dt = rt * G.ts, p = G.phase;
     if (G.slow) { G.charge -= rt / ((can('konzentration') ? 4 : SLOW_SEC) * (S.settings.stick ? 1 : PW.konzentration)); G.beat -= rt; if (G.beat <= 0) { G.beat = 0.62; audio.thud(0.5, 95); setTimeout(() => { if (G.slow) audio.thud(0.32, 80); }, 170); } if (G.charge <= 0) { G.charge = 0; setSlow(false); } }
-    G.t += dt; G.gt += dt; G.clock += dt; B.time.value += rt; if ((G.chant -= rt) < 0) { G.chant = 13 + Math.random() * 7; if (STAGES[opts.st].crowd >= 0.3 && p !== 'takt' && p !== 'rival') audio.clapChant(); }
+    G.t += dt; G.gt += dt; G.clock += dt; B.time.value += rt; B.mood.step(rt); if ((G.chant -= rt) < 0) { G.chant = 13 + Math.random() * 7; if (p !== 'takt' && p !== 'rival') audio.clapChant(); }
     B.hype.value += ((p === 'run' ? 0.4 : 0.22) * clamp(1 + (G.home - G.away) * 0.45, 0.3, 1.9) - B.hype.value) * (1 - Math.exp(-rt * 0.35));
     if (G.shoutT > 0) { G.shoutT -= rt; if (G.shoutT <= 0) ui3.shout.hidden = true; }
     if (p === 'replay') { replay(rt); return; }
@@ -645,9 +647,9 @@ const MATCH = { on: true };
   function endKontra() {
     const o = G.own, b = B.ball.position, d = o.dive, ok = d && d.side === o.side && d.t >= 0.12; count(!!ok); G.shot = null; B.clearSpots(); setSlow(false);
     if (ok) {
-      G.result = 'save'; G.saves++; if (opts.hl) { G.hlN++; score(); } charge(0.34); G.freeze = 0.07; phase('after'); shout(_t('Gehalten!'), true); audio.save(); audio.cheer(0.2); buzz([40, 40, 80]); G.free3 = V(o.side * 4, 2.4, 4.5); B.hype.value = 0.9; opp.forEach((k) => { k.act = 'enttaeuscht'; }); us.forEach((m) => { if (m !== me()) { m.act = 'jubel'; m.face('cheer'); } });
+      G.result = 'save'; G.saves++; if (opts.hl) { G.hlN++; score(); } charge(0.34); G.freeze = 0.07; phase('after'); shout(_t('Gehalten!'), true); audio.save(); audio.cheer(0.2); buzz([40, 40, 80]); G.free3 = V(o.side * 4, 2.4, 4.5); B.hype.value = 0.9; B.mood.react('heim', 1.6); opp.forEach((k) => { k.act = 'enttaeuscht'; }); us.forEach((m) => { if (m !== me()) { m.act = 'jubel'; m.face('cheer'); } });
     } else {
-      G.result = 'concede'; addGoal(false); phase('after'); shout(_t('Gegentor'), true); audio.conceded(); buzz([120, 60, 120]); G.free3 = V(o.side * 0.6, 0.5, -4); G.shooter.act = 'flieger'; G.shooter.face('cheer'); us.forEach((m) => { if (m !== me()) m.act = 'enttaeuscht'; });
+      G.result = 'concede'; addGoal(false); phase('after'); shout(_t('Gegentor'), true); audio.conceded(); B.mood.react('gast'); buzz([120, 60, 120]); G.free3 = V(o.side * 0.6, 0.5, -4); G.shooter.act = 'flieger'; G.shooter.face('cheer'); us.forEach((m) => { if (m !== me()) m.act = 'enttaeuscht'; });
     }
     b.z = o.pen ? 0.25 : 0.4;
   }
@@ -680,13 +682,13 @@ const MATCH = { on: true };
   /* ---------- Wiederholung ---------- */
   function startReplay() {
     const a = G.shot.gt - 0.9, z = G.goalGt + 0.95; G.rp = G.rec.filter((f) => f.gt >= a && f.gt <= z); if (G.rp.length < 8) { next(); return; }
-    for (const o of opp) o.root.visible = true; G.rt = 0; G.ri = 0; G.rnet = false; ui3.shout.hidden = true; phase('replay'); G.cam = G.n % 2 ? 'side' : 'net'; B.ct = 0.01; B.stepConf(0.02); G.hero.ring.visible = false;
+    for (const o of opp) o.root.visible = true; G.rt = 0; G.ri = 0; G.rnet = false; ui3.shout.hidden = true; phase('replay'); G.cam = G.n % 2 ? 'side' : 'net'; B.ct = 0.01; B.stepConf(0.02); G.hero.ring.visible = false; B.mood.clear();
   }
   function replay(rt) {
     const R = G.rp, t0 = R[0].gt; G.rt += rt * 0.42; const now = t0 + G.rt; while (G.ri < R.length - 2 && R[G.ri + 1].gt <= now) G.ri++;
     const a = R[G.ri], b = R[G.ri + 1], f = clamp((now - a.gt) / Math.max(1e-4, b.gt - a.gt), 0, 1), bp = B.ball.position;
     everyone().forEach((k, i) => k.load(a.k[i], b.k[i], f)); const ox = bp.x, oz = bp.z; bp.set(lerp(a.b[0], b.b[0], f), lerp(a.b[1], b.b[1], f), lerp(a.b[2], b.b[2], f)); spin(bp.x - ox, bp.z - oz);
-    if (!G.rnet && now >= G.goalGt) { G.rnet = true; B.hitNet(G.shot.x, G.shot.y); audio.net(); audio.crowdSwell(0.7, 1.6); B.hype.value = 1; }
+    if (!G.rnet && now >= G.goalGt) { G.rnet = true; B.hitNet(G.shot.x, G.shot.y); audio.net(); audio.crowdSwell(0.7, 1.6); B.hype.value = 1; B.mood.react('heim'); }
     B.stepNet(rt * 0.42); B.stepTrail(now > G.shot.gt + LAG && now < G.goalGt);
     const c = B.camera, s = Math.sign(G.shot.x) || 1;
     if (G.cam === 'net') { c.position.set(G.shot.x * 0.55, 1.9 + G.rt * 0.12, -4.4); c.lookAt(lerp(bp.x, G.shot.x * 0.55, 0.45), clamp(bp.y, 0.7, 1.4), Math.max(bp.z, 1) * 0.8 + 1); fov(40); }

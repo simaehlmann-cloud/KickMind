@@ -20,7 +20,7 @@ const PART_LABEL = { foot: 'Fuß', thigh: 'Oberschenkel', knee: 'Knie', shoulder
    sil/three: Lichtstimmung für Silhouette und 3D-Figur.
    scene: Kulissen-Bau, fx: Wetter und Effekte, crowd: Lautstärke des Publikums (0 bis 1). */
 const STAGES = [
-  { short: 'Bolzplatz', scene: 0, fx: 'none', crowd: 0, name: 'Bolzplatz im Viertel', desc: 'Zwischen Zaun und Schotter', need: 0, pro: false,
+  { short: 'Bolzplatz', scene: 0, fx: 'none', crowd: 0.15, name: 'Bolzplatz im Viertel', desc: 'Zwischen Zaun und Schotter', need: 0, pro: false,
     sil: { sky: ['#14103a', '#3d2468', '#b9486a', '#ff8a4f', '#ffc46b'], sun: '#ffe2a6', skyline: '#2a1840', ground: ['#2a1631', '#0c0818'], glow: '255,160,90', rim: '#ffb56b', lights: true },
     three: { sky: ['#3d5fa8', '#8fa6d6', '#f6b38a', '#f9d39b'], fog: '#e8b796', near: 14, far: 34, ground: '#b58e66', speck: ['rgba(90,62,38,0.35)', 'rgba(240,215,180,0.3)'], hemi: ['#cfe0ff', '#8a6646', 0.85], sun: ['#ffd7a3', 1.55], exp: 1.05 } },
   { short: 'Waldrand', scene: 1, fx: 'leaves', crowd: 0.25, name: 'Sportplatz am Waldrand', desc: 'Wind in den Bäumen, erste Zuschauer', need: 12, pro: false,
@@ -244,7 +244,14 @@ const SHOP = [
   { id: 'b_star', cat: 'ball', name: 'Sternenball', price: 0, trophy: 'stars_all', tier: 'legende', base: '#1b1f33', patch: '#ffd23f', glow: '#ffd23f', desc: 'Für alle Sterne der Karriere.' },
   { id: 'k_champ', cat: 'kit', name: 'Meister-Trikot', price: 0, trophy: 'final', tier: 'legende', pattern: 'gold', c2: '#e8b931', desc: 'Für den Sieg im Pokalspiel der Final-Arena.' },
   { id: 'j_cup', cat: 'cheer', name: 'Pokal stemmen', price: 0, trophy: 'daily7', tier: 'episch', kind: 'cup', c: '#e8b931', desc: 'Für 7 geschaffte Tages-Challenges.' },
-  { id: 'h_brain', cat: 'hair', name: 'Neon-Denker', price: 0, trophy: 'train7', tier: 'episch', c: '#b06bff', desc: 'Leuchtlila für 7 Tage Kopftraining in Folge.' }
+  { id: 'h_brain', cat: 'hair', name: 'Neon-Denker', price: 0, trophy: 'train7', tier: 'episch', c: '#b06bff', desc: 'Leuchtlila für 7 Tage Kopftraining in Folge.' },
+  { id: 'a_ziel', cat: 'acc', name: 'Wochen-Stirnband', price: 0, trophy: 'woche3', tier: 'selten', kind: 'band', c: '#ff8a1f', desc: 'Leuchtorange, für 3 Wochenziele.' },
+  { id: 's_komet', cat: 'shoes', name: 'Sternschnuppe', price: 0, trophy: 'woche10', tier: 'episch', c: '#1a1f5c', a: '#7ef9ff', glow: '#39d5ff', shine: true, desc: 'Nachtblau mit leuchtendem Streifen, für 10 Wochenziele.' },
+  { id: 'k_blitz', cat: 'kit', name: 'Blitz-Trikot', price: 0, trophy: 'woche25', tier: 'legende', pattern: 'blitz', c2: '#ffd23f', desc: 'Goldene Zacken auf der Brust, für 25 Wochenziele.' },
+  { id: 'a_auf', cat: 'acc', name: 'Aufsteiger-Binde', price: 0, trophy: 'liga_up', tier: 'selten', kind: 'captain', c: '#3fd16a', desc: 'Grüne Binde für deinen ersten Aufstieg.' },
+  { id: 'k_karo', cat: 'kit', name: 'Topliga-Trikot', price: 0, trophy: 'liga_champ', tier: 'legende', pattern: 'karo', desc: 'Karos für den Meister der Topliga.' },
+  { id: 'a_medal', cat: 'acc', name: 'Goldmedaille', price: 0, trophy: 'pokal1', tier: 'episch', kind: 'medal', c: '#e8b931', desc: 'Für deinen ersten Pokalsieg.' },
+  { id: 'b_pokal', cat: 'ball', name: 'Finalball', price: 0, trophy: 'pokal3', tier: 'legende', base: '#f6d873', patch: '#ffffff', glow: '#e8b931', trail: '#ffe9a3', desc: 'Goldener Endspielball für 3 Pokalsiege.' }
 ];
 /* ================= Trophäen =================
    Erfolge ohne Druck: nichts verfällt, nichts muss täglich erledigt werden. */
@@ -273,8 +280,10 @@ const TROPHIES = [
   { id: 'hl1', g: 'Highlights', name: 'Showtime', desc: 'Ein Highlight schaffen' },
   { id: 'hl_all', g: 'Highlights', name: 'Alleskönner', desc: 'Alle fünf Highlights schaffen' },
   { id: 'hl3', g: 'Highlights', name: 'Perfekte Show', desc: 'Ein Highlight mit 3 Sternen' },
-  { id: 'liga_up', g: 'Liga und Duell', name: 'Aufsteiger', desc: 'In der Liga aufsteigen' },
-  { id: 'liga_champ', g: 'Liga und Duell', name: 'Ligameister', desc: 'Die Topliga gewinnen' },
+  { id: 'liga_up', g: 'Liga und Duell', name: 'Aufsteiger', desc: 'In der Liga aufsteigen', reward: 'a_auf' },
+  { id: 'liga_champ', g: 'Liga und Duell', name: 'Ligameister', desc: 'Die Topliga gewinnen', reward: 'k_karo' },
+  { id: 'pokal1', g: 'Liga und Duell', name: 'Pokalheld', desc: 'Den Pokal gewinnen', reward: 'a_medal' },
+  { id: 'pokal3', g: 'Liga und Duell', name: 'Pokalschreck', desc: 'Den Pokal 3-mal gewinnen', reward: 'b_pokal' },
   { id: 'duell1', g: 'Liga und Duell', name: 'Familienkönig', desc: 'Ein Duell gewinnen' },
   { id: 'jong30', g: 'Jonglieren', name: 'Ballkünstler', desc: '30 Kontakte beim Jonglieren' },
   { id: 'jongtask', g: 'Jonglieren', name: 'Kopf und Fuß', desc: '10 Denkaufgaben beim Jonglieren lösen' },
@@ -287,11 +296,26 @@ const TROPHIES = [
   { id: 'daily1', g: 'Tages-Challenge', name: 'Heute dabei', desc: 'Eine Tages-Challenge schaffen' },
   { id: 'daily7', g: 'Tages-Challenge', name: 'Sieben Tage', desc: '7 Tages-Challenges schaffen (egal wann)', reward: 'j_cup' },
   { id: 'daily30', g: 'Tages-Challenge', name: 'Dauerbrenner', desc: '30 Tages-Challenges schaffen' },
+  { id: 'woche3', g: 'Wochenziele', name: 'Auf Kurs', desc: '3 Wochenziele schaffen (egal wann)', woche: 3, reward: 'a_ziel' },
+  { id: 'woche10', g: 'Wochenziele', name: 'Zielstrebig', desc: '10 Wochenziele schaffen (egal wann)', woche: 10, reward: 's_komet' },
+  { id: 'woche25', g: 'Wochenziele', name: 'Unaufhaltsam', desc: '25 Wochenziele schaffen (egal wann)', woche: 25, reward: 'k_blitz' },
   { id: 'buy1', g: 'Kabine', name: 'Shopping', desc: 'Etwas in der Kabine kaufen' },
   { id: 'items10', g: 'Kabine', name: 'Voller Spind', desc: '10 Sachen in der Kabine besitzen' },
   { id: 'items25', g: 'Kabine', name: 'Sammler', desc: '25 Sachen in der Kabine besitzen' },
   { id: 'coins1k', g: 'Kabine', name: 'Sparschwein', desc: '1.000 Münzen erspielt' },
   { id: 'coins10k', g: 'Kabine', name: 'Schatzkiste', desc: '10.000 Münzen erspielt' }
+];
+/* Wochenziele: aus jeder Gruppe g kommt eines je Woche. key ist das gezählte Ereignis, d3 braucht die 3D-Ansicht */
+const WOCHEN_ZIELE = [
+  { id: 'tore', g: 0, key: 'tore', n: 10, d3: true, text: 'Schieße {n} Tore im Match' },
+  { id: 'siege', g: 0, key: 'siege', n: 4, text: 'Gewinne {n} Spiele' },
+  { id: 'paraden', g: 0, key: 'paraden', n: 5, d3: true, text: 'Halte {n} Schüsse im Tor' },
+  { id: 'szenen', g: 0, key: 'szenen', n: 20, d3: true, text: 'Schaffe {n} Szenen im Match' },
+  { id: 'train', g: 1, key: 'train', n: 3, text: 'Mach {n}-mal das Kopftraining' },
+  { id: 'uebung', g: 1, key: 'uebung', n: 15, text: 'Löse {n} Übungen im Kopftraining' },
+  { id: 'jong', g: 2, key: 'jong', n: 80, d3: true, text: 'Sammle {n} Kontakte beim Jonglieren' },
+  { id: 'liga', g: 2, key: 'liga', n: 3, d3: true, text: 'Spiele {n}-mal in Liga oder Pokal' },
+  { id: 'tricks', g: 2, key: 'tricks', n: 3, text: 'Zeige {n} Tricks' }
 ];
 const ITEM = Object.fromEntries(SHOP.map((i) => [i.id, i]));
 const DEFAULT_EQUIP = { shoes: 's_classic', ball: 'b_classic', kit: 'k_plain', hair: 'h_none', acc: 'a_none', trick: 't_around', cheer: 'j_fist' };

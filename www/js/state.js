@@ -21,6 +21,8 @@ function defaultSave() {
     equip: Object.assign({}, DEFAULT_EQUIP),
     career: {},
     liga: { div: 0, seed: 1, res: [], ups: 0, champ: 0 },  // Liga: Klasse, Startwert der Saison, eigene Ergebnisse
+    pokal: { seed: 1, res: [], frei: false, siege: 0 },    // Pokal: Startwert, eigene Ergebnisse [Tore, Gegentore, gewonnen], alle Runden offen, Pokalsiege
+    woche: { id: '', z: [], c: {}, ok: [0, 0, 0], n: 0 },  // Wochenziele: Montag der Woche, Ziele, Zähler, geschafft, Summe aller Wochen
     duell: { n: 0, w: 0, id: 0, fr: [], open: [], done: [] }, jong: { best: 0, tasks: 0 },
     settings: { sound: true, music: true, info: true, stick: true, lang: 'auto', webFull: true, noBuy: false, twoHand: false, pauseMin: 20 },
     tutorialDone: false,
@@ -102,6 +104,15 @@ function sanitize(raw) {
   d.train.rest = isDay(rtr.rest) ? rtr.rest : '';
   const rl = obj(raw.liga), rdu = obj(raw.duell), rj = obj(raw.jong);
   d.liga = { div: toInt(rl.div, 0, 2, 0), seed: toInt(rl.seed, 1, 1e6, 1), res: Array.isArray(rl.res) ? rl.res.slice(0, 6).filter((x) => Array.isArray(x)).map((x) => [toInt(x[0], 0, 30, 0), toInt(x[1], 0, 30, 0)]) : [], ups: toInt(rl.ups, 0, 1e6, 0), champ: toInt(rl.champ, 0, 1e6, 0) };
+  const rpo = obj(raw.pokal), rw = obj(raw.woche);
+  d.pokal = { seed: toInt(rpo.seed, 1, 1e6, d.liga.seed), res: [], frei: rpo.frei === true, siege: toInt(rpo.siege, 0, 1e6, 0) };
+  if (Array.isArray(rpo.res)) for (const x of rpo.res.slice(0, 3)) { if (!Array.isArray(x)) break; const f = toInt(x[0], 0, 30, 0), a = toInt(x[1], 0, 30, 0), w = f === a ? (x[2] ? 1 : 0) : f > a ? 1 : 0; d.pokal.res.push([f, a, w]); if (!w) break; }
+  d.woche.n = toInt(rw.n, 0, 1e6, 0);
+  if (isDay(rw.id) && Array.isArray(rw.z) && rw.z.length === 3 && rw.z.every((x, g) => WOCHEN_ZIELE.some((z) => z.id === x && z.g === g))) {
+    d.woche.id = rw.id; d.woche.z = rw.z.slice(); const c = obj(rw.c), k3 = Array.isArray(rw.ok) ? rw.ok : [];
+    for (const z of WOCHEN_ZIELE) if (c[z.key]) d.woche.c[z.key] = toInt(c[z.key], 0, 1e6, 0);
+    d.woche.ok = [0, 1, 2].map((i) => (k3[i] ? 1 : 0));
+  }
   const arr = (x, n) => (Array.isArray(x) ? x.slice(0, n).map(obj) : []), duel = (x) => ({ seed: toInt(x.seed, 0, 16383, 0), lvl: toInt(x.lvl, 0, 2, 0), bits: toInt(x.bits, 0, 31, 0) }), pid = (x) => toInt(x, 0, 65535, 0);
   d.duell = { n: toInt(rdu.n, 0, 1e6, 0), w: toInt(rdu.w, 0, 1e6, 0), id: pid(rdu.id), /* Duell gegen Freunde: eigene Kennung, Freunde mit Bilanz, eigene Herausforderungen, angenommene Duelle */
     fr: arr(rdu.fr, 20).map((x) => ({ id: pid(x.id), name: cleanName(x.name), col: toInt(x.col, 0, LOOKS.jersey.colors.length - 1, 0), no: toInt(x.no, 1, 99, 10), w: toInt(x.w, 0, 1e6, 0), d: toInt(x.d, 0, 1e6, 0), l: toInt(x.l, 0, 1e6, 0) })).filter((x) => x.id),
