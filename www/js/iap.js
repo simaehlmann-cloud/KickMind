@@ -6,25 +6,32 @@
 'use strict';
 
 const PRODUCT_ID = 'de.kickmind.app.vollversion';
-const iap = { ready: false, price: '', busy: false, error: '', onChange: null };
+const iap = { ready: false, price: '', busy: false, pending: false, error: '', onChange: null };
 
 const platformId = () => (window.cordova && window.cordova.platformId) || 'browser';
 function iapPlatform(C) { return platformId() === 'android' ? C.Platform.GOOGLE_PLAY : C.Platform.APPLE_APPSTORE; }
 function iapChanged() { if (iap.onChange) { try { iap.onChange(); } catch (e) { /* weiter */ } } }
 function setFull() {
   if (S.full) return;
-  S.full = true; persist(); iap.busy = false;
+  S.full = true; persist(); iap.busy = false; iap.pending = false; iap.error = '';
   toast(_t('Vollversion freigeschaltet. Danke!'), 'good');
   iapChanged();
   if (typeof renderStart === 'function') renderStart();
 }
+
+/* Kauf wartet auf Freigabe (etwa durch die Eltern): Knöpfe wieder freigeben, die
+   Bestätigung kommt später von selbst über .approved() */
+const PENDING_MS = 8000;
+let pendingT = 0;
+function setPending() { clearTimeout(pendingT); if (S.full) return; iap.busy = false; iap.pending = true; iap.error = ''; iapChanged(); }
+const wasCancelled = (err) => { const C = window.CdvPurchase; return !!(err && C && C.ErrorCode && err.code === C.ErrorCode.PAYMENT_CANCELLED); };
 
 function initIap() {
   const C = window.CdvPurchase;
   if (!C || !C.store) return;
   const st = C.store, plat = iapPlatform(C);
   st.register([{ id: PRODUCT_ID, type: C.ProductType.NON_CONSUMABLE, platform: plat }]);
-  st.when()
+  const on = st.when()
     .productUpdated((p) => {
       if (!p || p.id !== PRODUCT_ID) return;
       iap.price = (p.pricing && p.pricing.price) || iap.price;
@@ -35,9 +42,11 @@ function initIap() {
     .verified((rc) => rc.finish())
     .finished((tr) => {
       if (tr && tr.products && tr.products.some((x) => x.id === PRODUCT_ID)) setFull();
-      iap.busy = false; iapChanged();
+      clearTimeout(pendingT); iap.busy = false; iapChanged();
     });
-  if (st.error) st.error((err) => { iap.busy = false; iap.error = (err && err.message) || _t('Der Kauf hat nicht geklappt.'); iapChanged(); });
+  if (on && on.pending) on.pending((tr) => { if (!tr || !tr.products || tr.products.some((x) => x.id === PRODUCT_ID)) setPending(); });
+  /* Der Store meldet Fehler auf Englisch: hier zählt nur, ob gerade gekauft wurde. Abbrechen ist kein Fehler. */
+  if (st.error) st.error((err) => { const kauf = iap.busy; clearTimeout(pendingT); iap.busy = false; if (!wasCancelled(err)) iap.error = _t(kauf ? 'Der Kauf hat nicht geklappt.' : 'Der Store ist gerade nicht erreichbar.'); iapChanged(); });
   Promise.resolve(st.initialize([plat])).then(() => {
     iap.ready = true;
     if (st.owned && st.owned(PRODUCT_ID)) setFull();
@@ -50,12 +59,14 @@ function buyFull() {
   const p = C && C.store && C.store.get(PRODUCT_ID, iapPlatform(C));
   const offer = p && p.getOffer && p.getOffer();
   if (!offer) { iap.error = _t('Der Store ist gerade nicht erreichbar.'); iapChanged(); return; }
-  iap.busy = true; iap.error = ''; iapChanged();
+  iap.busy = true; iap.pending = false; iap.error = ''; iapChanged();
   Promise.resolve(offer.order()).then((err) => {
-    if (!err) return;                     // Erfolg meldet .finished()
+    if (!err) { /* Erfolg meldet .finished(). Bleibt das aus, wartet der Kauf auf eine Freigabe */
+      clearTimeout(pendingT); if (iap.busy) pendingT = setTimeout(() => { if (iap.busy) setPending(); }, PENDING_MS);
+      return;
+    }
     iap.busy = false;
-    const cancelled = C.ErrorCode && err.code === C.ErrorCode.PAYMENT_CANCELLED;
-    if (!cancelled) iap.error = err.message || _t('Der Kauf hat nicht geklappt.');
+    if (!wasCancelled(err)) iap.error = _t('Der Kauf hat nicht geklappt.');
     iapChanged();
   }).catch(() => { iap.busy = false; iap.error = _t('Der Kauf hat nicht geklappt.'); iapChanged(); });
 }

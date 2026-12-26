@@ -37,7 +37,7 @@ zum Testen** alles frei (nur im Browser sichtbar).
 |---|---|
 | `www/` | **Die App.** `index.html`, `css/`, `js/`, `vendor/three.min.js`, `fonts/`, Rechtstexte (DE/EN) |
 | `www/js/models.js` | 3D-Modelle aus Blender (Figur, Kopf, Tor, Bäume, Bank, Hütchen, Eckfahne) als eingebettete GLB-Daten, dazu die Silhouetten-Umrisse. Geladen mit `vendor/gltf-loader.min.js` (GLTFLoader aus three.js r149, MIT). Quelle: `KickMind_Modelle.blend` |
-| `www/js/` | `three`-Figur und Stadion (`stage.js`), Frisuren (`haare.js`), Match in 3D am Bolzplatz (`buehne.js` Bühne und Figuren, `match.js` Szenen und Regeln), Mini-Spiele (`minigames.js`), Highlights, Kabine (`shop.js`), Kauf (`iap.js`), Sicherung des Spielstands außerhalb der WebView (`safe.js`), Tages-Challenge, Trophäen, Kopftraining und Kopf-Profil (`extras.js`), Übersetzung (`i18n.js`), Ablauf (`app.js`) |
+| `www/js/` | `three`-Figur und Stadion (`stage.js`), Frisuren (`haare.js`), Match, Highlights und Übungsmatch in 3D (`buehne.js` Bühne und Figuren, `match.js` Szenen und Regeln), Mini-Spiele (`minigames.js`), Highlights, Kabine (`shop.js`), Kauf (`iap.js`), Sicherung des Spielstands außerhalb der WebView (`safe.js`), Tages-Challenge, Trophäen, Kopftraining und Kopf-Profil (`extras.js`), Übersetzung (`i18n.js`), Ablauf (`app.js`) |
 | `config.xml` | Cordova: Kennung, Version, Plugins, Icons, iOS-/Android-Einstellungen |
 | `hooks/ios-orientation.js` | iPhone nur hochkant, iPad alle Ausrichtungen |
 | `res/` | App-Symbole und Startbild (erzeugt von `make-icons.py`) |

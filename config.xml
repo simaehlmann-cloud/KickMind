@@ -11,7 +11,7 @@
         xmlns:cdv="http://cordova.apache.org/ns/1.0">
 
     <name>KickMind</name>
-    <description>Fußball-Kopfspiel: Mini-Spiele für Reaktion, Gedächtnis und Timing lassen deinen Spieler jonglieren. Karriere vom Bolzplatz bis ins Finale, Kabine, Trophäen und Tages-Challenge. Offline, ohne Konto, ohne Werbung, ohne Tracking. Deutsch und Englisch.</description>
+    <description>Fußball mit Köpfchen: ganze Matches in 3D gegen fünf Rivalen, dazu Kopftraining, Liga, Familien-Duell und Karriere vom Bolzplatz bis ins Finale. Offline, ohne Konto, ohne Werbung, ohne Tracking. Deutsch und Englisch.</description>
     <author email="smaehlmann.appdev@gmail.com">Wisdompeak Apps – Simon Mählmann</author>
 
     <content src="index.html" />

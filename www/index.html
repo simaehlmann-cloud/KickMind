@@ -91,7 +91,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flood); out
 .swatch-row { display: flex; flex-direction: column; gap: 6px; }
 .swatch-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .swatch {
-  width: 38px; height: 38px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.2); padding: 0;
+  width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.2); padding: 0;
   box-shadow: inset 0 -4px 0 rgba(0,0,0,0.18);
 }
 .swatch[aria-pressed="true"] { border-color: var(--flood); box-shadow: 0 0 0 3px rgba(255, 210, 63, 0.35), inset 0 -4px 0 rgba(0,0,0,0.18); }
@@ -269,6 +269,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flood); out
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 16px;
 }
 .sheet { width: 100%; max-width: 400px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 22px 18px 18px; display: flex; flex-direction: column; gap: 14px; text-align: center; max-height: 100%; overflow-y: auto; }
+.sheet > * { flex: none; } /* lange Fenster rollen, statt Knöpfe zu stauchen */
+.sheet-end { position: sticky; bottom: -18px; z-index: 1; margin: 0 -18px -18px; padding: 10px 18px 24px; background: var(--panel); box-shadow: 0 -10px 14px -8px rgba(0, 0, 0, 0.45); display: grid; gap: 10px; }
 .sheet h2 { margin: 0; font-family: var(--display); font-weight: 900; font-size: 34px; text-transform: uppercase; line-height: 1; }
 .sheet .reason { margin: -6px 0 0; color: var(--chalk-dim); }
 .big-streak { font-family: var(--display); font-weight: 900; font-size: 84px; line-height: 0.9; color: var(--flood); font-variant-numeric: tabular-nums; }
@@ -309,6 +311,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flood); out
 .key.echo { background: var(--cs); border-color: var(--cb); font-size: clamp(22px, 5vh, 34px); } /* ohne color-mix(): erst ab iOS 16.2 */
 .key.echo.lit { background: var(--c); box-shadow: 0 0 22px var(--c); transform: scale(1.04); }
 .key.lit { transition: transform 0.08s; }
+/* Ladehinweis vor dem 3D-Match */
+.load { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--night); font: 900 24px/1.1 var(--display); text-align: center; padding: 20px; }
+.load-ball { font-size: 46px; animation: load-hop 0.7s ease-in-out infinite alternate; } @keyframes load-hop { to { transform: translateY(-18px); } }
+@media (prefers-reduced-motion: reduce) { .load-ball { animation: none; } }
 /* tutorial coach */
 .coach { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(12, 15, 30, 0.88); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 16px; }
 .coach .sheet { text-align: left; }
@@ -323,7 +329,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flood); out
 
 .opt-rows { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
 .seg { display: flex; flex-wrap: wrap; gap: 6px; }
-.seg button { border: 1px solid var(--line); background: var(--night); border-radius: 10px; padding: 8px 12px; font-weight: 700; font-size: 15px; }
+.seg button { border: 1px solid var(--line); background: var(--night); border-radius: 10px; padding: 8px 12px; min-height: 44px; min-width: 44px; font-weight: 700; font-size: 15px; }
 .seg button[aria-pressed="true"] { background: var(--flood); color: var(--flood-ink); border-color: var(--flood); }
 .preview { height: 260px; }
 @media (max-height: 640px) {
@@ -381,6 +387,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flood); out
 .toast { position: fixed; top: calc(62px + env(safe-area-inset-top, 0px)); z-index: 60; }
 /* Im Spiel unter Ortsschild und Trick-Anzeige, nicht darüber */
 .in-game .toast { top: calc(104px + env(safe-area-inset-top, 0px)); }
+.in-match .toast { top: 58%; } /* unter Aufgabe und Zuruf */
 .coin-list { list-style: none; margin: 0; padding: 10px 12px; background: var(--night); border-radius: 10px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; text-align: left; }
 .coin-list li { display: flex; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; color: var(--chalk-dim); }
 .coin-list li.sum { color: var(--chalk); font-weight: 800; border-top: 1px solid var(--line); padding-top: 6px; margin-top: 2px; }
@@ -451,7 +458,7 @@ button.pro-badge { border: 0; cursor: pointer; }
 .train-row { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
 .train-radar { flex: none; width: 72px; height: 72px; border-radius: 14px; border: 1px solid var(--line); background: var(--night); display: grid; place-items: center; padding: 0; }
 .train-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
-.train-txt .btn-ghost.small { width: auto; height: 34px; white-space: nowrap; margin-top: 2px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
+.train-txt .btn-ghost.small { width: auto; height: 44px; white-space: nowrap; margin-top: 2px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
 .prof-radar { display: grid; place-items: center; margin: 4px 0; }
 .prof-radar svg { max-width: 100%; height: auto; }
 .prof-legend { text-align: center; }
@@ -475,10 +482,10 @@ button.pro-badge { border: 0; cursor: pointer; }
 .set-review > li { background: rgba(244,241,230,0.06); border-radius: 12px; padding: 10px 12px; }
 .set-review ul { margin: 4px 0 0; padding-left: 18px; font-size: 13px; color: var(--chalk-dim); line-height: 1.4; }
 .pl-games { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.pl-games button { font: inherit; font-size: 13px; font-weight: 700; color: var(--chalk); background: rgba(244,241,230,0.08); border: 1px solid rgba(244,241,230,0.18); border-radius: 999px; padding: 6px 11px; min-height: 34px; cursor: pointer; }
+.pl-games button { font: inherit; font-size: 13px; font-weight: 700; color: var(--chalk); background: rgba(244,241,230,0.08); border: 1px solid rgba(244,241,230,0.18); border-radius: 999px; padding: 6px 13px; min-height: 44px; cursor: pointer; }
 .pl-games button:active { transform: scale(0.96); }
 .pl-games .tiers { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; border: 1px solid rgba(244,241,230,0.18); border-radius: 999px; padding: 2px 2px 2px 10px; font-size: 13px; font-weight: 700; }
-.pl-games .tiers button { border: 0; padding: 5px 9px; min-height: 30px; background: rgba(255,210,63,0.16); }
+.pl-games .tiers button { border: 0; padding: 5px 12px; min-height: 44px; min-width: 44px; background: rgba(255,210,63,0.16); }
 .train .train-txt .note { margin: 0; }
 .train.done #train-state { color: var(--grass); }
 .half-line { position: absolute; left: 50%; top: 6px; bottom: 34px; width: 0; border-left: 2px dashed rgba(244,241,230,0.22); pointer-events: none; }
@@ -539,7 +546,7 @@ button.pro-badge { border: 0; cursor: pointer; }
 #m-bar.hot div { background: #ff6a4d; }
 #m-slow { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(22px + var(--m-b)); width: 92px; height: 92px; border: 0; border-radius: 50%; background: none; padding: 0; color: var(--chalk); touch-action: none; }
 #m-slow svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
-#m-slow span { position: absolute; inset: 0; display: grid; place-items: center; font: 900 18px/1 var(--display); }
+#m-slow span { position: absolute; inset: 0; display: grid; place-items: center; font: 900 16px/1 var(--display); }
 #m-slow:disabled { opacity: 0.6; }
 #m-slow.ready { animation: m-pulse 1.1s ease-in-out infinite; }
 @keyframes m-pulse { 50% { transform: scale(1.08); } }
@@ -553,7 +560,8 @@ button.pro-badge { border: 0; cursor: pointer; }
 .m-num { position: absolute; left: 0; top: 0; font: 900 30px/1 var(--display); color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75); pointer-events: none; }
 .m-tag.free { background: #4fe08a; color: #0c2417; } .m-tag.marked { background: #d42f42; color: #fff; } .m-tag.gold { background: var(--gold); color: #1b1a2e; }
 .m-shout { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font: 900 min(34vw, 190px)/0.9 var(--display); color: var(--gold); text-shadow: 0 6px 0 rgba(20, 22, 46, 0.85), 0 0 44px rgba(20, 22, 46, 0.6); pointer-events: none; animation: m-pop 0.45s cubic-bezier(0.2, 1.5, 0.4, 1); }
-.m-shout.small { font-size: min(14vw, 80px); color: var(--chalk); }
+.m-shout.hoch { top: 17%; } .m-sheet h2.lang { font-size: clamp(32px, 11.5vw, 56px); }
+.m-shout.small { font-size: min(13vw, 76px); padding-inline: 12px; color: var(--chalk); -webkit-text-stroke: 0.09em #14162e; paint-order: stroke fill; }
 @keyframes m-pop { from { transform: scale(0.3); opacity: 0; } }
 .m-replay { position: absolute; left: 50%; bottom: calc(34px + var(--m-b)); transform: translateX(-50%); padding: 8px 16px; border-radius: 8px; background: #14162e; font: 900 22px/1.1 var(--display); white-space: nowrap; pointer-events: none; }
 .m-sheet { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; max-height: 100%; overflow-y: auto; padding: 80px 20px calc(24px + var(--m-b)); background: linear-gradient(transparent, rgba(20, 22, 46, 0.94) 38%); touch-action: pan-y; }
@@ -569,7 +577,9 @@ button.pro-badge { border: 0; cursor: pointer; }
   .m-sheet { top: 0; right: auto; width: min(46%, 460px); padding: 16px 28px 16px max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; background: linear-gradient(90deg, rgba(20, 22, 46, 0.94) 72%, transparent); }
   .m-sheet > * { width: 100%; margin-inline: 0; flex: none; } .m-sheet > :first-child { margin-top: auto; } .m-sheet > :last-child { margin-bottom: auto; }
   .m-sheet h2 { font-size: 44px; } #m-task b, #m-task i, #m-bar { max-width: 300px; }
+  #m-task::before { right: 45%; background: radial-gradient(ellipse 100% 100% at 0 0, rgba(20, 22, 46, 0.72) 45%, transparent 100%); }
 }
+.big-row.solo { display: block; text-align: center; }
 @media (max-width: 350px) { .m-board { font-size: 20px; } .m-board span { padding: 0 7px; } .m-board #m-min { font-size: 16px; } }
 @media (max-height: 700px) { #m-task b { font-size: 29px; } #m-task i { font-size: 15px; } #m-task { top: calc(62px + var(--m-t)); } .m-sheet p { margin-bottom: 8px; } }
 @media (max-height: 480px) { .m-steps { gap: 5px; margin-bottom: 8px; } .m-steps li { font-size: 15px; line-height: 1.25; padding-right: 24px; } .m-sheet { padding-top: 14px; padding-bottom: 10px; } .m-infocard h2 { font-size: 34px; } .m-sheet button { margin-top: 6px; } .m-sheet h2 { font-size: 40px; } .m-sheet .m-line { font-size: 20px; } }
@@ -680,6 +690,9 @@ button.pro-badge { border: 0; cursor: pointer; }
         <p id="stage-note" class="note" hidden></p>
         <ol id="md-list" class="md-list"></ol>
       </section>
+      <section class="card" aria-labelledby="t-ueben">
+        <div class="daily-top"><div><h2 id="t-ueben" class="section-title">Übungsmatch</h2><span class="desc">Alle Szenen in Ruhe, ohne Uhr und ohne Wertung</span></div><button id="btn-ueben" class="btn-small" type="button">Los</button></div>
+      </section>
       <div class="stats" aria-label="Deine Statistik">
         <div class="stat"><b id="st-best">0</b><span>Rekord-Serie</span></div>
         <div class="stat"><b id="st-stars">0</b><span>Sterne</span></div>
@@ -775,7 +788,7 @@ button.pro-badge { border: 0; cursor: pointer; }
     <div class="jong-top">
       <div class="jong-count"><b id="j-count">0</b><span id="j-best"></span></div>
       <div id="j-lives" class="jong-lives"></div>
-      <button id="j-pause" class="m-pausebtn" type="button" aria-label="Beenden"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2.6 9 7.6l5-5 1.4 1.4-5 5 5 5-1.4 1.4-5-5-5 5L2.6 14l5-5-5-5z"/></svg></button>
+      <button id="j-pause" class="m-pausebtn" type="button" aria-label="Pause"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="2" width="4" height="14" rx="1"/><rect x="11" y="2" width="4" height="14" rx="1"/></svg></button>
     </div>
     <p id="j-task" class="jong-task" aria-live="polite"></p>
     <div id="j-zones" class="jong-zones">
@@ -1002,7 +1015,7 @@ button.pro-badge { border: 0; cursor: pointer; }
 
   <div id="coach" class="coach" hidden>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="coach-title">
-      <div class="eyebrow" id="coach-count">Schritt 1 von 4</div>
+      <div class="eyebrow" id="coach-count">Schritt 1 von 7</div>
       <div class="coach-step">
         <div class="coach-icon" id="coach-icon">1</div>
         <div><h3 id="coach-title"></h3><p id="coach-text"></p></div>
@@ -1065,7 +1078,7 @@ button.pro-badge { border: 0; cursor: pointer; }
       </div>
       <div class="set-row">
         <h3>Spielstand sichern</h3>
-        <p>Der Code enthält Münzen, Sterne, Kabine, Kopf-Profil und deinen Spieler. Kopiere ihn, um auf einem anderen Gerät weiterzuspielen.</p>
+        <p>Der Code enthält Münzen, Sterne, Kabine, Kopf-Profil und deinen Spieler. Kopiere ihn, um auf einem anderen Gerät weiterzuspielen. Ton, Sprache und Elternbereich bleiben auf jedem Gerät, wie sie sind.</p>
         <button id="set-export" class="btn-ghost" type="button">Code anzeigen</button>
         <textarea id="set-code-out" readonly hidden aria-label="Dein Sicherungs-Code"></textarea>
         <button id="set-copy" class="btn-ghost" type="button" hidden>Code kopieren</button>
@@ -1075,6 +1088,10 @@ button.pro-badge { border: 0; cursor: pointer; }
         <p>Füge einen Code ein. Der Stand dieses Spielers wird dabei ersetzt.</p>
         <textarea id="set-code-in" aria-label="Code einfügen" placeholder="KM1-…"></textarea>
         <button id="set-import" class="btn-ghost" type="button">Code laden</button>
+        <div id="set-import-confirm" hidden>
+          <p id="set-import-text" role="status"></p>
+          <div class="btn-line"><button id="set-import-no" class="btn-ghost" type="button">Abbrechen</button><button id="set-import-yes" class="btn-ghost danger" type="button">Ersetzen</button></div>
+        </div>
       </div>
       <div class="set-row">
         <h3>Neu anfangen</h3>
@@ -1091,7 +1108,7 @@ button.pro-badge { border: 0; cursor: pointer; }
         <div class="link-row"><a id="lnk-imp" href="impressum.html">Impressum</a><a id="lnk-dat" href="datenschutz.html">Datenschutz</a><a id="lnk-lic" href="lizenzen.html">Lizenzen</a></div>
         <p id="set-version" class="note"></p>
       </div>
-      <button id="set-close" class="btn-main" type="button">Fertig</button>
+      <div class="sheet-end"><button id="set-close" class="btn-main" type="button">Fertig</button></div>
     </div>
   </div>
 </div>
@@ -1103,9 +1120,18 @@ button.pro-badge { border: 0; cursor: pointer; }
     <ul id="pf-list" class="pf-list"></ul>
     <button id="pf-add" class="btn-ghost" type="button">+ Neuer Spieler</button>
     <p id="pf-msg" class="msg" role="status"></p>
-    <button id="pf-close" class="btn-main" type="button">Fertig</button>
+    <div class="sheet-end"><button id="pf-close" class="btn-main" type="button">Fertig</button></div>
   </div>
 </div>
+<div id="erst" class="coach settings" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="t-erst">
+    <h2 id="t-erst">Erst mal üben?</h2>
+    <p class="reason">Im Übungsmatch probierst du jede Szene in Ruhe aus: keine Uhr, keine Wertung. Das dauert etwa drei Minuten.</p>
+    <button id="erst-ja" class="btn-main" type="button">Übungsmatch</button>
+    <button id="erst-nein" class="btn-ghost" type="button">Gleich richtig spielen</button>
+  </div>
+</div>
+<div id="load" class="load" role="status" hidden><span class="load-ball" aria-hidden="true">⚽</span><b>Das Spielfeld wird aufgebaut …</b></div>
 <div id="break" class="coach settings" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="t-break">
     <div class="coach-icon" aria-hidden="true">☕</div>
@@ -1120,7 +1146,7 @@ button.pro-badge { border: 0; cursor: pointer; }
     <h2 id="t-alb">Sammelalbum</h2>
     <p id="alb-count" class="reason"></p>
     <div id="alb-list" class="alb-list"></div>
-    <button id="alb-close" class="btn-main" type="button">Fertig</button>
+    <div class="sheet-end"><button id="alb-close" class="btn-main" type="button">Fertig</button></div>
   </div>
 </div>
 <div id="trophies" class="coach settings" hidden>
@@ -1128,7 +1154,7 @@ button.pro-badge { border: 0; cursor: pointer; }
     <h2 id="t-tro">Trophäen</h2>
     <p id="tro-count" class="reason"></p>
     <div id="tro-list" class="tro-list"></div>
-    <button id="tro-close" class="btn-main" type="button">Fertig</button>
+    <div class="sheet-end"><button id="tro-close" class="btn-main" type="button">Fertig</button></div>
   </div>
 </div>
 <div id="profile" class="coach settings" hidden>
@@ -1143,8 +1169,8 @@ button.pro-badge { border: 0; cursor: pointer; }
     <p class="note">Tippe auf ein Mini-Spiel, um es direkt zu üben.</p>
     <ul id="prof-list" class="prof-list"></ul>
     <p id="prof-stats" class="note"></p>
-    <button id="prof-train" class="btn-main" type="button">Kopftraining starten</button>
-    <button id="prof-close" class="btn-ghost" type="button">Fertig</button>
+    <button id="prof-train" class="btn-ghost" type="button">Kopftraining starten</button>
+    <div class="sheet-end"><button id="prof-close" class="btn-main" type="button">Fertig</button></div>
   </div>
 </div>
 <div id="paywall" class="coach settings" hidden>
@@ -1162,7 +1188,7 @@ button.pro-badge { border: 0; cursor: pointer; }
     <button id="pw-buy" class="btn-main" type="button">Kaufen für 0,99 €</button>
     <button id="pw-restore" class="btn-ghost" type="button">Kauf wiederherstellen</button>
     <p id="pw-msg" class="msg" role="status"></p>
-    <button id="pw-close" class="btn-ghost" type="button">Schließen</button>
+    <div class="sheet-end"><button id="pw-close" class="btn-ghost" type="button">Schließen</button></div>
   </div>
 </div>
 <div id="gate" class="coach settings" hidden>

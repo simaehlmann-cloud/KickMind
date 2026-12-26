@@ -24,6 +24,7 @@ function defaultSave() {
     duell: { n: 0, w: 0 }, jong: { best: 0, tasks: 0 },
     settings: { sound: true, music: true, info: true, lang: 'auto', webFull: true, noBuy: false, twoHand: false, pauseMin: 20 },
     tutorialDone: false,
+    practiced: false,                             // Übungsmatch gespielt oder abgelehnt
     created: false,                               // Spieler beim ersten Start gestaltet
     uiStage: 0,
     full: false,                                  // Vollversion gekauft (nur über den Store)
@@ -102,6 +103,7 @@ function sanitize(raw) {
   d.duell = { n: toInt(rdu.n, 0, 1e6, 0), w: toInt(rdu.w, 0, 1e6, 0) }; d.jong = { best: toInt(rj.best, 0, 1e6, 0), tasks: toInt(rj.tasks, 0, 1e6, 0) };
   d.train.best = Math.max(d.train.best, d.train.streak);
   d.tutorialDone = raw.tutorialDone === true;
+  d.practiced = raw.practiced === true || d.stats.games > 0;
   /* Wer schon gespielt hat, muss den Spieler nicht neu gestalten */
   d.created = raw.created === true || d.tutorialDone || d.stats.games > 0;
   d.uiStage = toInt(raw.uiStage, 0, STAGES.length - 1, 0);
@@ -143,8 +145,9 @@ function loadProfiles() {
 let PROF = loadProfiles();
 function saveProfiles() { LS.set(PROF_KEY, JSON.stringify(PROF)); if (typeof safe !== 'undefined') safe.touch(); }
 
-/* Lag beim Start schon ein Spielstand da? Wenn nicht, sucht safe.js nach der Sicherung. */
-const HAD_SAVE = LS.get(SAVE_KEY) != null;
+/* Lag beim Start schon ein Spielstand da? Wenn nicht, sucht safe.js nach der Sicherung.
+   Ein unlesbarer Stand zählt wie keiner, sonst überschriebe der leere Neustart die gute Kopie. */
+const HAD_SAVE = (() => { try { const o = JSON.parse(LS.get(SAVE_KEY) || 'null'); return !!o && typeof o === 'object' && !Array.isArray(o); } catch (e) { return false; } })();
 let S = loadSave();
 let player = S.player;
 let stats = S.stats;
@@ -206,7 +209,7 @@ function importCode(code) {
   const m = /^KM1-([A-Za-z0-9+/=]+)-([0-9a-z]+)$/.exec(c);
   if (!m) return { err: 'Das ist kein KickMind-Code. Ein Code beginnt mit KM1-.' };
   if (codeHash(m[1]) !== m[2]) return { err: 'Der Code ist unvollständig. Kopiere ihn bitte ganz, ohne etwas wegzulassen.' };
-  try { const ns = sanitize(JSON.parse(decodeURIComponent(escape(atob(m[1]))))); ns.full = S.full; return { save: ns }; }
+  try { const ns = sanitize(JSON.parse(decodeURIComponent(escape(atob(m[1]))))); ns.full = S.full; ns.settings = Object.assign({}, S.settings); /* Einstellungen gehören zum Gerät */ return { save: ns }; }
   catch (e) { return { err: 'Der Code ließ sich nicht lesen. Kopiere ihn bitte noch einmal.' }; }
 }
 
