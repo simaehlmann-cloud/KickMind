@@ -104,7 +104,7 @@ const POKAL = (() => {
     let sub = so + (sieg ? _t('Du hast den Pokal gewonnen! +{n} Münzen', { n: coins }) : w ? _t('Du stehst im {r}! +{n} Münzen', { r: _t(RUNDE[r + 1]), n: coins }) : _t(RAUS[r]) + ' ' + _t('In der nächsten Ligasaison startet ein neuer.'));
     if (m.quit) sub = _t('Abgebrochen, das Spiel zählt 0:{n}.', { n: a }) + ' ' + sub;
     if (fertig() && P().frei) neu(); /* der alte Pokal ist durch, die neue Saison läuft schon */
-    persist(); checkTrophies({ run: {} }); back('mehr'); audio.music(w ? 'sieg' : 'aus'); if (sieg) audio.cheer(0.32);
+    persist(); checkTrophies({ run: {} }); back('mehr'); audio.music(sieg ? 'pokal' : w ? 'sieg' : 'aus'); if (sieg) audio.cheer(0.32);
     const gain = perkGain(p0); if (gain) sub += ' ' + gain + '.';
     const weiter = offen();
     fin({ title: _t(sieg ? 'Pokalsieger!' : w ? 'Eine Runde weiter' : 'Ausgeschieden'), sub, us: player.name, them: LIGA.teams()[gegen - 1].name.split(' ')[0], cu: look('jersey'), ct: m.kit, score: f + ':' + a, body, go: _t(weiter ? 'Nächste Runde' : 'Weiter in der Liga'), onGo: weiter ? play : LIGA.play });

@@ -20,7 +20,7 @@ const PART_LABEL = { foot: 'Fuß', thigh: 'Oberschenkel', knee: 'Knie', shoulder
    sil/three: Lichtstimmung für Silhouette und 3D-Figur.
    scene: Kulissen-Bau, fx: Wetter und Effekte, crowd: Lautstärke des Publikums (0 bis 1). */
 const STAGES = [
-  { short: 'Bolzplatz', scene: 0, fx: 'none', crowd: 0, name: 'Bolzplatz im Viertel', desc: 'Zwischen Zaun und Schotter', need: 0, pro: false,
+  { short: 'Bolzplatz', scene: 0, fx: 'none', crowd: 0.15, name: 'Bolzplatz im Viertel', desc: 'Zwischen Zaun und Schotter', need: 0, pro: false,
     sil: { sky: ['#14103a', '#3d2468', '#b9486a', '#ff8a4f', '#ffc46b'], sun: '#ffe2a6', skyline: '#2a1840', ground: ['#2a1631', '#0c0818'], glow: '255,160,90', rim: '#ffb56b', lights: true },
     three: { sky: ['#3d5fa8', '#8fa6d6', '#f6b38a', '#f9d39b'], fog: '#e8b796', near: 14, far: 34, ground: '#b58e66', speck: ['rgba(90,62,38,0.35)', 'rgba(240,215,180,0.3)'], hemi: ['#cfe0ff', '#8a6646', 0.85], sun: ['#ffd7a3', 1.55], exp: 1.05 } },
   { short: 'Waldrand', scene: 1, fx: 'leaves', crowd: 0.25, name: 'Sportplatz am Waldrand', desc: 'Wind in den Bäumen, erste Zuschauer', need: 12, pro: false,
