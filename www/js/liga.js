@@ -74,36 +74,90 @@ $('#fin-close').addEventListener('click', () => { $('#fin').hidden = true; audio
 $('#btn-liga').addEventListener('click', () => mitHinweis(LIGA.play));
 
 const DUELL = (() => {
-  const LV = [['Leicht', [0, 2]], ['Mittel', [1, 5]], ['Schwer', [4, 3]]], ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', KEY = 21; let sel = { b: 'gast', la: 1, lb: 1 }, run = null;
+  const LV = [['Leicht', [0, 2]], ['Mittel', [1, 5]], ['Schwer', [4, 3]]], ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', KEY = 21; let sel = { b: 'gast', la: 1, lb: 1, lc: 1 }, run = null;
   const guest = () => { const d = defaultSave(); d.player.name = _t('Gast'); const mine = figureOf(null).jersey, i = LOOKS.jersey.colors.findIndex((c) => Math.abs(luminance(c) - luminance(mine)) > 0.25); d.player.jersey = i < 0 ? 0 : i; d.player.number = 2; return d; };
   /* fünf Szenen aus dem Startwert: immer mit Torwart-Szene und Freistoß oder Dribbling */
   function plan(seed) { const r = seeded(seed * 31 + 7), pool = ['A', 'D', 'E', r() < 0.5 ? 'X' : 'F'], out = ['T', r() < 0.5 ? 'F' : 'X']; while (out.length < 5) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]); for (let i = 4; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } return out.join(''); }
   function render() {
     const others = PROF.ids.filter((i) => i !== PROF.active); if (sel.b !== 'gast' && !others.includes(sel.b)) sel.b = 'gast'; const lv = (k, v) => `<select data-k="${k}">${LV.map(([n], i) => `<option value="${i}"${v === i ? ' selected' : ''}>${esc(_t(n))}</option>`).join('')}</select>`;
     $('#duell-setup').innerHTML = `<div class="duell-row"><label>${esc(player.name)}${lv('la', sel.la)}</label><label>${esc(sel.b === 'gast' ? _t('Gast') : profileData(sel.b).player.name)}${lv('lb', sel.lb)}</label></div><div class="duell-row" style="grid-template-columns:1fr"><label>${esc(_t('Gegner'))}<select data-k="b"><option value="gast">${esc(_t('Gast'))}</option>${others.map((i) => `<option value="${esc(i)}"${sel.b === i ? ' selected' : ''}>${esc(profileData(i).player.name)}</option>`).join('')}</select></label></div>`;
+    $('#sel-lc').innerHTML = LV.map(([n], i) => `<option value="${i}"${sel.lc === i ? ' selected' : ''}>${esc(_t(n))}</option>`).join(''); renderFriends();
     $('#btn-duell').disabled = $('#btn-code-new').disabled = $('#btn-code-go').disabled = !MATCH.fits(0);
   }
   $('#duell-setup').addEventListener('change', (e) => { const k = e.target.dataset.k; if (!k) return; sel[k] = k === 'b' ? e.target.value : +e.target.value; render(); });
-  /* Code: Startwert (14 Bit), Stufe (2), Punkte (3), Prüfsumme (6) in fünf Zeichen */
-  const sum = (v) => { let h = KEY; for (let i = 0; i < 19; i += 5) h = (h * 33 + ((v >> i) & 31)) & 63; return h; };
-  function encode(seed, lvl, pts) { const v = seed | (lvl << 14) | (pts << 16); let x = v * 64 + sum(v), s = ''; for (let i = 0; i < 5; i++) { s = ABC[x % 32] + s; x = Math.floor(x / 32); } return s; }
-  function decode(t) { t = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/O/g, 'Q').replace(/I/g, 'J').replace(/[01]/g, ''); if (t.length !== 5) return null; let x = 0; for (const c of t) { const i = ABC.indexOf(c); if (i < 0) return null; x = x * 32 + i; } const v = Math.floor(x / 64), lvl = (v >> 14) & 3, pts = v >> 16; return sum(v) === x % 64 && lvl < 3 && pts <= 5 ? { seed: v & 16383, lvl, pts } : null; }
+  /* Code aus zwölf Zeichen, ohne Namen: Art (1 Bit, 1 = Antwort), Startwert (14), Stufe (2), die fünf Szenen (5), Trikotfarbe (3),
+     Rückennummer (7), zufällige Kennung des Spielers (16), Prüfsumme (12) */
+  const FELD = [['re', 1], ['seed', 14], ['lvl', 2], ['bits', 5], ['col', 3], ['no', 7], ['id', 16]];
+  const sum = (t) => { let h = KEY; for (const c of t) h = (h * 33 + (c === '1' ? 7 : 3)) & 0xfffff; return (h ^ (h >> 8)) & 4095; };
+  const bin = (v, n) => v.toString(2).padStart(n, '0');
+  function encode(d) { let t = FELD.map(([k, n]) => bin(d[k], n)).join(''); t += bin(sum(t), 12); return t.match(/.{5}/g).map((x) => ABC[parseInt(x, 2)]).join('').match(/.{4}/g).join('-'); }
+  /* nimmt auch die ganze kopierte Nachricht: der Code ist darin die Folge aus drei Vierergruppen */
+  function decode(raw) {
+    const t = String(raw || '').toUpperCase(), g = /(?:^|[^A-Z0-9])([A-Z2-9]{4})[-–— ]([A-Z2-9]{4})[-–— ]([A-Z2-9]{4})(?![A-Z0-9])/.exec(t), c = (g ? g.slice(1).join('') : t.replace(/[^A-Z0-9]/g, '')).replace(/O/g, 'Q').replace(/I/g, 'J');
+    if (c.length !== 12 || [...c].some((x) => !ABC.includes(x))) return null;
+    const b = [...c].map((x) => bin(ABC.indexOf(x), 5)).join(''), d = {}; if (sum(b.slice(0, 48)) !== parseInt(b.slice(48), 2)) return null;
+    let i = 0; for (const [k, n] of FELD) { d[k] = parseInt(b.slice(i, i + n), 2); i += n; }
+    return d.lvl < 3 && d.col < LOOKS.jersey.colors.length && d.no >= 1 && d.no <= 99 && d.id && d.seed ? d : null;
+  }
+  const okOf = (bits) => Array.from({ length: 5 }, (_, i) => !!(bits >> i & 1)), bitsOf = (ok) => ok.reduce((a, x, i) => a | (x ? 1 << i : 0), 0), ptsOf = (bits) => okOf(bits).filter(Boolean).length;
+  const myId = () => S.duell.id || (S.duell.id = 1 + Math.floor(Math.random() * 65535));
+  const myCode = (re, seed, lvl, bits) => encode({ re, seed, lvl, bits, col: player.jersey, no: player.number, id: myId() });
+  /* Freunde kennt die App nur an Kennung, Trikot und Nummer. Einen Namen gibt man ihnen selbst, er bleibt auf dem Gerät */
+  const nameOf = (f) => f.name || _t('Nummer {n} in {c}', { n: f.no, c: _t(LOOKS.jersey.names[f.col]) });
+  function friend(d) { const L = S.duell.fr; let f = L.find((x) => x.id === d.id); if (f) L.splice(L.indexOf(f), 1); else f = { id: d.id, name: '', w: 0, d: 0, l: 0 }; f.col = d.col; f.no = d.no; L.unshift(f); L.length = Math.min(L.length, 20); return f; }
+  function book(d, mine) { const f = friend(d), a = ptsOf(mine), b = ptsOf(d.bits); f[a > b ? 'w' : a < b ? 'l' : 'd']++; S.duell.n++; if (a > b) S.duell.w++; persist(); checkTrophies({ run: {} }); return f; }
   const newSeed = () => 1 + Math.floor(Math.random() * 16000);
-  function turn(who, seed, lvl, next) {
+  function turn(who, seed, lvl, next, ghost) {
     const ns = who === 'me' ? S : who === 'gast' ? guest() : profileData(who), open = STAGES.map((s, i) => i).filter(stageUnlocked), st = open[seed % open.length];
-    openExtra({ st, m: 0, rv: RIVALS[seed % RIVALS.length], lv: LV[lvl][1], tie: true, seed, plan: plan(seed), me: figureOfSave(ns), skills: ns.skills, fair: true, day: _t('Familien-Duell'), head: ns.player.name, sub: _t('Du bist dran! Fünf Szenen, jede gelungene zählt einen Punkt.'), line: '' }, (r) => { if (r.quit) { run = null; back('mehr'); return; } next({ name: ns.player.name, col: figureOfSave(ns).jersey, ok: r.log.map((x) => x.ok), kinds: r.kinds, pts: r.log.filter((x) => x.ok).length }); });
+    openExtra({ st, m: 0, rv: RIVALS[seed % RIVALS.length], lv: LV[lvl][1], tie: true, seed, plan: plan(seed), me: figureOfSave(ns), skills: ns.skills, fair: true, ghost, day: _t(who === 'me' && !run ? 'Duell gegen Freunde' : 'Familien-Duell'), head: ns.player.name, sub: ghost ? _t('Dein Gegner: {n}. Geschafft: {a} von 5 Szenen.', { n: ghost.name, a: ghost.ok.filter(Boolean).length }) : _t('Du bist dran! Fünf Szenen, jede gelungene zählt einen Punkt.'), line: '' }, (r) => { if (r.quit) { run = null; back('mehr'); return; } next({ name: ns.player.name, col: figureOfSave(ns).jersey, ok: r.log.map((x) => x.ok), kinds: r.kinds, pts: r.log.filter((x) => x.ok).length }); });
   }
   const rows = (a, b) => `<ul class="fin-list">${a.kinds.map((k, i) => `<li><span>${a.ok[i] ? '✅' : '❌'}</span><span>${esc(_t(SCENE_NAME[k]))}</span><span>${b ? (b.ok[i] ? '✅' : '❌') : ''}</span></li>`).join('')}</ul>`;
   const needBreak = (fn) => { if (!breakDue() || !$('#break').hidden) return false; openBreak(fn); return true; };
   function start() {
-    if (needBreak(start)) return; const seed = newSeed(); turn('me', seed, sel.la, (a) => { turn(sel.b, seed, sel.lb, (b) => { S.duell.n++; if (a.pts > b.pts) S.duell.w++; persist(); checkTrophies({ run: {} }); back('mehr'); audio.music('sieg');
-      fin({ title: a.pts === b.pts ? _t('Unentschieden') : _t('{n} gewinnt!', { n: a.pts > b.pts ? a.name : b.name }), us: a.name, them: b.name, cu: a.col, ct: b.col, score: a.pts + ':' + b.pts, body: rows(a, b), go: _t('Revanche'), onGo: start }); }); });
+    if (needBreak(start)) return; const seed = newSeed(); run = true; turn('me', seed, sel.la, (a) => { turn(sel.b, seed, sel.lb, (b) => { run = null; S.duell.n++; if (a.pts > b.pts) S.duell.w++; persist(); checkTrophies({ run: {} }); back('mehr'); audio.music('sieg');
+      fin({ title: a.pts === b.pts ? _t('Unentschieden') : _t('{n} gewinnt!', { n: a.pts > b.pts ? a.name : b.name }), us: a.name, them: b.name, cu: a.col, ct: b.col, score: a.pts + ':' + b.pts, body: rows(a, b), go: _t('Revanche'), onGo: start }); }, a); });
   }
-  function make() { if (needBreak(make)) return; const seed = newSeed(), l = sel.la; turn('me', seed, l, (a) => { const code = encode(seed, l, a.pts); back('mehr'); $('#code-msg').textContent = _t('Dein letzter Code: {c}', { c: code }); fin({ title: _t('Dein Code'), sub: _t('Auf dem anderen Handy unter „Annehmen“ eingeben. Dort laufen dieselben fünf Szenen.'), us: a.name, cu: a.col, them: '', score: String(a.pts), body: `<p class="fin-code">${code}</p>` + rows(a), go: '', onGo: null }); }); }
+  const side = (bits, seed) => ({ ok: okOf(bits), kinds: plan(seed).split(''), pts: ptsOf(bits) });
+  const codeBox = (code, text) => `<p class="fin-code">${code}</p><button type="button" class="btn-small wide fin-copy" data-t="${esc(text)}">${esc(_t('Nachricht kopieren'))}</button>`;
+  function make() {
+    if (needBreak(make)) return; const seed = newSeed(), l = sel.lc;
+    turn('me', seed, l, (a) => { const bits = bitsOf(a.ok); S.duell.open.unshift({ seed, lvl: l, bits, ids: [] }); S.duell.open.length = Math.min(S.duell.open.length, 8); myId(); persist(); back('mehr'); audio.music('sieg'); showOpen(S.duell.open[0]); });
+  }
+  /* eigene Herausforderung mit Code zeigen */
+  function showOpen(o) {
+    const a = side(o.bits, o.seed), code = myCode(0, o.seed, o.lvl, o.bits);
+    fin({ title: _t('Fordere deine Freunde heraus'), sub: _t('Schick ihnen diesen Code. Sie spielen dieselben fünf Szenen und schicken dir ihren Antwort-Code.'), us: player.name, cu: look('jersey'), them: '', score: String(a.pts), body: codeBox(code, _t('KickMind-Duell: Ich habe {n} von 5 Szenen geschafft. Schaffst du mehr? Gib diesen Code unter „Liga und Duell“ ein: {c}', { n: a.pts, c: code })) + rows(a), go: '', onGo: null });
+  }
+  /* Ergebnis gegen einen Freund; code = eigene Antwort, die er noch braucht */
+  function showResult(d, mine, f, code) {
+    const a = side(mine, d.seed), b = side(d.bits, d.seed), n = nameOf(f), bil = _t('Bilanz gegen {n}: {w} Siege, {d} Unentschieden, {l} Niederlagen.', { n, w: f.w, d: f.d, l: f.l });
+    fin({ title: _t(a.pts > b.pts ? 'Duell gewonnen!' : a.pts === b.pts ? 'Unentschieden' : 'Duell verloren'), sub: (code ? _t('Schick den Antwort-Code zurück, dann steht das Ergebnis auf beiden Handys.') + ' ' : '') + bil, us: player.name, cu: look('jersey'), them: n, ct: LOOKS.jersey.colors[d.col], score: a.pts + ':' + b.pts,
+      body: (code ? codeBox(code, _t('KickMind-Duell: Es steht {a} zu {b} für {w}. Gib meinen Antwort-Code unter „Liga und Duell“ ein: {c}', { a: Math.max(a.pts, b.pts), b: Math.min(a.pts, b.pts), w: _t(a.pts === b.pts ? 'keinen von uns' : a.pts > b.pts ? 'mich' : 'dich'), c: code })) : '') + rows(a, b), go: _t('Revanche'), onGo: make });
+  }
   function accept() {
-    const d = decode($('#in-code').value); if (!d) { $('#code-msg').textContent = _t('Dieser Code stimmt nicht. Bitte prüfe die fünf Zeichen.'); return; } if (needBreak(accept)) return; $('#code-msg').textContent = ''; $('#in-code').value = ''; $('#in-code').blur();
-    turn('me', d.seed, d.lvl, (a) => { S.duell.n++; if (a.pts > d.pts) S.duell.w++; persist(); checkTrophies({ run: {} }); back('mehr'); audio.music(a.pts >= d.pts ? 'sieg' : 'aus'); fin({ title: _t(a.pts > d.pts ? 'Duell gewonnen!' : a.pts === d.pts ? 'Unentschieden' : 'Duell verloren'), sub: _t('Sag dem anderen Spieler dein Ergebnis: {n} Punkte.', { n: a.pts }), us: a.name, cu: a.col, them: _t('Gegner'), score: a.pts + ':' + d.pts, body: rows(a), go: '', onGo: null }); });
+    const say = (t) => { $('#code-msg').textContent = t; }, d = decode($('#in-code').value), D = S.duell; if (!d) { say(_t('Dieser Code stimmt nicht. Bitte prüfe die zwölf Zeichen.')); return; }
+    if (d.id === D.id) { say(_t('Das ist dein eigener Code. Schick ihn einem Freund.')); return; }
+    const leer = () => { say(''); $('#in-code').value = ''; $('#in-code').blur(); };
+    if (d.re) { /* Antwort auf eine eigene Herausforderung */
+      const o = D.open.find((x) => x.seed === d.seed && x.lvl === d.lvl); if (!o) { say(_t('Zu dieser Antwort gibt es hier kein offenes Duell.')); return; }
+      const neu = !o.ids.includes(d.id); if (neu) { o.ids.push(d.id); book(d, o.bits); } leer(); render(); const f = D.fr.find((x) => x.id === d.id) || friend(d); audio.music(ptsOf(o.bits) >= ptsOf(d.bits) ? 'sieg' : 'aus'); showResult(d, o.bits, f, ''); return;
+    }
+    const alt = D.done.find((x) => x.seed === d.seed && x.id === d.id && x.lvl === d.lvl); if (alt) { leer(); showResult(d, alt.bits, D.fr.find((x) => x.id === d.id) || friend(d), myCode(1, d.seed, d.lvl, alt.bits)); return; } /* jedes Duell zählt nur einmal */
+    if (needBreak(accept)) return; leer(); const known = D.fr.find((x) => x.id === d.id) || d;
+    turn('me', d.seed, d.lvl, (a) => { const bits = bitsOf(a.ok); D.done.unshift({ seed: d.seed, id: d.id, lvl: d.lvl, bits }); D.done.length = Math.min(D.done.length, 30); const f = book(d, bits); back('mehr'); audio.music(a.pts >= ptsOf(d.bits) ? 'sieg' : 'aus'); showResult(d, bits, f, myCode(1, d.seed, d.lvl, bits)); }, { name: nameOf(known), col: LOOKS.jersey.colors[d.col], ok: okOf(d.bits) });
   }
+  function renderFriends() {
+    const D = S.duell, chip = (f) => { const c = LOOKS.jersey.colors[f.col]; return `<span class="fr-no" style="background:${c};color:${luminance(c) > 0.6 ? '#1b1a2e' : '#ffffff'}">${f.no}</span>`; };
+    $('#duell-open').innerHTML = D.open.length ? `<h3 class="fr-h">${esc(_t('Deine Herausforderungen'))}</h3><ul class="fr-list">${D.open.map((o, i) => `<li><span class="fr-t"><b>${esc(_t('{n} von 5 geschafft', { n: ptsOf(o.bits) }))}</b><small>${esc(_t(LV[o.lvl][0]))} · ${esc(o.ids.length ? _t(o.ids.length === 1 ? '1 Antwort' : '{n} Antworten', { n: o.ids.length }) : _t('wartet auf Antwort'))}</small></span><button type="button" class="btn-ghost small" data-o="${i}">${esc(_t('Code zeigen'))}</button></li>`).join('')}</ul>` : '';
+    $('#duell-friends').innerHTML = D.fr.length ? `<h3 class="fr-h">${esc(_t('Deine Freunde'))}</h3><ul class="fr-list">${D.fr.map((f) => `<li>${chip(f)}<input class="fr-in" data-f="${f.id}" type="text" maxlength="12" autocomplete="off" spellcheck="false" value="${esc(f.name)}" placeholder="${esc(_t('Name geben'))}" aria-label="${esc(_t('Name für {n}', { n: nameOf(f) }))}"><span class="fr-b" aria-label="${esc(_t('Bilanz gegen {n}: {w} Siege, {d} Unentschieden, {l} Niederlagen.', { n: nameOf(f), w: f.w, d: f.d, l: f.l }))}">${f.w}:${f.l}</span></li>`).join('')}</ul><p class="note">${esc(_t('Namen bleiben auf diesem Gerät und stehen nie im Code.'))}</p>` : '';
+  }
+  $('#duell-open').addEventListener('click', (e) => { const b = e.target.closest('button[data-o]'); if (b && S.duell.open[b.dataset.o]) showOpen(S.duell.open[b.dataset.o]); });
+  $('#duell-friends').addEventListener('change', (e) => { const f = S.duell.fr.find((x) => x.id === +e.target.dataset.f); if (!f) return; f.name = cleanName(e.target.value); e.target.value = f.name; persist(); });
+  $('#sel-lc').addEventListener('change', (e) => { sel.lc = +e.target.value; });
+  $('#fin-body').addEventListener('click', (e) => {
+    const b = e.target.closest('.fin-copy'); if (!b) return; const code = $('#fin-body .fin-code'), hand = () => { const r = document.createRange(); r.selectNodeContents(code); const w = getSelection(); w.removeAllRanges(); w.addRange(r); b.textContent = _t('Bitte den Code von Hand kopieren'); };
+    try { navigator.clipboard.writeText(b.dataset.t).then(() => { b.textContent = _t('Kopiert. Jetzt in deinen Chat einfügen.'); }, hand); } catch (err) { hand(); }
+  });
   $('#btn-duell').addEventListener('click', () => mitHinweis(start)); $('#btn-code-new').addEventListener('click', () => mitHinweis(make)); $('#btn-code-go').addEventListener('click', () => (decode($('#in-code').value) ? mitHinweis(accept) : accept())); $('#in-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') accept(); });
   return { render, start, make, accept, encode, decode, plan, sel };
 })();
