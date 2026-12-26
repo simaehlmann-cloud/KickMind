@@ -111,6 +111,10 @@ const SCENE_INFO = {
   P: [['🎯', 'Zieh mit dem Finger, um zu zielen.'], ['⚽', 'Loslassen heißt schießen. Ziel dorthin, wo der Torwart nicht ist.']],
   Q: [['🧤', 'Jetzt schießt der Gegner, du hältst.'], ['👉', 'Wische in die Ecke, in die der Ball fliegt.']]
 };
+/* Mit Steuerknopf wird der Angriff frei gespielt */
+const SCENE_INFO_STICK = {
+  A: [['🕹️', 'Links läufst du mit dem Steuerknopf. Roter Kreis am Boden? Dort grätscht der Gegner hin, lauf drum herum.'], ['👉', '„Pass“ spielt zum Mitspieler, auf den der Pfeil zeigt.'], ['⚽', '„Schuss“ halten für mehr Höhe, mit dem Steuerknopf zielen, loslassen.']]
+};
 Object.assign(SCENE_INFO, { /* Highlights */
   W: [['👆', 'Halte den Finger auf dem Feld und zieh in Richtung Torwand. Ein Kreuz zeigt, wohin der Ball fliegt.'], ['🎯', 'Das Kreuz schwankt. Lass los, wenn es in einem der beiden Löcher ist.'], ['⏱️', 'In der Zeitlupe schwankt es weniger, und Grün heißt Treffer.']],
   L: [['👆', 'Halte den Finger auf dem Feld und zieh in Richtung Tor. Ein Kreuz zeigt, wohin der Ball fliegt.'], ['🎯', 'Das Kreuz schwankt. Lass los, wenn es genau auf der Latte ist.'], ['⏱️', 'In der Zeitlupe schwankt es weniger, und Grün heißt Treffer.']],
