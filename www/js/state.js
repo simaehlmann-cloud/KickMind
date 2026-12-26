@@ -25,6 +25,7 @@ function defaultSave() {
     settings: { sound: true, music: true, info: true, stick: true, lang: 'auto', webFull: true, noBuy: false, twoHand: false, pauseMin: 20 },
     tutorialDone: false,
     practiced: false,                             // Übungsmatch gespielt oder abgelehnt
+    probed: false,                                // Gratis-Probespiel im Stadion gespielt
     created: false,                               // Spieler beim ersten Start gestaltet
     uiStage: 0,
     full: false,                                  // Vollversion gekauft (nur über den Store)
@@ -32,7 +33,7 @@ function defaultSave() {
     trophies: {},                                 // id -> Tag der Freischaltung
     album: {},                                    // Sammelalbum: Sticker-id -> Tag
     cnt: { tricks: 0, clean: 0, games: [], venues: [] },
-    skills: Object.fromEntries(SKILL_IDS.map((k) => [k, { lvl: 0, n: 0 }])),  // Kopf-Profil: Stufe je Fähigkeit (0 bis SKILL_MAX)
+    skills: Object.fromEntries(SKILL_IDS.map((k) => [k, { lvl: 0, top: 0, n: 0 }])),  // Kopf-Profil: Stufe je Fähigkeit (0 bis SKILL_MAX)
     hist: [],                                     // Verlauf: { d: Tag, s: [Stufen in SKILLS-Reihenfolge], rt: Reaktionszeit ms, rtn: Anzahl, pt: Spielzeit s }
     train: { date: '', streak: 0, best: 0, count: 0 }  // Kopftraining: letzter Tag, Serie in Tagen, beste Serie, Anzahl
   };
@@ -85,7 +86,7 @@ function sanitize(raw) {
   d.cnt.venues = Array.isArray(rcn.venues) ? [...new Set(rcn.venues.map((x) => toInt(x, 0, 99, -1)).filter((x) => x >= 0 && x < STAGES.length))] : [];
   const num = (v, a, b, def) => { const n = parseFloat(v); return Number.isFinite(n) ? clamp(n, a, b) : def; };
   const rsk = obj(raw.skills);
-  for (const k of SKILL_IDS) { const o = obj(rsk[k]); d.skills[k] = { lvl: Math.round(num(o.lvl, 0, SKILL_MAX, 0) * 100) / 100, n: toInt(o.n, 0, 1e9, 0) }; }
+  for (const k of SKILL_IDS) { const o = obj(rsk[k]); const lvl = Math.round(num(o.lvl, 0, SKILL_MAX, 0) * 100) / 100; d.skills[k] = { lvl, top: Math.max(lvl, Math.round(num(o.top, 0, SKILL_MAX, 0) * 100) / 100), n: toInt(o.n, 0, 1e9, 0) }; }
   const isDay = (x) => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
   if (Array.isArray(raw.hist)) {
     const seen = new Set();
@@ -103,6 +104,7 @@ function sanitize(raw) {
   d.duell = { n: toInt(rdu.n, 0, 1e6, 0), w: toInt(rdu.w, 0, 1e6, 0) }; d.jong = { best: toInt(rj.best, 0, 1e6, 0), tasks: toInt(rj.tasks, 0, 1e6, 0) };
   d.train.best = Math.max(d.train.best, d.train.streak);
   d.tutorialDone = raw.tutorialDone === true;
+  d.probed = raw.probed === true;
   d.practiced = raw.practiced === true || d.stats.games > 0;
   /* Wer schon gespielt hat, muss den Spieler nicht neu gestalten */
   d.created = raw.created === true || d.tutorialDone || d.stats.games > 0;
@@ -227,6 +229,14 @@ function figureOf(over) {
     shoe: e('shoes'), ball: e('ball'), kit: e('kit'), acc: e('acc'), trick: e('trick'), cheer: e('cheer')
   };
 }
+
+/* ---------- Werte im Match (PERKS): Prozent je Fähigkeit, nach der besten erreichten Stufe ---------- */
+const topLvl = (s) => Math.max(s.lvl, s.top || 0);
+const perkPct = (skills, k) => Math.floor(topLvl(skills[k])) * PERKS[k][1];
+const perkTxt = (k, p) => _t('{w} +{n} %', { w: _t(PERKS[k][0]), n: LANG === 'en' ? String(p) : String(p).replace('.', ',') });
+const perkSnap = () => Object.fromEntries(SKILL_IDS.map((k) => [k, perkPct(S.skills, k)]));
+/* Was seit dem Stand „old“ besser geworden ist, als Satz */
+function perkGain(old) { const up = old ? SKILL_IDS.filter((k) => perkPct(S.skills, k) > old[k]) : []; return up.length ? _t('Besser geworden: {l}', { l: up.map((k) => perkTxt(k, perkPct(S.skills, k))).join(' · ') }) : ''; }
 
 /* ---------- Karriere ---------- */
 const starsOf = (id) => S.career[id] || 0;

@@ -112,7 +112,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     }
     const cup = await page.evaluate(() => { S.career.s4m6 = 3; delete S.career.s1m7; startRun({ mode: "match", st: 1, m: 7 }); return !!MATCH.G; }) && await play3d(page, 7, "draw", 1);
     ok(cup.so && cup.home === cup.away && !cup.extra && cup.so[0] === cup.so[1] && cup.so[0] === 0 && cup.state === "over", "Pokal unentschieden: Elfmeterschießen statt Nachspielzeit (" + JSON.stringify(cup.so) + " " + cup.plan.length + ")");
-    ok(await page.evaluate(() => { for (const k of SKILL_IDS) S.skills[k].lvl = 0; const a = SKILL_IDS.some((k) => MATCH.can(k)); for (const k of SKILL_IDS) S.skills[k].lvl = 4; return !a && SKILL_IDS.every((k) => MATCH.can(k)); }), "Kopftraining ab Stufe 5 schaltet je Fähigkeit einen Spielzug frei");
+    ok(await page.evaluate(() => { for (const k of SKILL_IDS) S.skills[k].lvl = S.skills[k].top = 0; const a = SKILL_IDS.some((k) => MATCH.can(k)); for (const k of SKILL_IDS) S.skills[k].lvl = 4; return !a && SKILL_IDS.every((k) => MATCH.can(k)); }), "Kopftraining ab Stufe 5 schaltet je Fähigkeit einen Spielzug frei");
     ok(await page.evaluate(() => { startRun({ mode: "match", st: 0, m: 0 }); MATCH.kickoff(); const g = MATCH.G; g.plan[1] = "A"; MATCH.scene(1); g.look = 0; let n = 0; while (g.phase !== "run" && n++ < 3000) { if (g.phase === "pass" && !MATCH.blocker(g.lead[g.freeMate])) MATCH.doPass(g.freeMate); MATCH.step(1 / 60); } g.rush = true; n = 0; while (g.kz < 1.8 && g.phase === "run" && n++ < 300) MATCH.step(1 / 60); MATCH.doChip(); n = 0; while (g.phase === "shot" && n++ < 300) MATCH.step(1 / 60); const r = g.result; g.phase = "aus"; G.state = "menu"; return r === "goal"; }), "Lupfer über den herauskommenden Torwart trifft");
     await page.evaluate(() => { S.career.s0m1 = 1; for (const k of SKILL_IDS) S.skills[k].lvl = 0; });
     const corner = await play3d(page, 2, "win");
@@ -597,6 +597,14 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     ok((await txt(page, "#btn-daily")).includes("Vollversion"), "Tages-Challenge verweist auf die Vollversion");
     await page.evaluate(() => { S.uiStage = 2; renderStart(); });
     ok(/Vollversion/.test(await txt(page, "#stage-note")), "Gesperrte Kulisse erklärt die Vollversion");
+    /* Gratis-Probespiel im Stadion: Angebot genau einmal, keine Sterne */
+    ok(await page.evaluate(() => !$("#stage-note").hidden) && /Probespiel/.test(await txt(page, "#btn-start")), "Stadion ohne Kauf: Probespiel statt Kaufseite");
+    const probe = await page.evaluate(() => {
+      window.requestAnimationFrame = () => 0; const r = [], sterne = totalStars(), spiel = () => { MATCH.kickoff(); let n = 0; while (MATCH.active() && n++ < 40000) { if (MATCH.G.info) $("#m-i-go").click(); MATCH.step(1 / 60); } r.push(n < 40000); };
+      openPaywall(); r.push(!$("#pw-probe").hidden); closePaywall(); playProbe(); r.push(MATCH.active(), MATCH.G.plan.join("")); $("#m-quit").click(); r.push(S.probed); /* abgebrochen zählt nicht */
+      playProbe(); spiel(); r.push(S.probed, !$("#fin").hidden, $("#fin-go").textContent); $("#fin-go").click(); r.push(!$("#paywall").hidden, $("#pw-probe").hidden); closePaywall();
+      playProbe(); spiel(); r.push($("#fin-go").textContent, totalStars() === sterne, sanitize(JSON.parse(JSON.stringify(S))).probed); $("#fin-close").click(); $("#panel").hidden = true; S.uiStage = 2; renderStart(); return r; });
+    ok(probe.join() === "true,true,ATFXP,false,true,true,true,Vollversion ansehen,true,true,true,Nochmal,true,true", "Probespiel: fünf Szenen, das Angebot kommt genau einmal (" + probe + ")");
     await page.click("#btn-start"); await page.waitForTimeout(150);
     ok(await vis(page, "#paywall") && await page.isDisabled("#pw-buy"), "Kaufseite öffnet; ohne Store ist Kaufen gesperrt");
     await page.screenshot({ path: `${SHOTS}/05-vollversion.png` });
@@ -699,6 +707,14 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     const elf = await page.evaluate(() => { const g = MATCH.G, k = MATCH.keeper; szene({ plan: "PPP" }); let weit = 0, z = 0, li = 0, re = 0; for (let i = 0; i < 400; i++) { MATCH.step(1 / 60); weit = Math.max(weit, Math.abs(MATCH.keeper.pos.x)); z = Math.max(z, Math.abs(MATCH.keeper.pos.z)); li = Math.min(li, MATCH.keeper.lean); re = Math.max(re, MATCH.keeper.lean); }
       szene({ plan: "PPP" }); lauf(400, () => MATCH.keeper.lean > 0.95 && MATCH.judge(-2.6, 0.9) === "goal"); MATCH.doShot(-2.6, 0.9); lauf(75); const falsch = MATCH.keeper.roll < -0.8 && g.result === "goal"; szene({ plan: "QQQ" }); lauf(30); return [weit < 0.35, z < 0.3, li < -0.8 && re > 0.8, falsch, Math.abs(MATCH.me().pos.z) < 0.3]; });
     ok(elf.every(Boolean), "Elfmeter: Torwart steht mittig auf der Linie, verlagert sein Gewicht und springt auch in die falsche Ecke (" + elf + ")");
+    const werte = await page.evaluate(() => {
+      const g = MATCH.G, alt = JSON.stringify(S.skills), messe = (l, o) => { for (const k of SKILL_IDS) Object.assign(S.skills[k], { lvl: l, top: l }); const r = [];
+        szene(Object.assign({ plan: "XXX" }, o)); const z = g.hero.pos.z; stick(0, -1); lauf(20); r.push(z - g.hero.pos.z); stick(0, 0);
+        szene(Object.assign({ plan: "PPP" }, o)); r.push(g.free.reach, g.free.T, MATCH.lv.tol); return r; };
+      const a = messe(0), b = messe(10), d = messe(10, { fair: true }), stark = perkTxt("augehand", perkPct(S.skills, "augehand"));
+      S.skills.augehand.lvl = 3; const bleibt = perkPct(S.skills, "augehand"), s2 = sanitize(JSON.parse(JSON.stringify(S))).skills.augehand.top; S.skills = JSON.parse(alt);
+      return [b[0] > a[0] * 1.08, b[1] < a[1] - 0.05, b[2] < a[2], b[3] > a[3] * 1.2, d.every((x, i) => Math.abs(x - a[i]) < 0.02), stark, bleibt, s2]; });
+    ok(werte.join() === "true,true,true,true,true,Schusskraft +20 %,20,10", "Stufen aus dem Kopf-Profil wirken im Match, im Duell nicht, und sinken nie (" + werte + ")");
     const takt = await page.evaluate(() => { const g = MATCH.G; szene({ plan: "DDD" }); let n = 0; while (g.phase === "takt" && n++ < 3000) { if (g.hop > 0 && g.tapped == null && g.hopT >= MATCH.lv.beat) drueck("#m-pass", "pointerdown"); MATCH.step(1 / 60); } return [g.phase, g.perfect >= 3, $("#m-stick").hidden]; });
     ok(takt[0] === "trick" && takt[1], "Doppelpass mit dem Pass-Knopf (" + takt + ")");
     for (const st of [0, 1, 2]) {

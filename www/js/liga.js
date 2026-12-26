@@ -31,13 +31,14 @@ const LIGA = (() => {
     openExtra({ st, m: r, rv: R, lv: [L.div * 2, r], tie: true, plan: MATCH_PLAN[Math.min(4, L.div * 2 + (r > 3 ? 1 : 0))][r % 6], day: _t('{l}, Spieltag {n}', { l: _t(DIV[L.div]), n: r + 1 }), line: (R.lines[r % R.lines.length]) }, done);
   }
   function done(r) {
-    const L = S.liga; if (r.quit && !r.log.length) { back('mehr'); return; }
+    const L = S.liga, p0 = perkSnap(); if (r.quit && !r.log.length) { back('mehr'); return; }
     const f = r.quit ? 0 : r.home, a = r.quit ? Math.max(3, r.away) : r.away; for (const x of r.log) { skillResult(x.gi, L.div * 4 + 2, x.ok, 0, 0.6, false); if (x.ok) award('g' + x.gi); }
     const coins = f > a ? COINS.w : f === a ? COINS.d : 0; L.res.push([f, a]); let sub = _t(f > a ? 'Drei Punkte!' : f === a ? 'Ein Punkt.' : 'Keine Punkte.') + (coins ? ' ' + _t('+{n} Münzen', { n: coins }) : ''), extra = 0; const pos = place(), over = L.res.length >= ROUNDS, rows = tableRows(); if (r.quit) sub = _t('Abgebrochen, das Spiel zählt 0:{n}.', { n: a });
     if (over) { /* Saisonende: Auf- und Abstieg, neuer Startwert */
       if (L.div === 2 && pos === 1) { L.champ++; extra = COINS.champ; sub = _t('Meister der Topliga! +{n} Münzen', { n: extra + coins }); } else if (pos <= 2 && L.div < 2) { L.div++; L.ups++; extra = COINS.up; sub = _t('Platz {p}: Aufstieg in die {l}! +{n} Münzen', { p: pos, l: _t(DIV[L.div]), n: extra + coins }); } else if (pos > 6 && L.div > 0) { L.div--; sub = _t('Platz {p}: Abstieg in die {l}. Nächste Saison geht es wieder hoch!', { p: pos, l: _t(DIV[L.div]) }); } else sub = _t('Saison beendet auf Platz {p}.', { p: pos }) + (coins ? ' ' + _t('+{n} Münzen', { n: coins }) : '');
       L.res = []; L.seed = 1 + Math.floor(Math.random() * 1e6); }
     S.coins = Math.min(9999999, S.coins + coins + extra); S.earned += coins + extra; S.cnt.tricks += r.tricks || 0; persist(); checkTrophies({ run: {} }); back('mehr'); audio.music(extra || f > a ? 'sieg' : 'aus'); if (extra) audio.cheer(0.3);
+    const gain = perkGain(p0); if (gain) sub += ' ' + gain + '.';
     fin({ title: _t(over ? 'Saisonende' : f > a ? 'Sieg' : f === a ? 'Unentschieden' : 'Niederlage'), sub, us: player.name, them: r.rival.name.split(' ')[0], cu: look('jersey'), ct: r.kit, score: f + ':' + a, body: rows, go: _t(over ? 'Neue Saison' : 'Nächstes Spiel'), onGo: play });
   }
   const tableRows = () => `<table class="liga-tab"><tbody>${table().map((t, k) => `<tr class="${t.i ? '' : 'me'}"><td>${k + 1}</td><td>${esc(t.i ? _t(teams()[t.i - 1].team) : player.name)}</td><td>${t.f}:${t.a}</td><td>${t.p}</td></tr>`).join('')}</tbody></table>`;
@@ -68,7 +69,7 @@ function fin(o) {
   const team = (el, name, col) => { el.textContent = name; el.style.background = col || '#3b3e63'; el.style.color = luminance(col || '#3b3e63') > 0.6 ? '#1b1a2e' : '#ffffff'; };
   $('#fin-title').textContent = o.title; $('#fin-sub').textContent = o.sub || ''; $('#fin-score').textContent = o.score; team($('#fin-us'), o.us, o.cu); team($('#fin-them'), o.them, o.ct); $('#fin-us').parentElement.classList.toggle('solo', !o.us && !o.them); $('#fin-us').hidden = !o.us; $('#fin-them').hidden = !o.them; $('#fin-body').innerHTML = o.body || ''; $('#fin-go').textContent = o.go; $('#fin-go').hidden = !o.onGo; finGo = o.onGo; $('#fin').hidden = false; $(o.onGo ? '#fin-go' : '#fin-close').focus({ preventScroll: true });
 }
-$('#fin-go').addEventListener('click', () => { $('#fin').hidden = true; audio.music('titel'); if (finGo) mitHinweis(finGo); });
+$('#fin-go').addEventListener('click', () => { $('#fin').hidden = true; audio.music('titel'); if (finGo === openPaywall) openPaywall(); else if (finGo) mitHinweis(finGo); });
 $('#fin-close').addEventListener('click', () => { $('#fin').hidden = true; audio.music('titel'); });
 $('#btn-liga').addEventListener('click', () => mitHinweis(LIGA.play));
 
@@ -90,7 +91,7 @@ const DUELL = (() => {
   const newSeed = () => 1 + Math.floor(Math.random() * 16000);
   function turn(who, seed, lvl, next) {
     const ns = who === 'me' ? S : who === 'gast' ? guest() : profileData(who), open = STAGES.map((s, i) => i).filter(stageUnlocked), st = open[seed % open.length];
-    openExtra({ st, m: 0, rv: RIVALS[seed % RIVALS.length], lv: LV[lvl][1], tie: true, seed, plan: plan(seed), me: figureOfSave(ns), skills: ns.skills, day: _t('Familien-Duell'), head: ns.player.name, sub: _t('Du bist dran! Fünf Szenen, jede gelungene zählt einen Punkt.'), line: '' }, (r) => { if (r.quit) { run = null; back('mehr'); return; } next({ name: ns.player.name, col: figureOfSave(ns).jersey, ok: r.log.map((x) => x.ok), kinds: r.kinds, pts: r.log.filter((x) => x.ok).length }); });
+    openExtra({ st, m: 0, rv: RIVALS[seed % RIVALS.length], lv: LV[lvl][1], tie: true, seed, plan: plan(seed), me: figureOfSave(ns), skills: ns.skills, fair: true, day: _t('Familien-Duell'), head: ns.player.name, sub: _t('Du bist dran! Fünf Szenen, jede gelungene zählt einen Punkt.'), line: '' }, (r) => { if (r.quit) { run = null; back('mehr'); return; } next({ name: ns.player.name, col: figureOfSave(ns).jersey, ok: r.log.map((x) => x.ok), kinds: r.kinds, pts: r.log.filter((x) => x.ok).length }); });
   }
   const rows = (a, b) => `<ul class="fin-list">${a.kinds.map((k, i) => `<li><span>${a.ok[i] ? '✅' : '❌'}</span><span>${esc(_t(SCENE_NAME[k]))}</span><span>${b ? (b.ok[i] ? '✅' : '❌') : ''}</span></li>`).join('')}</ul>`;
   const needBreak = (fn) => { if (!breakDue() || !$('#break').hidden) return false; openBreak(fn); return true; };
@@ -106,3 +107,19 @@ const DUELL = (() => {
   $('#btn-duell').addEventListener('click', () => mitHinweis(start)); $('#btn-code-new').addEventListener('click', () => mitHinweis(make)); $('#btn-code-go').addEventListener('click', () => (decode($('#in-code').value) ? mitHinweis(accept) : accept())); $('#in-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') accept(); });
   return { render, start, make, accept, encode, decode, plan, sel };
 })();
+/* Gratis-Probespiel im Stadion: fünf Szenen für alle, die die Vollversion noch nicht haben.
+   Das Angebot kommt danach genau einmal, spielen darf man es so oft man will. */
+const PROBE_ST = 2;
+const probeOpen = () => proLocked(PROBE_ST) && MATCH.fits(PROBE_ST);
+const probeHere = (st) => st === PROBE_ST && probeOpen() && (!S.probed || S.settings.noBuy);
+function playProbe() {
+  if (!MATCH.fits(PROBE_ST)) { toast(_t('Das Probespiel braucht die 3D-Ansicht.'), 'warn'); return; }
+  if (breakDue() && $('#break').hidden) { openBreak(playProbe); return; }
+  openExtra({ st: PROBE_ST, m: 0, lv: [0, 3], tie: true, plan: 'ATFXP', day: _t('Probespiel') }, (r) => {
+    back('karriere'); if (r.quit) return;
+    const p0 = perkSnap(), first = !S.probed; S.probed = true; for (const x of r.log) { skillResult(x.gi, 3, x.ok, 0, 0.6, false); if (x.ok) award('g' + x.gi); }
+    persist(); renderStart(); audio.music(r.won ? 'sieg' : 'aus'); const offer = first && proLocked(PROBE_ST) && !S.settings.noBuy, gain = perkGain(p0);
+    fin({ title: _t(r.won ? 'Sieg' : r.home === r.away ? 'Unentschieden' : 'Niederlage'), sub: _t(offer ? 'Das war das Stadion. In der Vollversion warten hier acht Spieltage, dazu Nationalstadion und Final-Arena.' : 'Das war dein Probespiel im Stadion.') + (gain ? ' ' + gain + '.' : ''),
+      us: player.name, them: r.rival.name.split(' ')[0], cu: look('jersey'), ct: r.kit, score: r.home + ':' + r.away, body: '', go: _t(offer ? 'Vollversion ansehen' : 'Nochmal'), onGo: offer ? openPaywall : playProbe });
+  });
+}

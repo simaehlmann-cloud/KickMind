@@ -20,6 +20,7 @@ Version 1.0.0 · versionCode 10000 · iOS-Build 10000 · Kennung `de.kickmind.ap
 | Gratis (dauerhaft) | Vollversion (0,99 €, einmalig) |
 |---|---|
 | Bolzplatz und Waldrand: 16 Spieltage, 2 Highlights | Stadion, Nationalstadion, Final-Arena: 24 Spieltage, 3 Highlights |
+| Probespiel im Stadion: 5 Szenen | |
 | Freies Jonglieren dort | Tages-Challenge (40 Münzen am Tag) |
 | Kopftraining und Kopf-Profil, Kabine, Trophäenschrank, Sicherungs-Code | Freies Jonglieren in allen Kulissen |
 
