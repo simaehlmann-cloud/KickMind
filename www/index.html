@@ -556,6 +556,20 @@ button.pro-badge { border: 0; cursor: pointer; }
 @keyframes m-flash { from { opacity: 0.6; } to { opacity: 0; } }
 .m-chip { position: absolute; right: calc(118px + env(safe-area-inset-right, 0px)); bottom: calc(40px + var(--m-b)); min-width: 84px; height: 54px; padding: 0 16px; border: 3px solid #3b3e63; border-radius: 27px; background: #14162e; color: var(--chalk); font: 900 19px/1 var(--display); touch-action: none; }
 .m-chip.ready { border-color: #4fe08a; animation: m-pulse 0.7s ease-in-out infinite; }
+/* Freier Angriff: Steuerknopf links, Knöpfe rechts */
+#m-stick { position: absolute; left: 0; bottom: 0; width: 46%; max-width: 380px; height: min(42%, 330px); touch-action: none; }
+#m-base { position: absolute; left: max(18px, env(safe-area-inset-left, 0px)); bottom: calc(26px + var(--m-b)); width: 124px; height: 124px; border-radius: 50%; background: rgba(20, 22, 46, 0.5); border: 4px solid rgba(255, 255, 255, 0.55); display: grid; place-items: center; pointer-events: none; }
+#m-knob { width: 60px; height: 60px; border-radius: 50%; background: var(--gold); border: 4px solid #14162e; }
+.an > #m-base { border-color: var(--gold); }
+.m-key { position: absolute; padding: 0; border: 0; border-radius: 50%; background: #14162e; color: var(--chalk); font: 900 19px/1 var(--display); touch-action: none; display: grid; place-items: center; }
+.m-key:active { background: #2b2e55; }
+.m-key svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); } .m-key span { position: relative; }
+#m-kick { right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(26px + var(--m-b)); width: 92px; height: 92px; color: var(--gold); }
+#m-pass { right: calc(116px + env(safe-area-inset-right, 0px)); bottom: calc(22px + var(--m-b)); width: 72px; height: 72px; border: 5px solid #3b3e63; }
+#m-run { right: calc(112px + env(safe-area-inset-right, 0px)); bottom: calc(106px + var(--m-b)); width: 72px; height: 72px; font-size: 16px; } #m-run.an { background: #2b2e55; }
+.ecke #m-run { right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(26px + var(--m-b)); width: 92px; height: 92px; font-size: 19px; } .ecke #m-slow { display: none; }
+.m-key[hidden], #m-stick[hidden] { display: none; }
+.frei #m-slow { right: calc(24px + env(safe-area-inset-right, 0px)); bottom: calc(130px + var(--m-b)); width: 76px; height: 76px; } .frei #m-slow span { font-size: 14px; }
 .m-tag { position: absolute; left: 0; top: 0; padding: 3px 10px; border-radius: 6px; font-weight: 600; font-size: 15px; white-space: nowrap; background: #14162e; pointer-events: none; will-change: transform; }
 .m-num { position: absolute; left: 0; top: 0; font: 900 30px/1 var(--display); color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75); pointer-events: none; }
 .m-tag.free { background: #4fe08a; color: #0c2417; } .m-tag.marked { background: #d42f42; color: #fff; } .m-tag.gold { background: var(--gold); color: #1b1a2e; }
@@ -571,7 +585,7 @@ button.pro-badge { border: 0; cursor: pointer; }
 .m-sheet .m-day { font: 900 22px/1 var(--display); color: var(--gold); margin-block: 0 6px; }
 .m-sheet .m-line { font: 800 25px/1.15 var(--display); }
 .m-sheet .m-derby { color: var(--gold); font-weight: 600; }
-.m-steps { list-style: none; padding: 0; margin-block: 0 14px; display: grid; gap: 10px; } .m-steps li { display: flex; gap: 12px; align-items: flex-start; font-size: 17px; line-height: 1.35; } .m-steps b { flex: none; width: 30px; font-size: 22px; line-height: 1.1; text-align: center; } .m-infocard h2 { font-size: clamp(40px, 12vw, 60px); } .info #m-task, .info #m-slow, .info #m-chip { visibility: hidden; }
+.m-steps { list-style: none; padding: 0; margin-block: 0 14px; display: grid; gap: 10px; } .m-steps li { display: flex; gap: 12px; align-items: flex-start; font-size: 17px; line-height: 1.35; } .m-steps b { flex: none; width: 30px; font-size: 22px; line-height: 1.1; text-align: center; } .m-infocard h2 { font-size: clamp(40px, 12vw, 60px); } .info #m-task, .info #m-slow, .info #m-chip, .info #m-pad { visibility: hidden; }
 .m-sheet button { display: block; width: 100%; margin-top: 10px; }
 @media (orientation: landscape) and (max-height: 560px) {
   .m-sheet { top: 0; right: auto; width: min(46%, 460px); padding: 16px 28px 16px max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; background: linear-gradient(90deg, rgba(20, 22, 46, 0.94) 72%, transparent); }
@@ -580,7 +594,7 @@ button.pro-badge { border: 0; cursor: pointer; }
   #m-task::before { right: 45%; background: radial-gradient(ellipse 100% 100% at 0 0, rgba(20, 22, 46, 0.72) 45%, transparent 100%); }
 }
 .big-row.solo { display: block; text-align: center; }
-@media (max-width: 350px) { .m-board { font-size: 20px; } .m-board span { padding: 0 7px; } .m-board #m-min { font-size: 16px; } }
+@media (max-width: 350px) { #m-base { width: 104px; height: 104px; left: 12px; } #m-pass { right: 112px; width: 68px; height: 68px; } .m-board { font-size: 20px; } .m-board span { padding: 0 7px; } .m-board #m-min { font-size: 16px; } }
 @media (max-height: 700px) { #m-task b { font-size: 29px; } #m-task i { font-size: 15px; } #m-task { top: calc(62px + var(--m-t)); } .m-sheet p { margin-bottom: 8px; } }
 @media (max-height: 480px) { .m-steps { gap: 5px; margin-bottom: 8px; } .m-steps li { font-size: 15px; line-height: 1.25; padding-right: 24px; } .m-sheet { padding-top: 14px; padding-bottom: 10px; } .m-infocard h2 { font-size: 34px; } .m-sheet button { margin-top: 6px; } .m-sheet h2 { font-size: 40px; } .m-sheet .m-line { font-size: 20px; } }
 @media (prefers-reduced-motion: reduce) { .sub, #over.bild .sheet, .jong-task.new, #m-slow.ready, .m-shout, .m-chip.ready, .m-flash.go, .m-flash.bad { animation: none; } }
@@ -815,6 +829,12 @@ button.pro-badge { border: 0; cursor: pointer; }
           <svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="40" fill="#14162e" stroke="#3b3e63" stroke-width="8"/><circle id="m-slow-ring" cx="46" cy="46" r="40" fill="none" stroke="#ffd23f" stroke-width="8" pathLength="100" stroke-dasharray="0 100"/></svg>
           <span id="m-slow-t">Zeitlupe</span>
         </button>
+        <div id="m-pad" hidden>
+          <div id="m-stick" role="img" aria-label="Steuerknopf"><div id="m-base"><i id="m-knob"></i></div></div>
+          <button id="m-run" class="m-key" type="button"><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="41" fill="none" stroke="#3b3e63" stroke-width="7"/><circle id="m-run-ring" cx="46" cy="46" r="41" fill="none" stroke="#7fd0ff" stroke-width="7" pathLength="100" stroke-dasharray="100 100"/></svg><span>Sprint</span></button>
+          <button id="m-pass" class="m-key" type="button">Pass</button>
+          <button id="m-kick" class="m-key" type="button"><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="41" fill="none" stroke="#3b3e63" stroke-width="7"/><circle id="m-kick-ring" cx="46" cy="46" r="41" fill="none" stroke="#4fe08a" stroke-width="7" pathLength="100" stroke-dasharray="0 100"/></svg><span>Schuss</span></button>
+        </div>
         <button id="m-chip" class="m-chip" type="button" hidden>Lupfer</button>
         <button id="m-btn-pause" class="m-pausebtn" type="button" aria-label="Pause"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="2" width="4" height="14" rx="1"/><rect x="11" y="2" width="4" height="14" rx="1"/></svg></button>
       </div>
@@ -1048,6 +1068,11 @@ button.pro-badge { border: 0; cursor: pointer; }
         <h3>Infos im Match</h3>
         <p>Vor jeder neuen Aufgabe erklärt eine kurze Karte, was zu tun ist.</p>
         <div id="set-info" class="seg" role="group" aria-label="Infos im Match"></div>
+      </div>
+      <div class="set-row">
+        <h3>Steuerung im Match</h3>
+        <p>Mit dem Steuerknopf läufst du frei und spielst mit Knöpfen. Beim Wischen läuft dein Spieler von selbst.</p>
+        <div id="set-stick" class="seg" role="group" aria-label="Steuerung im Match"></div>
       </div>
       <div class="set-row">
         <h3>Zwei-Hand-Modus</h3>

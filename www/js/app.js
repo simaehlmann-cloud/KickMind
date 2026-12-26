@@ -214,7 +214,7 @@ function openMatch(opts) {
 function openHighlight(opts) {
   const h = HIGHLIGHTS[opts.st]; G.from = !ui.start.hidden && !$('#panel').hidden; G.state = 'match'; ui.game.classList.remove('ev-rain'); ui.over.hidden = true; ui.pause.hidden = true;
   showScreen('match');
-  MATCH.open({ st: opts.st, m: 2, hl: h, derby: false, rain: false, cup: false, day: _t('Highlight'), head: _t(h.name), sub: _t(HL_3D[h.kind]), line: '', onDone: highlightDone, onFail: () => { G.state = 'menu'; startRun(opts); } });
+  MATCH.open({ st: opts.st, m: 2, hl: h, derby: false, rain: false, cup: false, day: _t('Highlight'), head: _t(h.name), sub: _t((S.settings.stick ? HL_STICK : HL_3D)[h.kind]), line: '', onDone: highlightDone, onFail: () => { G.state = 'menu'; startRun(opts); } });
 }
 function highlightDone(r) {
   if (r.quit && !r.log.length && !r.tries) { $('#btn-menu').click(); if (!G.from) closePanel(); return; }
@@ -609,6 +609,7 @@ document.addEventListener('deviceready', () => {
 /* ================= Anleitung ================= */
 const COACH = [
   { icon: '⚽', title: 'Dein Match', text: 'Jeder Spieltag ist ein Match gegen einen Rivalen. Szene für Szene greifst du an, spielst Doppelpass, dribbelst, läufst Ecken und stehst selbst im Tor. Vor jeder neuen Aufgabe erklärt eine Karte, was zu tun ist.' },
+  { icon: '🕹', title: 'Steuerknopf und Knöpfe', text: 'Links läufst, zielst und lenkst du mit dem Steuerknopf. Rechts sind Pass, Schuss und Sprint, im Tor „Hechten“. Vor jeder Aufgabe steht, was zu tun ist. In den Einstellungen kannst du auf Wischen umschalten.' },
   { icon: '👆', title: 'Wischen und tippen', text: 'Wische zum freien Mitspieler, um zu passen. Zieh in Richtung Tor, um zu zielen, und lass los, um zu schießen. Im Tor wischst du in die Ecke, in die der Schuss geht. Du kannst überall auf dem Bildschirm wischen.' },
   { icon: '⏱', title: 'Zeitlupe', text: 'Gute Aktionen füllen den Ring unten rechts. Tippe darauf, dann läuft alles langsamer. Grün zeigt dir, was klappt, Rot, was schiefgeht.' },
   { icon: '★', title: 'Sterne, Münzen und Tricks', text: 'Sterne gibt es für den Sieg, ohne Gegentor und für 2 Tore Vorsprung. Dreimal „Perfekt“ in einem Doppelpass, und dein Spieler zeigt seinen Trick. Mit den Münzen kaufst du in der Kabine Tricks, Schuhe, Bälle und mehr.' },
@@ -853,7 +854,7 @@ function setSound(on) { audio.setOn(on); S.settings.sound = on; persist(); rende
 
 /* ================= Einstellungen ================= */
 function setMsg(text, kind) { const m = $('#set-msg'); m.textContent = text; m.className = 'msg ' + (kind || ''); }
-function renderSettingsSound() { $('#set-sound').innerHTML = [['1', 'An'], ['0', 'Aus']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${audio.on === (v === '1')}">${l}</button>`).join(''); $('#set-music').innerHTML = segHtml([['1', _t('An')], ['0', _t('Aus')]], audio.musicOn ? '1' : '0'); $('#set-info').innerHTML = segHtml([['1', _t('An')], ['0', _t('Aus')]], S.settings.info ? '1' : '0'); }
+function renderSettingsSound() { $('#set-sound').innerHTML = [['1', 'An'], ['0', 'Aus']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${audio.on === (v === '1')}">${l}</button>`).join(''); $('#set-music').innerHTML = segHtml([['1', _t('An')], ['0', _t('Aus')]], audio.musicOn ? '1' : '0'); $('#set-info').innerHTML = segHtml([['1', _t('An')], ['0', _t('Aus')]], S.settings.info ? '1' : '0'); $('#set-stick').innerHTML = segHtml([['1', _t('Steuerknopf')], ['0', _t('Wischen')]], S.settings.stick ? '1' : '0'); }
 const APP_VERSION = '1.0.0'; // = version in config.xml (validate.js prüft das)
 function segHtml(items, cur) { return items.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${cur === v}">${esc(l)}</button>`).join(''); }
 function renderSettingsExtra() {
@@ -883,6 +884,7 @@ $('#btn-settings').addEventListener('click', openSettings);
 $('#set-close').addEventListener('click', closeSettings);
 $('#set-twohand').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.settings.twoHand = b.dataset.v === '1'; persist(); renderSettingsExtra(); });
 $('#set-info').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { S.settings.info = b.dataset.v === '1'; persist(); renderSettingsSound(); } });
+$('#set-stick').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { S.settings.stick = b.dataset.v === '1'; persist(); renderSettingsSound(); } });
 $('#set-music').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { audio.unlock(); setMusic(b.dataset.v === '1'); } });
 document.addEventListener('pointerdown', () => audio.unlock(), { capture: true, passive: true });
 $('#set-sound').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setSound(b.dataset.v === '1'); });

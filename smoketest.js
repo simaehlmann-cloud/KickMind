@@ -39,6 +39,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     await page.goto(APP);
     await page.evaluate(save => { localStorage.clear(); if (save) localStorage.setItem("kickmind.save", JSON.stringify(save)); }, opts.save ? { practiced: true, ...opts.save } : null);
     await page.goto(APP); await page.waitForTimeout(600);
+    if (!opts.stick) await page.evaluate(() => { S.settings.stick = false; }); // die übrigen Blöcke spielen den Angriff mit Wischen
     return { ctx, page };
   };
   const noOverflow = async (page, label) => {
@@ -648,6 +649,64 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     ok(/Datenschutzerklärung/.test(await page.textContent("h1")), "Datenschutz öffnet in der App");
     await page.click("a.back"); await page.waitForTimeout(600);
     ok(await page.evaluate(() => typeof S === "object" && S.coins === 777), "Zurück führt in die App, Stand bleibt");
+    await ctx.close();
+  }
+
+  /* ---------- Freier Angriff mit Steuerknopf ---------- */
+  if (dran()) {
+    const { ctx, page } = await open({ stick: true, save: { tutorialDone: true, settings: { pauseMin: 0, info: false } } });
+    await page.waitForFunction(() => KM_MODELS.ready);
+    await page.evaluate(() => {
+      window.requestAnimationFrame = () => 0; window.lauf = (n, f) => { for (let i = 0; i < n && !(f && f()); i++) MATCH.step(1 / 60); };
+      window.szene = (o) => { if (MATCH.active()) $("#m-quit").click(); $("#fin").hidden = true; openExtra(Object.assign({ st: 0, m: 0, tie: true, plan: "AAA", line: "" }, o), () => {}); MATCH.kickoff(); if (MATCH.G.info) $("#m-i-go").click(); };
+      window.weg = () => { MATCH.G.fp.def.forEach((d) => { d.cd = 99; }); MATCH.opp.forEach((o, i) => { o.place(9 + i, 32, 0); }); }; /* Gegner aus dem Weg */
+    });
+    ok(await page.evaluate(() => { szene(); const s = $("#m-pad"); return S.settings.stick && MATCH.G.phase === "spiel" && !s.hidden && !$("#m-kick").hidden; }), "Steuerknopf ist voreingestellt, Knöpfe sind da");
+    /* zwei Finger gleichzeitig: links laufen, rechts schießen */
+    const zwei = await page.evaluate(() => {
+      const st = $("#m-stick"), k = $("#m-kick"), r = st.getBoundingClientRect(), ev = (el, t, id, x, y) => el.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true })), x = r.left + 80, y = r.bottom - 90, h = MATCH.G.hero; weg(); const z0 = h.pos.z;
+      ev(st, "pointerdown", 1, x, y); ev(st, "pointermove", 1, x, y - 60); lauf(60); const vor = z0 - h.pos.z; lauf(400, () => h.pos.z < 11);
+      ev(k, "pointerdown", 2, 0, 0); ev(st, "pointermove", 1, x + 60, y); lauf(25); const kreuz = MATCH.B.cross.visible && MATCH.HD.aim.x > 1.5, hoch = MATCH.HD.hold; ev(k, "pointerup", 2, 0, 0); const p = MATCH.G.phase; ev(st, "pointerup", 1, x, y); lauf(200, () => MATCH.G.phase === "after");
+      return { vor, kreuz, hoch, p, erg: MATCH.G.result, still: MATCH.pad.x === 0 && MATCH.pad.id == null }; });
+    ok(zwei.vor > 3 && zwei.kreuz && zwei.hoch > 0.3 && zwei.p === "shot" && ["goal", "save"].includes(zwei.erg) && zwei.still, "Laufen, Zielen und Schießen mit zwei Fingern gleichzeitig " + JSON.stringify(zwei));
+    const treu = await page.evaluate(() => { let n = 0, falsch = 0; szene({ plan: "A".repeat(20), m: 5 }); const g = MATCH.G; for (let i = 0; i < 20; i++) { MATCH.scene(i); lauf(20 + i * 6, () => g.phase !== "spiel"); if (g.phase !== "spiel") continue; const h = g.hero, to = g.fp.lead[g.fp.pick], frei = !MATCH.cutter(h.pos, to); MATCH.freePass(); lauf(150, () => g.phase !== "spiel" || !g.fp.ball); n++; if ((g.phase === "spiel" && g.hero !== h) !== frei) falsch++; } return [n, falsch]; });
+    ok(treu[0] > 10 && !treu[1], "Pass: die Anzeige frei oder gedeckt stimmt immer mit dem Ergebnis überein (" + treu + ")");
+    const steht = await page.evaluate(() => { szene({ m: 5 }); const g = MATCH.G; lauf(1500, () => g.phase !== "spiel"); const a = g.result, t = $("#m-task-s").textContent; szene(); weg(); let n = 0; while (g.phase === "spiel" && n++ < 3000) { weg(); MATCH.step(1 / 60); } return [a, t.includes("Kreis"), g.result, $("#m-shout").textContent]; });
+    ok(steht.join() === "lost,true,lost,Zu langsam", "Stehen bleiben: Ball weg mit Tipp, ohne Gegner läuft die Zeit ab (" + steht + ")");
+    const aus = await page.evaluate(() => { szene({ m: 5 }); const g = MATCH.G; lauf(600, () => g.fp.def.some((d) => d.st === 1)); const k = g.fp.def.findIndex((d) => d.st === 1), D = g.fp.def[k], o = MATCH.opp[k], h = g.hero, a = Math.atan2(D.z - o.pos.z, D.x - o.pos.x); h.pos.x -= Math.sin(a) * 2; h.pos.z += Math.cos(a) * 2; MATCH.B.ball.position.set(h.pos.x, 0.2, h.pos.z); lauf(90, () => D.st === 3); return [g.phase, D.st]; });
+    ok(aus.join() === "spiel,3", "Aus dem roten Kreis gelaufen: Gegner ausgespielt (" + aus + ")");
+    ok(await page.evaluate(() => { szene(); const g = MATCH.G; MATCH.pad.x = 1; MATCH.freeHold(); MATCH.pause(true); const r = MATCH.pad.x === 0 && MATCH.HD.hold < 0; MATCH.pause(false); lauf(5); return r && g.phase === "spiel"; }), "Pause lässt Steuerknopf und Schuss los");
+    ok(await page.evaluate(() => { szene({ calm: true }); weg(); const g = MATCH.G; lauf(3600); return g.phase === "spiel"; }) , "Übungsmatch: keine Uhr im freien Angriff");
+    const tor = await page.evaluate(() => { szene(); const g = MATCH.G; weg(); g.hero.pos.set(0, 0, 7); MATCH.B.ball.position.set(0, 0.2, 6.4); let n = 0; while (g.phase === "spiel" && n++ < 200) { weg(); const x = [-2.7, 2.7].find((v) => MATCH.judge(v, 0.8) === "goal"); if (x) MATCH.doShot(x, 0.8); else MATCH.step(1 / 60); } lauf(700, () => g.phase === "replay"); const r = [g.home, g.phase, $("#m-pad").hidden]; lauf(900, () => g.n === 1); r.push(g.n, g.phase); return r; });
+    ok(tor.join() === "1,replay,true,1,spiel", "Tor aus dem freien Angriff mit Wiederholung, dann geht es weiter (" + tor + ")");
+    /* Sprint, Dribbling und die übrigen Szenen mit Steuerknopf und Knöpfen */
+    await page.evaluate(() => { window.drueck = (sel, t) => $(sel).dispatchEvent(new PointerEvent(t, { pointerId: 5, bubbles: true, cancelable: true })); window.stick = (x, y) => { MATCH.pad.x = x; MATCH.pad.y = y; }; });
+    const spr = await page.evaluate(() => { const weit = (an) => { szene({ calm: true }); weg(); const h = MATCH.G.hero, z = h.pos.z; stick(0, -1); if (an) drueck("#m-run", "pointerdown"); lauf(90); const r = z - h.pos.z; return r; }; const a = weit(false), b = weit(true); lauf(90); const leer = MATCH.G.puste; drueck("#m-run", "pointerup"); stick(0, 0); lauf(300); return [b > a * 1.2, leer, MATCH.G.puste, MATCH.G.sta > 0.9, a.toFixed(1), b.toFixed(1)]; });
+    ok(spr.slice(0, 4).join() === "true,true,false,true", "Sprint: schneller, Ausdauer leert und füllt sich (" + spr + ")");
+    const drib = await page.evaluate(() => { szene({ plan: "XXX" }); const g = MATCH.G, r = [g.phase, g.fp.solo, $("#m-pass").hidden, $("#m-run").hidden]; MATCH.freePass(); r.push(!g.fp.ball); lauf(1500, () => g.phase !== "spiel"); r.push(g.result); return r; });
+    ok(drib.join() === "spiel,true,true,false,true,lost", "Dribbling: frei laufen ohne Pass, wer stehen bleibt, verliert den Ball (" + drib + ")");
+    const ecke = await page.evaluate(() => { const g = MATCH.G, geh = (i, n) => { const q = MATCH.spots[i], h = MATCH.me(); lauf(n || 240, () => { const dx = q[0] - h.pos.x, dz = q[1] - h.pos.z, l = Math.hypot(dx, dz); const f = l < 0.3 ? 0 : Math.min(1, l); stick(dx / (l || 1) * f, dz / (l || 1) * f); return g.phase !== "laufen" || g.path[g.step - 1] === i; }); stick(0, 0); };
+      szene({ plan: "EEE" }); lauf(900, () => g.phase === "laufen"); const r = [g.phase, $("#m-stick").hidden]; for (const i of [...g.path]) geh(i); r.push(g.phase); lauf(300, () => g.phase === "run"); r.push(g.phase, $("#m-kick").hidden);
+      stick(0.9, 0); drueck("#m-kick", "pointerdown"); lauf(25); drueck("#m-kick", "pointerup"); r.push(g.phase); stick(0, 0);
+      szene({ plan: "EEE" }); lauf(900, () => g.phase === "laufen"); MATCH.hitSpot([0, 1, 2, 3, 4].find((i) => i !== g.path[0])); r.push(g.phase); lauf(900, () => g.phase === "laufen"); r.push(g.phase, Math.abs(MATCH.me().pos.z - 14.5) < 0.3); return r; });
+    ok(ecke.join() === "laufen,false,flanke,run,false,shot,merken,laufen,true", "Ecke: Kreise abgelaufen, Flanke, Abschluss mit Schuss-Knopf; nach einem Irrtum geht es von vorn (" + ecke + ")");
+    const frei = await page.evaluate(() => { const g = MATCH.G; szene({ plan: "FFF" }); stick(1, 0); lauf(30); const x = g.cur.x; stick(-1, 0); drueck("#m-kick", "pointerdown"); lauf(40); const r = [g.phase, x > 1, g.cur.x === x, MATCH.HD.c < -1.5]; drueck("#m-kick", "pointerup"); r.push(g.phase, g.shot.c < -1.5); stick(0, 0); return r; });
+    ok(frei.join() === "frei,true,true,true,shot,true", "Freistoß: Zielkreuz schieben, Effet mit gehaltenem Schuss (" + frei + ")");
+    const halt = await page.evaluate(() => { const g = MATCH.G, r = []; for (const da of [1, 0]) { szene({ plan: "TTT" }); lauf(900, () => g.own.ft >= 0); r.push($("#m-kick").textContent.trim()); if (da) { stick(-g.own.side, 0); drueck("#m-kick", "pointerdown"); } lauf(200, () => g.phase === "after"); stick(0, 0); r.push(g.result); } return r; });
+    ok(halt.join() === "Hechten,save,Hechten,concede", "Torwart: Steuerknopf und Hechten (" + halt + ")");
+    const takt = await page.evaluate(() => { const g = MATCH.G; szene({ plan: "DDD" }); let n = 0; while (g.phase === "takt" && n++ < 3000) { if (g.hop > 0 && g.tapped == null && g.hopT >= MATCH.lv.beat) drueck("#m-pass", "pointerdown"); MATCH.step(1 / 60); } return [g.phase, g.perfect >= 3, $("#m-stick").hidden]; });
+    ok(takt[0] === "trick" && takt[1], "Doppelpass mit dem Pass-Knopf (" + takt + ")");
+    for (const st of [0, 1, 2]) {
+      const r = await page.evaluate((st) => { $("#over").hidden = true; if (MATCH.active()) $("#m-quit").click(); S.full = true; for (let m = 0; m < 8; m++) S.career[`s${st}m${m}`] = 3; startRun({ mode: "highlight", st }); if (!MATCH.active()) return null; MATCH.kickoff(); const g = MATCH.G; let n = 0, unten = 0;
+        while (MATCH.active() && n++ < 40000) { stick(0, 0);
+          if (g.phase === "slalom") { const q = g.slal.list[g.slal.next]; if (q) stick(Math.max(-1, Math.min(1, (q.x - g.slal.x) * 4)), 0); }
+          if (g.phase === "frei") { const C = g.cur || { x: 0, y: 1.2 }, z = st ? [0.3, 2.35] : [-1.45, 0.62], a = MATCH.HD.aim; stick(Math.max(-1, Math.min(1, (z[0] - C.x) * 3)), Math.max(-1, Math.min(1, (C.y - z[1]) * 3))); if (g.t > 1.6 && a && ["in", "bar"].includes(MATCH.judge(a.x, a.y))) { drueck("#m-kick", "pointerdown"); drueck("#m-kick", "pointerup"); } }
+          MATCH.step(1 / 60); }
+        return [n < 40000, g.hlN, g.plan.length]; }, st);
+      ok(r && r[0] && r[1] >= (st === 2 ? 9 : 4), `Highlight ${["Torwand", "Latte", "Slalom"][st]} mit Steuerknopf (` + r + ")");
+    }
+    await page.evaluate(() => { $("#over").hidden = true; szene(); });
+    ok(await page.evaluate(() => { $("#m-quit").click(); openSettings(); $("#set-stick [data-v='0']").click(); const a = !JSON.parse(localStorage.getItem("kickmind.save")).settings.stick; closeSettings(); szene(); const b = MATCH.G.phase === "scan" && $("#m-pad").hidden; $("#m-quit").click(); return a && b && sanitize({}).settings.stick; }), "Einstellung Wischen: der bisherige Angriff kommt zurück");
     await ctx.close();
   }
 
