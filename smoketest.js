@@ -134,6 +134,9 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     ok(inf.length === 15 && inf.every(Boolean), "Info-Karte vor jeder Aufgabe: Spiel wartet auf Los, in der Pause nachlesbar, abschaltbar (" + inf.map(Number).join("") + ")");
     const pz = await page.evaluate(() => { startRun({ mode: "match", st: 0, m: 0 }); MATCH.kickoff(); window.dispatchEvent(new Event("blur")); const a = MATCH.G.paused && !$("#m-pause").hidden, t = MATCH.G.t; MATCH.frame(1, 0); const still = MATCH.G.t === t; goBack(); const b = !MATCH.G.paused; goBack(); $("#m-quit").click(); return [a, still, b, G.state, !MATCH.active(), !!MATCH.B].join(); });
     ok(/^true,true,true,[a-z]+,true/.test(pz) && !(await vis(page, "#screen-match")), "Match pausiert beim App-Wechsel, Zurück setzt fort, Beenden führt hinaus (" + pz + ")");
+    /* Zuschauer: jede Kulisse hat welche, alle Farbprogramme laufen (Shader-Fehler meldet der Browser sonst nur leise) */
+    const fans = await page.evaluate(() => [0, 1, 2].map((st) => { const cv = document.createElement("canvas"), B = new Buehne(cv, STAGES[st].scene, figureOf(null).ball, "#1f6fd6"); B.resize(200, 360); B.hype.value = 1; B.render(); const pr = B.renderer.info.programs, namen = pr.map((p) => p.cacheKey), r = B.fans > 100 && B.fanRand.length > 0 && ["fan", "fan-umriss", "fan-tuch"].every((k) => namen.some((n) => n.split(",").includes(k))) && pr.every((p) => !p.diagnostics || p.diagnostics.runnable); B.dispose(); return r; }));
+    ok(fans.every(Boolean), `Zuschauer auf Bolzplatz, Waldrand und im Stadion (${fans.join(", ")})`);
     ok(await page.evaluate(() => { startRun({ mode: "match", st: 0, m: 0 }); MATCH.B.renderer.domElement.dispatchEvent(new Event("webglcontextlost", { cancelable: true })); return !MATCH.active() && !MATCH.on && !MATCH.B && (G.state === "intro" || !$("#coach").hidden); }), "Grafik fällt aus: der Spieltag läuft mit Mini-Spielen weiter");
     await ctx.close();
   }

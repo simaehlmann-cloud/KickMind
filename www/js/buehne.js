@@ -337,25 +337,9 @@ class Buehne {
     for (let i = 0; i < 5; i++) { house(-37, -8 + i * 13, 8, 7 + rnd() * 5, Math.PI / 2, i + 2); house(37, -8 + i * 13, 8, 7 + rnd() * 5, Math.PI / 2, i); house(-26 + i * 13, 62, 8, 7 + rnd() * 5, 0, i + 1); }
     for (const [x, z] of [[-8, 1.5], [8.6, 0.4], [-9.4, 9]]) { const o = KM && KM.get('requisiten/Huetchen'); if (o) { o.position.set(x, 0, z); o.scale.setScalar(1.5); S.add(o); } }
     /* Zuschauer: Kinder aus dem Viertel auf zwei Reihen Bänken an den Seiten und vor der Mauer */
-    const seats = [], wood = std('#a5693c'), bench = (x, z, ry, n, y) => { box(n * 0.75, 0.12, 0.5, wood, x, y, z, ry); for (let i = 0; i < n; i++) if (rnd() < 0.86) { const d = (i - (n - 1) / 2) * 0.75; seats.push([new T.Vector3(x + Math.cos(ry) * d, y + 0.06, z - Math.sin(ry) * d), ry, rnd() < 0.62]); } };
+    const seats = [], wood = std('#a5693c'), bench = (x, z, ry, n, y) => { box(n * 0.75, 0.12, 0.5, wood, x, y, z, ry); for (let i = 0; i < n; i++) if (rnd() < 0.86) { const d = (i - (n - 1) / 2) * 0.75; seats.push([new T.Vector3(x + Math.cos(ry) * d, y + 0.06, z - Math.sin(ry) * d), ry, rnd() < 0.62, true]); } };
     for (let i = 0; i < 5; i++) { bench(-15.2, 2 + i * 7, Math.PI / 2, 7, 0.5); bench(-16.3, 2 + i * 7, Math.PI / 2, 7, 1.05); bench(15.2, 2 + i * 7, -Math.PI / 2, 7, 0.5); bench(16.3, 2 + i * 7, -Math.PI / 2, 7, 1.05); }
-    bench(-8.2, -7.2, 0, 7, 0.5); bench(8.2, -7.2, 0, 7, 0.5); this.fansAt(seats, rnd);
-  }
-  /* Zuschauer: zwei Zeichenaufrufe für alle, das Hüpfen rechnet die Grafikkarte */
-  fansAt(seats, rnd) {
-    const T = THREE, S = this.scene, m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0);
-    const jump = (mat) => { mat.onBeforeCompile = (sh) => { sh.uniforms.uT = this.time; sh.uniforms.uH = this.hype; sh.vertexShader = 'uniform float uT; uniform float uH;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n float ph = fract(sin(instanceMatrix[3].x * 12.9 + instanceMatrix[3].z * 78.2 + instanceMatrix[3].y * 3.1) * 437.5); transformed.y += abs(sin(uT * (5.0 + ph * 2.5) + ph * 6.28)) * uH * (0.25 + ph);'); }; return mat; };
-    const n = seats.length, body = new T.InstancedMesh(new T.CylinderGeometry(0.17, 0.24, 0.62, 5, 1, true), jump(new T.MeshStandardMaterial({ roughness: 0.9, flatShading: true })), n), head = new T.InstancedMesh(new T.IcosahedronGeometry(0.17, 0), jump(new T.MeshStandardMaterial({ roughness: 0.8 })), n);
-    body.geometry.translate(0, 0.31, 0); head.geometry.translate(0, 0.78, 0);
-    const base = new T.Color(this.col), homeC = [base, base.clone().multiplyScalar(0.62), '#f4f1e6', base.clone().lerp(new T.Color('#ffffff'), 0.35), '#ffd23f'], mix = ['#e0394a', '#f4f1e6', '#f2a23a', '#7a4fd4', '#2aa866', '#c93045'], skins = ['#f3d2b3', '#e0ac84', '#c68654', '#8d5a35', '#5f3a24'], c = new T.Color();
-    seats.forEach(([p, yaw, h], i) => { const s = 0.9 + rnd() * 0.25; m4.compose(p, q.setFromAxisAngle(up, yaw), new T.Vector3(s, s, s)); body.setMatrixAt(i, m4); head.setMatrixAt(i, m4); const L = h ? homeC : mix; body.setColorAt(i, c.set(L[(rnd() * L.length) | 0])); head.setColorAt(i, c.set(rnd() < 0.3 ? '#3a2a26' : skins[(rnd() * skins.length) | 0])); });
-    body.frustumCulled = head.frustumCulled = false; S.add(body, head); this.fans = n;
-    /* Fahnen in deiner Trikotfarbe */
-    const fl = seats.filter((x) => x[2] && rnd() < 0.09).slice(0, 70); if (!fl.length) return;
-    const wave = (mat) => { mat.onBeforeCompile = (sh) => { sh.uniforms.uT = this.time; sh.uniforms.uH = this.hype; sh.vertexShader = 'uniform float uT; uniform float uH;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n float ph = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z; float q = position.x + 0.6; transformed.z += sin(uT * 7.0 + ph + q * 4.5) * 0.13 * q; transformed.y += sin(uT * (2.2 + uH * 3.0) + ph) * (0.12 + 0.35 * uH);'); }; return mat; };
-    const ft = this.tex(96, 64, (g) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 96, 64); g.fillStyle = 'rgba(20,20,46,0.28)'; g.fillRect(0, 22, 96, 20); }), geo = new T.PlaneGeometry(1.2, 0.75, 7, 1); geo.translate(0, 1.75, 0);
-    const F = new T.InstancedMesh(geo, wave(new T.MeshBasicMaterial({ map: ft, side: T.DoubleSide })), fl.length), pole = new T.InstancedMesh(new T.CylinderGeometry(0.02, 0.02, 1.5, 4).translate(-0.6, 1.4, 0), new T.MeshBasicMaterial({ color: '#d8d2c4' }), fl.length);
-    fl.forEach(([p, yaw], i) => { m4.compose(p, q.setFromAxisAngle(up, yaw), new T.Vector3(1, 1, 1)); F.setMatrixAt(i, m4); pole.setMatrixAt(i, m4); F.setColorAt(i, c.set(homeC[i % 3 === 2 ? 4 : i % 2])); }); F.frustumCulled = pole.frustumCulled = false; S.add(F, pole);
+    bench(-6.5, -7.2, 0, 7, 0.5); bench(6.5, -7.2, 0, 7, 0.5); this.fansAt(seats, rnd); /* fansAt: zuschauer.js */
   }
   /* Sportplatz am Waldrand: Wald rundum, Holzzaun, kleine Holztribüne, Vereinsheim */
   wald() {
@@ -377,9 +361,9 @@ class Buehne {
     const hs = box(9, 3.2, 5, std('#e8dcc0'), -16.5, 1.6, -13, 0.25); const roof = new T.Mesh(new T.CylinderGeometry(0.1, 6.6, 2.4, 4), std('#a5483a')); roof.rotation.y = 0.25 + Math.PI / 4; roof.position.set(hs.position.x, 4.4, hs.position.z); roof.scale.z = 0.72; S.add(roof);
     for (let i = -1; i <= 1; i++) box(1.2, 1.1, 0.1, std('#ffe19a', { emissive: '#ffce70', emissiveIntensity: 0.35 }), -16.5 + i * 2.6 + 0.62, 1.8, -10.52 - i * 0.66, 0.25);
     /* Holztribüne mit drei Reihen an beiden Seiten, davor stehende Zuschauer */
-    const seats = [], row = (x, z, ry, len, y) => { box(len, 0.14, 0.7, wood, x, y, z, ry); for (let d = -len / 2 + 0.4; d < len / 2; d += 0.74) if (rnd() < 0.72) seats.push([new T.Vector3(x + Math.cos(ry) * d, y + 0.07, z - Math.sin(ry) * d), ry, rnd() < 0.6]); };
+    const seats = [], row = (x, z, ry, len, y) => { box(len, 0.14, 0.7, wood, x, y, z, ry); for (let d = -len / 2 + 0.4; d < len / 2; d += 0.74) if (rnd() < 0.72) seats.push([new T.Vector3(x + Math.cos(ry) * d, y + 0.07, z - Math.sin(ry) * d), ry, rnd() < 0.6, true]); };
     for (let k = 0; k < 3; k++) for (const z of [6, 18, 30]) { row(-19 - k * 0.95, z, Math.PI / 2, 10, 0.45 + k * 0.5); row(19 + k * 0.95, z, -Math.PI / 2, 10, 0.45 + k * 0.5); }
-    for (let i = 0; i < 26; i++) { const x = -15 + i * 1.2 + rnd() * 0.5; if (Math.abs(x) > 5.8) seats.push([new T.Vector3(x, 0, -7.2 - rnd() * 0.6), 0, rnd() < 0.6]); }
+    for (let i = 0; i < 26; i++) { const x = -15 + i * 1.2 + rnd() * 0.5; if (Math.abs(x) > 3.6) seats.push([new T.Vector3(x, 0, -7.2 - rnd() * 0.6), 0, rnd() < 0.6]); }
     this.fansAt(seats, rnd);
   }
   /* Laub, Regen oder Konfetti: ein Zeichenaufruf, die Grafikkarte bewegt alles */
@@ -418,7 +402,7 @@ class Buehne {
     if (!this.dots) { this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, opacity: 0.95, depthTest: false }), 22); this.dots.frustumCulled = false; this.dots.renderOrder = 4; this.scene.add(this.dots); }
     this.dots.visible = !!fn; if (!fn) return; const v = new THREE.Vector3(); this.dots.count = n; for (let i = 0; i < n; i++) { fn((i + 1) / 22, v); const k = 1 + 0.5 * Math.sin(this.time.value * 9 - i * 0.7) * 0.35; this.dots.setMatrixAt(i, this.bm.makeScale(k, k, k).setPosition(v.x, v.y, v.z)); } this.dots.instanceMatrix.needsUpdate = true; this.dots.material.color.set(col);
   }
-  /* Tribünen rundum: Stufen, Dach, Lichter und Zuschauer als zwei Zeichenaufrufe */
+  /* Tribünen rundum: Stufen, Dach, Lichter und Plätze der Zuschauer */
   stands() {
     const T = THREE, S = this.scene, rnd = seeded(21), seats = [];
     const H = this.th, R = (n) => Math.round(n * H.rows), conc = new T.MeshStandardMaterial({ color: H.conc, roughness: 0.95 }), roofM = new T.MeshStandardMaterial({ color: H.gold ? '#5a4320' : '#3b3d78', roughness: 0.8, emissive: H.gold ? '#4a3410' : '#23254f', emissiveIntensity: 0.6 }), lamp = new T.MeshBasicMaterial({ color: '#fff6d8', toneMapped: false, fog: false });
@@ -533,5 +517,5 @@ class Buehne {
   onPlane(sx, sy, axis, at) { const { origin: o, direction: d } = this.ray(sx, sy); const k = (at - o[axis]) / d[axis]; return k > 0 && isFinite(k) ? o.clone().addScaledVector(d, k) : null; }
   render() { this.stepBlobs(); this.renderer.render(this.scene, this.camera); }
   /* Langsames Gerät: Auflösung stufenweise senken, zuletzt Schatten aus */
-  watch(ms) { this.slow.push(ms); if (this.slow.length < 40) return; const a = this.slow.sort((x, y) => x - y)[20]; this.slow = []; if (a > 26) { if (this.pr > 1) { this.pr = Math.max(1, this.pr - 0.5); this.resize(this.w, this.h); } else if (this.key.castShadow) this.key.castShadow = false; } }
+  watch(ms) { this.slow.push(ms); if (this.slow.length < 40) return; const a = this.slow.sort((x, y) => x - y)[20]; this.slow = []; if (a > 26) { if (this.pr > 1) { this.pr = Math.max(1, this.pr - 0.5); this.resize(this.w, this.h); } else if (this.fanRand && this.fanRand.some((o) => o.visible)) for (const o of this.fanRand) o.visible = false; else if (this.key.castShadow) this.key.castShadow = false; } }
 }
