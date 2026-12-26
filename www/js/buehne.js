@@ -144,7 +144,11 @@ class Kicker {
       t.lsX = -0.1 + a * 0.95 * sL; t.rsX = -0.1 + a * 0.95 * sR; t.le = t.re = -0.45 - a * 0.95; t.lsZ = 0.3 - a * 0.1; t.rsZ = -t.lsZ;
       if (v < 0.4) { const w = Math.sin(this.actT * 2.6 + this.phase * 0.1); t.lsZ += w * 0.05; t.rsZ += w * 0.05; t.spX += w * 0.02; }
     } else if (this.act === 'bereit') { /* Torwart */
-      const w = Math.sin(this.actT * 7); Object.assign(t, { lhX: -0.5, rhX: -0.5, lk: 0.85, rk: 0.85, la: -0.35, ra: -0.35, lhZ: 0.22, rhZ: -0.22, y: -0.09 + w * 0.012, spX: 0.35, hdX: -0.3, lsX: -0.5, rsX: -0.5, lsZ: 0.75 + w * 0.06, rsZ: -0.75 - w * 0.06, le: -0.55, re: -0.55 });
+      const w = Math.sin(this.actT * 7), go = clamp(v / 0.9, 0, 1), st = Math.sin(this.actT * 13), l = this.lean || 0; Object.assign(t, { lhX: -0.5, rhX: -0.5, lk: 0.85, rk: 0.85, la: -0.35, ra: -0.35, lhZ: 0.22, rhZ: -0.22, y: -0.09 + w * 0.012, spX: 0.35, hdX: -0.3, lsX: -0.5, rsX: -0.5, lsZ: 0.75 + w * 0.06, rsZ: -0.75 - w * 0.06, le: -0.55, re: -0.55 });
+      /* Seitwärts: kurze Schritte, die Füße gehen abwechselnd auf und zu, statt zu gleiten */
+      t.lhZ += go * 0.13 * st; t.rhZ -= go * 0.13 * st; t.lk += go * 0.55 * Math.max(0, st); t.lhX -= go * 0.3 * Math.max(0, st); t.rk += go * 0.55 * Math.max(0, -st); t.rhX -= go * 0.3 * Math.max(0, -st); t.y += go * 0.02 * Math.abs(st);
+      /* Gewicht auf einer Seite: dieses Knie beugt sich, das andere Bein streckt sich weg */
+      const q = Math.abs(l), nah = l > 0 ? 'l' : 'r', fern = l > 0 ? 'r' : 'l'; t[nah + 'k'] += q * 0.4; t[nah + 'hX'] -= q * 0.25; t[fern + 'k'] -= q * 0.12; t[fern + 'hX'] += q * 0.05; t[fern + 'hZ'] += (l > 0 ? -1 : 1) * q * 0.2; t.y += q * 0.015;
     } else if (this.act === 'hecht') {
       /* j.load: in die Knie, j.fly: gestreckt, j.land: auf der Seite abrollen. Das Bein auf der Sprungseite drückt ab, das andere schwingt mit */
       const j = this.jump || { sg: 1, near: true, load: 0, fly: 1, land: 0, low: 0 }, l = j.sg > 0, near = l ? 'l' : 'r', far = l ? 'r' : 'l', q = l ? 1 : -1, mix = (o, f) => { for (const k in o) t[k] = lerp(t[k], o[k], f); };

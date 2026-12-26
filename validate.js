@@ -161,7 +161,7 @@ const sandbox = {
 sandbox.window = sandbox;
 vm.createContext(sandbox);
 for (const f of ["core", "klang", "i18n", "data", "state", "minigames"]) vm.runInContext(R(`www/js/${f}.js`), sandbox, { filename: f + ".js" });
-const K = vm.runInContext("({ EN, _t, tr: typeof tr === 'function' ? tr : null, LOOKS, HAIRSTYLES, SKILLS, SKILL_MAX, PART_LABEL, STAGES, HIGHLIGHTS, MD_TEMPLATES, RIVALS, LIGA_TEAMS, MOVES, MATCH_PLAN, SCENE_GAME, SCENE_NAME, TIERS, SHOP_CATS, SHOP, ITEM, TROPHIES, DEFAULT_EQUIP, GAMES, GAME_COUNT, ARROWS, KICK_TIERS, defaultSave, sanitize, exportCode, importCode, getS: () => S, setLang: (l) => { LANG = l; } })", sandbox);
+const K = vm.runInContext("({ EN, _t, tr: typeof tr === 'function' ? tr : null, LOOKS, HAIRSTYLES, SKILLS, SKILL_MAX, PART_LABEL, STAGES, HIGHLIGHTS, MD_TEMPLATES, RIVALS, LIGA_TEAMS, MOVES, MATCH_PLAN, SCENE_GAME, SCENE_NAME, SCENE_INFO_STICK, HL_STICK, TIERS, SHOP_CATS, SHOP, ITEM, TROPHIES, DEFAULT_EQUIP, GAMES, GAME_COUNT, ARROWS, KICK_TIERS, defaultSave, sanitize, exportCode, importCode, getS: () => S, setLang: (l) => { LANG = l; } })", sandbox);
 
 /* ---------- Spieldaten ---------- */
 ok(K.GAMES.length === 23 && K.GAME_COUNT === K.GAMES.length, `23 Mini-Spiele (GAME_COUNT ${K.GAME_COUNT}, GAMES ${K.GAMES.length})`);
@@ -248,7 +248,7 @@ for (const R of K.LIGA_TEAMS) { add(R.team); add(R.style); R.lines.forEach(add);
 /* Auch Texte in Bedingungen: jedes deutsche Wort in _t(...) und die Denkaufgaben */
 for (const f of ['jonglieren', 'liga']) { const src = R(`www/js/${f}.js`); for (const m of src.matchAll(/_t\((?!')([^;]*?)\)/g)) for (const q of m[1].matchAll(/'([A-ZÄÖÜ][^'\\]+)'/g)) add(q[1]); for (const m of src.matchAll(/text: '([^']+)'/g)) add(m[1]); }
 for (const R of K.RIVALS) { add(R.team); add(R.style); add(R.lost); add(R.won); R.lines.forEach(add); R.titles.forEach(add); }
-Object.values(K.SCENE_NAME).forEach(add);
+Object.values(K.SCENE_NAME).forEach(add); Object.values(K.HL_STICK).forEach(add); Object.values(K.SCENE_INFO_STICK).flat().forEach(e => add(e[1]));
 ok(K.SKILLS.every(k => K.MOVES[k[0]]), 'Jede Fähigkeit schaltet einen Spielzug frei'); Object.values(K.MOVES).flat().forEach(add);
 { const src = R("www/js/match.js"), task = src.slice(src.indexOf("const TASK = {"), src.indexOf("  function phase(p)")); ok(task.length > 200, "Match-Aufgaben gefunden");
   for (const m of (task + (src.match(/(lose|_t|pop)\([^;]*;/g) || []).join("\n")).matchAll(/'([A-ZÄÖÜ][^'\\]+)'/g)) add(m[1]); }
