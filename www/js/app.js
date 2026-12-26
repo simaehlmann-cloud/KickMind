@@ -319,7 +319,7 @@ function roundResult(ok) {
   if (G.mode === 'highlight' || !G.mg) return;
   const gi = GAMES.indexOf(curDef()); if (gi < 0) return;
   const r = skillResult(gi, G.rLvl, ok, G.rErr, G.rHits ? G.rQ / G.rHits : 0, G.training && G.match.lvlFix == null);
-  G.log.push(Object.assign({ gi, ok }, r));
+  G.log.push(Object.assign({ gi, ok }, r)); if (ok && G.training && !G.match.practice) WOCHE.add({ uebung: 1 });
   if (ok) award('g' + gi);
   if (Math.floor(r.after) + 1 >= 5) award('k_' + r.k);
 }
@@ -385,6 +385,7 @@ function settle(res) {
   S.coins = Math.min(9999999, S.coins + sum); S.earned += sum;
   persist();
   res.trophies = checkTrophies({ run: { heads: G.parts.head || 0 } });
+  res.trophies.push(...(G.m3 ? WOCHE.match(G.m3) : WOCHE.add({ siege: res.won && G.match && !G.training ? 1 : 0, train: res.training && !G.match.practice ? 1 : 0, tricks: G.tricks })));
   res.lines = lines; res.sum = sum;
   return res;
 }
@@ -641,10 +642,11 @@ $('#btn-help').addEventListener('click', () => openCoach(null));
 
 /* ================= Startseite ================= */
 /* ---------- Startseite: Kacheln öffnen Unterseiten ---------- */
-const PANEL = { karriere: 'Karriere', training: 'Kopftraining', mehr: 'Liga und Duell', kabine: 'Dein Spieler' };
+const PANEL = { karriere: 'Karriere', training: 'Kopftraining', mehr: 'Liga und Duell', woche: 'Wochenziele', kabine: 'Dein Spieler' };
 function openPanel(name) {
   const p = $('#panel'); $('#panel-title').textContent = _t(PANEL[name]); for (const el of p.querySelectorAll('.panel-page')) el.hidden = el.dataset.page !== name;
-  if (name === 'mehr') { LIGA.render(); DUELL.render(); $('#jong-sub').textContent = S.jong.best ? _t('Rekord: {n}', { n: S.jong.best }) : _t('Wie lange bleibt der Ball oben?'); }
+  if (name === 'woche') WOCHE.render();
+  if (name === 'mehr') { LIGA.render(); POKAL.render(); DUELL.render(); $('#jong-sub').textContent = S.jong.best ? _t('Rekord: {n}', { n: S.jong.best }) : _t('Wie lange bleibt der Ball oben?'); }
   p.hidden = false; $('.panel-body').scrollTop = 0;
 }
 function closePanel() { $('#panel').hidden = true; renderStart(); }
@@ -656,7 +658,7 @@ function renderHome() {
   $('#next-sub').textContent = sug && sug.mode === 'match' && MATCH.fits(sel) ? quote(R.lines[sug.m]) : STAGES[sel].desc;
   $('#tile-karriere').textContent = _t('{a} von {b} Sternen', { a: totalStars(), b: STAGES.length * MAX_STAGE_STARS });
   $('#tile-training').textContent = done ? _t('Heute geschafft') : st ? _t('Serie: {d}', { d: daysTxt(st) }) : _t('Heute noch offen'); $('.tile[data-panel="training"]').classList.toggle('hot', !done);
-  $('#tile-mehr').textContent = _t('{l}, Platz {p}', { l: _t(LIGA.DIV[S.liga.div]), p: LIGA.place() }); $('#tile-kabine').textContent = player.name;
+  $('#tile-mehr').textContent = POKAL.offen() ? _t('Pokalspiel offen') : _t('{l}, Platz {p}', { l: _t(LIGA.DIV[S.liga.div]), p: LIGA.place() }); $('.tile[data-panel="mehr"]').classList.toggle('hot', POKAL.offen()); WOCHE.kachel(); $('#tile-kabine').textContent = player.name;
 }
 function renderStart() {
   $('#coin-count').textContent = fmt(S.coins);

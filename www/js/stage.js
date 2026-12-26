@@ -403,6 +403,7 @@ class SilRenderer {
     if (A.kind === 'band') { g.strokeStyle = A.c; g.lineWidth = 1.9 * u; g.beginPath(); g.moveTo(-H * 0.98, -H * 0.28); g.quadraticCurveTo(0, -H * 0.62, H * 0.98, -H * 0.3); g.stroke(); }
     g.restore();
     if (A.kind === 'wrist') { g.strokeStyle = A.c; g.lineWidth = 2.6 * u; g.lineCap = 'butt'; for (const a of [aL, aR]) { const p = { x: lerp(a.e.x, a.hd.x, 0.72), y: lerp(a.e.y, a.hd.y, 0.72) }, d = Math.atan2(a.hd.y - a.e.y, a.hd.x - a.e.x) + Math.PI / 2; g.beginPath(); g.moveTo(p.x - Math.cos(d) * 2.4 * u, p.y - Math.sin(d) * 2.4 * u); g.lineTo(p.x + Math.cos(d) * 2.4 * u, p.y + Math.sin(d) * 2.4 * u); g.stroke(); } }
+    if (A.kind === 'medal') { const p = { x: lerp(j.neck.x, j.hip.x, 0.42), y: lerp(j.neck.y, j.hip.y, 0.42) }; g.strokeStyle = '#e63946'; g.lineWidth = 1.2 * u; g.beginPath(); g.moveTo(lerp(j.neck.x, j.lSh.x, 0.5), lerp(j.neck.y, j.lSh.y, 0.5)); g.lineTo(p.x, p.y); g.lineTo(lerp(j.neck.x, j.rSh.x, 0.5), lerp(j.neck.y, j.rSh.y, 0.5)); g.stroke(); g.fillStyle = A.c; g.beginPath(); g.arc(p.x, p.y, 2.6 * u, 0, Math.PI * 2); g.fill(); }
     if (A.kind === 'captain') { const a = aL, p = { x: lerp(a.sh.x, a.e.x, 0.55), y: lerp(a.sh.y, a.e.y, 0.55) }, d = Math.atan2(a.e.y - a.sh.y, a.e.x - a.sh.x) + Math.PI / 2; g.strokeStyle = A.c; g.lineWidth = 3 * u; g.beginPath(); g.moveTo(p.x - Math.cos(d) * 3 * u, p.y - Math.sin(d) * 3 * u); g.lineTo(p.x + Math.cos(d) * 3 * u, p.y + Math.sin(d) * 3 * u); g.stroke(); }
   }
   /* Oberkörper-Umriss: aus der Blender-Figur, sonst der alte Bogen */
@@ -426,6 +427,8 @@ class SilRenderer {
       case 'half': g.fillRect(j.hip.x, y0, W, Hh); break;
       case 'fade': { const gr = g.createLinearGradient(0, y0, 0, y0 + Hh); gr.addColorStop(0, rgba(col, 0)); gr.addColorStop(1, rgba(col, 0.6)); g.fillStyle = gr; g.fillRect(x0, y0, W, Hh); break; }
       case 'stars': { const r = seeded(9); for (let k = 0; k < 14; k++) g.fillRect(x0 + r() * W, y0 + r() * Hh, 1.2 * u, 1.2 * u); break; }
+      case 'blitz': g.strokeStyle = '#ffd23f'; g.lineWidth = 2 * u; g.beginPath(); for (let k = 0; k < 12; k++) g.lineTo(x0 + k * 2.6 * u, y0 + Hh * (k % 2 ? 0.34 : 0.5)); g.stroke(); break;
+      case 'karo': for (let a = 0; a < 8; a++) for (let b = a % 2; b < 12; b += 2) g.fillRect(x0 + a * 3.6 * u, y0 + b * 3.6 * u, 3.6 * u, 3.6 * u); break;
       case 'gold': for (const f of [0.25, 0.7]) g.fillRect(x0, y0 + Hh * f, W, 1.6 * u); break;
     }
     g.restore();
@@ -787,6 +790,8 @@ class ThreeRenderer {
         case 'half': g.fillRect(0, 0, w / 4, h); g.fillRect(w / 2, 0, w / 4, h); break;
         case 'fade': { const gr = g.createLinearGradient(0, 14, 0, h - 10); gr.addColorStop(0, base); gr.addColorStop(1, c2); g.fillStyle = gr; g.fillRect(0, 0, w, h); break; }
         case 'stars': { g.fillStyle = '#1b1f33'; g.fillRect(0, 0, w, h); const r = seeded(9); g.fillStyle = base; for (let k = 0; k < 46; k++) { const s = 1 + r() * 2.5; g.save(); g.translate(r() * w, r() * h); g.rotate(r() * 6); g.fillRect(-s, -s / 3, s * 2, s * 0.66); g.fillRect(-s / 3, -s, s * 0.66, s * 2); g.restore(); } break; }
+        case 'blitz': g.strokeStyle = c2; g.lineWidth = 9; g.lineJoin = 'miter'; g.beginPath(); for (let k = -1; k < 10; k++) g.lineTo(k * 16, k % 2 ? 44 : 70); g.stroke(); g.lineWidth = 3; g.beginPath(); for (let k = -1; k < 10; k++) g.lineTo(k * 16, k % 2 ? 60 : 86); g.stroke(); break;
+        case 'karo': for (let a = 0; a < 8; a++) for (let b = a % 2; b < 8; b += 2) g.fillRect(a * 16, b * 16, 16, 16); break;
         case 'gold': for (const y of [18, 30, 98, 110]) g.fillRect(0, y, w, 4); g.fillRect(0, 60, w, 7); break;
       }
     });
@@ -896,6 +901,11 @@ class ThreeRenderer {
     if (A.kind === 'band') add(head, new T.TorusGeometry(r * 1.0, 0.026, 8, 36), mat(A.c), [0, r * 0.3, 0], [Math.PI / 2 - 0.12, 0, 0]);
     if (A.kind === 'wrist') for (const a of [La, Ra]) add(a.el, new T.CylinderGeometry(0.037, 0.037, 0.055, 14), mat(A.c), [0, -0.19, 0]);
     if (A.kind === 'captain') add(La.sh, new T.CylinderGeometry(0.069, 0.066, 0.05, 16), mat(A.c, { roughness: 0.5 }), [0, -0.09, 0]);
+    if (A.kind === 'medal') {
+      const fz = FG ? 0.142 : 0.128, red = mat('#e63946');
+      for (const d of [-1, 1]) add(J.spine, new T.BoxGeometry(0.02, 0.25, 0.008), red, [d * 0.046, 0.262, fz - 0.012], [-0.12, 0, -d * 0.37]);
+      add(J.spine, new T.CylinderGeometry(0.043, 0.043, 0.016, 24), mat(A.c, { metalness: 0.55, roughness: 0.3 }), [0, 0.125, fz + 0.006], [Math.PI / 2, 0, 0]);
+    }
     // outline (inverted hull) for a crisp, game-like read
     const hull = new T.MeshBasicMaterial({ color: '#1a1424', side: T.BackSide }), list = [];
     root.traverse((o) => { if (o.isMesh && !o.material.transparent && o.material !== inkM && o.material.type !== 'MeshBasicMaterial' && !o.userData.noHull) { o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius > 0.035) list.push(o); } });

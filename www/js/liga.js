@@ -28,21 +28,22 @@ const LIGA = (() => {
   function play() {
     const L = S.liga, r = L.res.length, st = venue(r), R = teams()[foe(r)]; if (!MATCH.fits(0)) { toast(_t('Die Liga braucht die 3D-Ansicht.'), 'warn'); return; }
     if (breakDue() && $('#break').hidden) { openBreak(play); return; }
-    openExtra({ st, m: r, rv: R, lv: [L.div * 2, r], tie: true, plan: MATCH_PLAN[Math.min(4, L.div * 2 + (r > 3 ? 1 : 0))][r % 6], day: _t('{l}, Spieltag {n}', { l: _t(DIV[L.div]), n: r + 1 }), line: (R.lines[r % R.lines.length]) }, done);
+    openExtra({ st, m: r, rv: R, lv: [L.div * 2, r], tie: true, plan: MATCH_PLAN[Math.min(4, L.div * 2 + (r > 3 ? 1 : 0))][r % 6], day: _t('{l}, Spieltag {n}', { l: _t(DIV[L.div]), n: r + 1 }), line: (R.lines[r % R.lines.length]), zaehlt: true }, done);
   }
   function done(r) {
     const L = S.liga, p0 = perkSnap(); if (r.quit && !r.log.length) { back('mehr'); return; }
     const f = r.quit ? 0 : r.home, a = r.quit ? Math.max(3, r.away) : r.away; for (const x of r.log) { skillResult(x.gi, L.div * 4 + 2, x.ok, 0, 0.6, false); if (x.ok) award('g' + x.gi); }
-    const coins = f > a ? COINS.w : f === a ? COINS.d : 0; L.res.push([f, a]); let sub = _t(f > a ? 'Drei Punkte!' : f === a ? 'Ein Punkt.' : 'Keine Punkte.') + (coins ? ' ' + _t('+{n} Münzen', { n: coins }) : ''), extra = 0; const pos = place(), over = L.res.length >= ROUNDS, rows = tableRows(); if (r.quit) sub = _t('Abgebrochen, das Spiel zählt 0:{n}.', { n: a });
+    const war = POKAL.offen(), coins = f > a ? COINS.w : f === a ? COINS.d : 0; L.res.push([f, a]); let sub = _t(f > a ? 'Drei Punkte!' : f === a ? 'Ein Punkt.' : 'Keine Punkte.') + (coins ? ' ' + _t('+{n} Münzen', { n: coins }) : ''), extra = 0; const pos = place(), over = L.res.length >= ROUNDS, rows = tableRows(); if (r.quit) sub = _t('Abgebrochen, das Spiel zählt 0:{n}.', { n: a });
     if (over) { /* Saisonende: Auf- und Abstieg, neuer Startwert */
       if (L.div === 2 && pos === 1) { L.champ++; extra = COINS.champ; sub = _t('Meister der Topliga! +{n} Münzen', { n: extra + coins }); } else if (pos <= 2 && L.div < 2) { L.div++; L.ups++; extra = COINS.up; sub = _t('Platz {p}: Aufstieg in die {l}! +{n} Münzen', { p: pos, l: _t(DIV[L.div]), n: extra + coins }); } else if (pos > 6 && L.div > 0) { L.div--; sub = _t('Platz {p}: Abstieg in die {l}. Nächste Saison geht es wieder hoch!', { p: pos, l: _t(DIV[L.div]) }); } else sub = _t('Saison beendet auf Platz {p}.', { p: pos }) + (coins ? ' ' + _t('+{n} Münzen', { n: coins }) : '');
-      L.res = []; L.seed = 1 + Math.floor(Math.random() * 1e6); }
+      L.res = []; L.seed = 1 + Math.floor(Math.random() * 1e6); POKAL.saisonEnde(); }
+    else if (!war && POKAL.offen()) sub += ' ' + _t('Die nächste Pokalrunde ist offen.');
     S.coins = Math.min(9999999, S.coins + coins + extra); S.earned += coins + extra; S.cnt.tricks += r.tricks || 0; persist(); checkTrophies({ run: {} }); back('mehr'); audio.music(extra || f > a ? 'sieg' : 'aus'); if (extra) audio.cheer(0.3);
     const gain = perkGain(p0); if (gain) sub += ' ' + gain + '.';
     fin({ title: _t(over ? 'Saisonende' : f > a ? 'Sieg' : f === a ? 'Unentschieden' : 'Niederlage'), sub, us: player.name, them: r.rival.name.split(' ')[0], cu: look('jersey'), ct: r.kit, score: f + ':' + a, body: rows, go: _t(over ? 'Neue Saison' : 'Nächstes Spiel'), onGo: play });
   }
   const tableRows = () => `<table class="liga-tab"><tbody>${table().map((t, k) => `<tr class="${t.i ? '' : 'me'}"><td>${k + 1}</td><td>${esc(t.i ? _t(teams()[t.i - 1].team) : player.name)}</td><td>${t.f}:${t.a}</td><td>${t.p}</td></tr>`).join('')}</tbody></table>`;
-  return { render, play, table, place, pairs, foe, done, DIV, teams };
+  return { render, play, goals, strength, table, place, pairs, foe, done, DIV, teams };
 })();
 
 /* Der Aufbau der 3D-Bühne braucht auf dem Handy einen Moment: erst den Hinweis zeichnen, dann bauen */
@@ -61,7 +62,7 @@ function playPractice() {
 }
 
 /* Match außerhalb der Karriere öffnen: keine Sterne, kein Spieltag */
-function openExtra(o, onDone) { audio.unlock(); endMiniGame(); G.state = 'match'; G.mode = 'extra'; G.m3 = null; G.stickers = []; G.venue = o.st; ui.over.hidden = true; ui.pause.hidden = true; $('#fin').hidden = true; showScreen('match'); MATCH.open(Object.assign({ derby: false, cup: false, onDone: (r) => { audio.crowdStop(); G.state = 'menu'; onDone(r); }, onFail: () => { G.state = 'menu'; back('mehr'); toast(_t('Die 3D-Ansicht ist ausgefallen. Bitte starte die App neu.'), 'warn'); } }, o)); }
+function openExtra(o, onDone) { audio.unlock(); endMiniGame(); G.state = 'match'; G.mode = 'extra'; G.m3 = null; G.stickers = []; G.venue = o.st; ui.over.hidden = true; ui.pause.hidden = true; $('#fin').hidden = true; showScreen('match'); MATCH.open(Object.assign({ derby: false, cup: false, onDone: (r) => { audio.crowdStop(); G.state = 'menu'; onDone(r); if (!o.calm && !o.fair) WOCHE.match(r); if (o.zaehlt && !r.quit) WOCHE.add({ liga: 1 }); }, onFail: () => { G.state = 'menu'; back('mehr'); toast(_t('Die 3D-Ansicht ist ausgefallen. Bitte starte die App neu.'), 'warn'); } }, o)); }
 function back(panel) { showScreen('start'); renderStart(); if (panel) openPanel(panel); }
 /* Ergebnis-Fenster für Liga und Duell */
 let finGo = null;

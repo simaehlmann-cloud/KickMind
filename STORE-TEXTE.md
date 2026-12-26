@@ -66,7 +66,7 @@ DEIN SPIELER, DEINE KABINE
 Beim ersten Start gestaltest du deinen Spieler und siehst jede Änderung sofort: Name, Rückennummer, Spieler oder Spielerin, Frisur und Farben, als 3D-Figur oder Silhouette. Bis zu sechs Kinder spielen auf einem Gerät, jedes mit eigenem Spieler, eigener Karriere und eigenem Kopf-Profil. Mit erspielten Münzen holst du dir in der Kabine Schuhe, Bälle, Trikots, Haarfarben, Zubehör, Tricks und Jubel. Münzen gibt es nur durchs Spielen, nie für Geld.
 
 TAGES-CHALLENGE UND TROPHÄEN
-Jeden Tag gibt es eine neue Challenge mit vier Mini-Spielen und Extra-Münzen. Im Trophäenschrank warten 43 Trophäen, manche mit Belohnungen, die man nicht kaufen kann, und im Sammelalbum über 30 Sticker.
+Jeden Tag gibt es eine neue Challenge mit vier Mini-Spielen und Extra-Münzen. Im Trophäenschrank warten 48 Trophäen, manche mit Belohnungen, die man nicht kaufen kann, und im Sammelalbum über 30 Sticker.
 
 FAIR UND SICHER
 - Keine Werbung, kein Konto, kein Chat, kein Tracking
@@ -136,7 +136,7 @@ YOUR PLAYER, YOUR LOCKER ROOM
 On first launch you design your player and see every change right away: name, shirt number, boy or girl, hairstyle and colours, as a 3D figure or a silhouette. Up to six kids can play on one device, each with their own player, career and brain profile. Spend the coins you earn in the locker room on boots, balls, kits, hair colours, accessories, tricks and celebrations. Coins can only be earned by playing, never bought.
 
 DAILY CHALLENGE AND TROPHIES
-Every day brings a new challenge with four mini-games and bonus coins. The trophy cabinet holds 43 trophies, some with rewards you cannot buy, and the sticker album has over 30 stickers.
+Every day brings a new challenge with four mini-games and bonus coins. The trophy cabinet holds 48 trophies, some with rewards you cannot buy, and the sticker album has over 30 stickers.
 
 FAIR AND SAFE
 - No ads, no account, no chat, no tracking
