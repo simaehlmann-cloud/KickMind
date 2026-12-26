@@ -183,7 +183,7 @@ function startRun(opts) {
   if (!S.cnt.venues.includes(G.venue)) S.cnt.venues.push(G.venue);
   G.hl = opts.mode === 'highlight' ? HIGHLIGHTS[opts.st] : null;
   Object.assign(G, { state: 'intro', clock: 0, round: 0, streak: 0, lives: LIVES, errs: 0, hits: 0, tries: 0, cleared: 0, parts: {}, mg: null, hlScore: 0, hlTries: 0, combo: 0, tricks: 0, chantT: 0, rHits: 0, rErr: 0, rQ: 0, rts: [], log: [], event: null, bonus: false, bonusDone: false, bonusOk: false, stickers: [], m3: null });
-  G.event = rollEvent(opts, daily);
+  G.event = rollEvent(opts, daily); G.perk0 = perkSnap();
   const fx = STAGES[G.venue].fx;
   VENUE_MOD.tap = fx === 'rain' || (G.event && G.event.kind === 'rain') ? 0.88 : 1;
   ui.game.classList.toggle('ev-rain', !!G.event && G.event.kind === 'rain'); VENUE_MOD.wind = fx === 'leaves' ? 26 : 0;
@@ -446,6 +446,7 @@ function nextOffer(res) {
   }
   const after = G.mode === 'highlight' || G.match && G.match.pokal;
   if (st + 1 < STAGES.length && stageUnlocked(st + 1) && after) return { label: `Weiter: ${STAGES[st + 1].short}`, run: { mode: 'match', st: st + 1, m: 0 } };
+  if (st + 1 === PROBE_ST && after && probeOpen() && !S.probed) return { label: _t('Gratis-Probespiel'), run: { probe: true } };
   if (st + 1 < STAGES.length && proLocked(st + 1) && starUnlocked(st + 1) && after && !S.settings.noBuy) return { label: _t('Weiter mit der Vollversion'), run: { pro: true } };
   return null;
 }
@@ -512,6 +513,8 @@ function fillOver(res) {
   else if (match && !res.won) nx += `Du hast ${G.round} von ${G.match.rounds} Mini-Spielen geschafft.`;
   else if (!match && !hl) { const n = STAGES.find((s, i) => !starUnlocked(i)); nx += n ? `Nächste Kulisse: ${n.name} ab ${n.need} Sternen. Du hast ${totalStars()}.` : 'Alle Kulissen sind offen.'; }
   $('#over-next').textContent = nx;
+  const gain = perkGain(G.perk0); G.perk0 = null; $('#over-perk').hidden = !gain; $('#over-perk').textContent = gain ? '⬆️ ' + gain : ''; $('#over-coach').hidden = $('#over-biglabel').hidden = !!gain && !!m3; /* im Match ist unter dem Bild wenig Platz */
+  if (match && res.won && G.venue === 0 && G.match.m === 2 && !res.prevStars && !G.daily && probeOpen() && !S.probed) $('#over-next').textContent += ' ' + _t('Tipp: In der Karriere wartet im Stadion ein Gratis-Probespiel.');
   const offer = nextOffer(res);
   nextRun = offer ? offer.run : null;
   const nb = $('#btn-next'), ab = $('#btn-again');
@@ -557,7 +560,7 @@ $('#btn-quit').addEventListener('click', () => {
   gameOver('Lauf beendet', true);
 });
 $('#btn-again').addEventListener('click', () => mitRun(G.run));
-$('#btn-next').addEventListener('click', () => { if (nextRun && nextRun.pro) openPaywall(); else if (nextRun) mitRun(nextRun); });
+$('#btn-next').addEventListener('click', () => { if (nextRun && nextRun.pro) openPaywall(); else if (nextRun && nextRun.probe) mitHinweis(playProbe); else if (nextRun) mitRun(nextRun); });
 /* Match und Highlight mit Ladehinweis starten */
 function mitRun(r) { if (r && (r.mode === 'match' || r.mode === 'highlight')) mitHinweis(() => startRun(r)); else startRun(r); }
 $('#btn-menu').addEventListener('click', () => { G.state = 'menu'; endMiniGame(); ui.over.hidden = true; hideCup(); ui.game.classList.remove('ev-rain', 'bild'); renderStart(); showScreen('start'); if (G.mode === 'training') openPanel('training'); else if (G.mode === 'free') openPanel('mehr'); else if (G.daily) openPanel('training'); else openPanel('karriere'); });
@@ -613,7 +616,7 @@ const COACH = [
   { icon: '👆', title: 'Wischen und tippen', text: 'Wische zum freien Mitspieler, um zu passen. Zieh in Richtung Tor, um zu zielen, und lass los, um zu schießen. Im Tor wischst du in die Ecke, in die der Schuss geht. Du kannst überall auf dem Bildschirm wischen.' },
   { icon: '⏱', title: 'Zeitlupe', text: 'Gute Aktionen füllen den Ring unten rechts. Tippe darauf, dann läuft alles langsamer. Grün zeigt dir, was klappt, Rot, was schiefgeht.' },
   { icon: '★', title: 'Sterne, Münzen und Tricks', text: 'Sterne gibt es für den Sieg, ohne Gegentor und für 2 Tore Vorsprung. Dreimal „Perfekt“ in einem Doppelpass, und dein Spieler zeigt seinen Trick. Mit den Münzen kaufst du in der Kabine Tricks, Schuhe, Bälle und mehr.' },
-  { icon: '🧠', title: 'Kopftraining und Profil', text: 'Das Kopftraining übt jeden Tag in drei Minuten deine schwächsten Fähigkeiten mit kurzen Mini-Spielen. Jedes hat drei Versuche und wird mit dir schwerer. Steigst du auf, lernst du neue Spielzüge fürs Match. Im Kopf-Profil siehst du deine Stufen.' },
+  { icon: '🧠', title: 'Kopftraining und Profil', text: 'Das Kopftraining übt jeden Tag in drei Minuten deine schwächsten Fähigkeiten mit kurzen Mini-Spielen. Jedes hat drei Versuche und wird mit dir schwerer. Steigst du auf, wird dein Spieler im Match besser und lernt neue Spielzüge. Im Kopf-Profil siehst du deine Stufen.' },
   { icon: '⚔️', title: 'Liga, Duell und Jonglieren', text: 'In der Liga spielst du sieben Spieltage um den Aufstieg. Im Familien-Duell spielen zwei nacheinander dieselben Szenen, auch auf zwei Handys. Beim Jonglieren tippst du Fuß, Knie oder Kopf an, wenn der Ball genau dort ist.' },
   { icon: '🏆', title: 'Tages-Challenge und Trophäen', text: 'Jeden Tag wartet eine neue Tages-Challenge mit Extra-Münzen. Im Trophäenschrank (bei „Dein Spieler“) siehst du, was du schon geschafft hast. Manche Trophäen bringen Sachen, die man nicht kaufen kann.' }
 ];
@@ -688,7 +691,9 @@ function renderCareer() {
   $('#md-list').innerHTML = rows.join('');
   $('#venue-start').textContent = s.name;
   const btn = $('#btn-start');
-  if (!sug && proLocked(sel)) { btn.disabled = false; btn.innerHTML = `${esc(_t('Vollversion'))}<small>${esc(_t('ansehen'))}</small>`; }
+  $('#btn-probe').hidden = !(sel === PROBE_ST && probeOpen());
+  if (probeHere(sel)) { btn.disabled = false; btn.innerHTML = `${esc(_t('Probespiel'))}<small>${esc(_t('gratis'))}</small>`; note.textContent = _t('Fünf Szenen unter Flutlicht gegen Mauer-Mika, gratis und ohne Sterne.') + ' ' + note.textContent; }
+  else if (!sug && proLocked(sel)) { btn.disabled = false; btn.innerHTML = `${esc(_t('Vollversion'))}<small>${esc(_t('ansehen'))}</small>`; }
   else if (!sug) { btn.textContent = 'Kulisse gesperrt'; btn.disabled = true; }
   else { btn.disabled = false; btn.innerHTML = `Anpfiff<small>${sug.mode === 'highlight' ? 'Highlight' : `Spieltag ${sug.m + 1}`}</small>`; }
 }
@@ -704,7 +709,7 @@ $('#md-list').addEventListener('click', (e) => {
   if (b.dataset.h) mitRun({ mode: 'highlight', st: S.uiStage });
   else anpfiff({ mode: 'match', st: S.uiStage, m: +b.dataset.m });
 });
-$('#btn-start').addEventListener('click', () => { const r = suggestedRun(S.uiStage); if (r) anpfiff(r); else if (proLocked(S.uiStage)) openPaywall(); });
+$('#btn-start').addEventListener('click', () => { const r = suggestedRun(S.uiStage); if (r) anpfiff(r); else if (probeHere(S.uiStage)) mitHinweis(playProbe); else if (proLocked(S.uiStage)) openPaywall(); });
 /* Vor dem allerersten Match: auf Wunsch erst üben */
 let erstRun = null;
 function anpfiff(r) {
@@ -715,6 +720,7 @@ $('#erst-ja').addEventListener('click', () => { $('#erst').hidden = true; mitHin
 $('#erst-nein').addEventListener('click', () => { $('#erst').hidden = true; S.practiced = true; persist(); if (erstRun) mitRun(erstRun); });
 $('#btn-ueben').addEventListener('click', () => mitHinweis(playPractice));
 $('#stage-pro').addEventListener('click', openPaywall);
+$('#btn-probe').addEventListener('click', () => mitHinweis(playProbe));
 $('#btn-free').addEventListener('click', () => startRun({ mode: 'free', st: stageUnlocked(S.uiStage) ? S.uiStage : 0 }));
 $('#btn-shop').addEventListener('click', openShop);
 

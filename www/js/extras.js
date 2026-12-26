@@ -134,11 +134,12 @@ function renderPaywall() {
   $('#pw-buy').textContent = !app ? _t('Kaufen für {p}', { p: PREIS }) : iap.price ? _t('Kaufen für {p}', { p: iap.price }) : _t('Preis wird geladen …');
   $('#pw-msg').textContent = iap.error || (iap.pending && !S.full ? _t('Der Kauf wartet noch auf eine Freigabe, zum Beispiel durch deine Eltern. Danach öffnet sich die Vollversion von selbst.') : S.settings.noBuy && !S.full ? _t('Käufe sind im Elternbereich ausgeschaltet.') : !app && !S.full ? (full ? _t('Browser-Prototyp: Die Vollversion ist zum Testen eingeschaltet (Einstellungen).') : _t('Kaufen geht nur in der App.')) : '');
 }
-function openPaywall() { iap.error = ''; iap.busy = false; iap.onChange = renderPaywall; renderPaywall(); $('#paywall').hidden = false; $('#pw-close').focus({ preventScroll: true }); }
+function openPaywall() { $('#pw-probe').hidden = !probeOpen() || S.probed; iap.error = ''; iap.busy = false; iap.onChange = renderPaywall; renderPaywall(); $('#paywall').hidden = false; $('#pw-close').focus({ preventScroll: true }); }
 function closePaywall() { $('#paywall').hidden = true; iap.onChange = null; if (!ui.start.hidden) renderStart(); }
 $('#pw-close').addEventListener('click', closePaywall);
 $('#pw-buy').addEventListener('click', () => parentGate(buyFull));
 $('#pw-restore').addEventListener('click', restoreFull);
+$('#pw-probe').addEventListener('click', () => { closePaywall(); mitHinweis(playProbe); });
 
 /* ================= Kopftraining und Kopf-Profil =================
    Sechs Fähigkeiten, je eine Stufe von 0 bis SKILL_MAX. Im Kopftraining passt
@@ -185,7 +186,8 @@ function skillResult(gi, lvlPlayed, ok, errs, q, training) {
   else if (ok && lvlPlayed >= s.lvl - 1) s.lvl += errs ? 0.15 : 0.35;
   else if (!ok && lvlPlayed <= s.lvl) s.lvl -= 0.2;
   s.lvl = clamp(Math.round(s.lvl * 100) / 100, 0, SKILL_MAX);
-  if (Math.floor(before) + 1 < MOVE_LEVEL && Math.floor(s.lvl) + 1 >= MOVE_LEVEL) toast(_t('Neuer Spielzug im Match: {m}', { m: _t(MOVES[k][0]) }), 'good');
+  const was = Math.max(before, s.top || 0); s.top = Math.max(was, s.lvl);
+  if (Math.floor(was) + 1 < MOVE_LEVEL && Math.floor(s.top) + 1 >= MOVE_LEVEL) toast(_t('Neuer Spielzug im Match: {m}', { m: _t(MOVES[k][0]) }), 'good');
   histToday();
   return { k, before, after: s.lvl };
 }
@@ -271,7 +273,8 @@ function openProfile() {
     const s = S.skills[k], frac = (s.lvl - Math.floor(s.lvl)) * 100;
     return `<li><div class="pl-top"><b>${esc(skillName(k))}</b><span class="pl-lvl">${esc(_t('Stufe {n}', { n: skillStufe(k) }))}</span></div>`
       + `<div class="pl-bar" role="img" aria-label="${esc(_t('Fortschritt zur nächsten Stufe: {p} %', { p: Math.round(frac) }))}"><i style="width:${Math.round(frac)}%"></i></div>`
-      + `<div class="pl-move${skillStufe(k) >= MOVE_LEVEL ? ' on' : ''}"><b>${esc(_t(MOVES[k][0]))}</b> ${esc(skillStufe(k) >= MOVE_LEVEL ? _t(MOVES[k][1]) : _t('Spielzug im Match ab Stufe {n}', { n: MOVE_LEVEL }))}</div>`
+      + `<div class="pl-move pl-perk${perkPct(S.skills, k) ? ' on' : ''}"><b>${esc(perkTxt(k, perkPct(S.skills, k)))}</b> ${esc(_t((!S.settings.stick && PERKS[k][3]) || PERKS[k][2]))}</div>`
+      + `<div class="pl-move${topLvl(s) + 1 >= MOVE_LEVEL ? ' on' : ''}"><b>${esc(_t(MOVES[k][0]))}</b> ${esc(topLvl(s) + 1 >= MOVE_LEVEL ? _t(MOVES[k][1]) : _t('Spielzug im Match ab Stufe {n}', { n: MOVE_LEVEL }))}</div>`
       + `<div class="pl-bot"><small>${esc(_t('Verlauf der letzten zwei Wochen'))}</small>${sparkSvg(last.map((e) => e.s[i]))}</div>`
       + `<div class="pl-games">${gamesOfSkill(k).map((g) => g === KICK_GAME
         ? `<span class="tiers">${esc(_t(GAMES[g].name))}${KICK_TIERS.map((tt, ti) => `<button type="button" data-g="${g}" data-tier="${ti}" aria-label="${esc(_t('{g} üben, Gegner: {t}', { g: _t(GAMES[g].name), t: _t(tt.name) }))}">${esc(_t(tt.name))}</button>`).join('')}</span>`

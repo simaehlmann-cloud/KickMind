@@ -476,6 +476,9 @@ button.pro-badge { border: 0; cursor: pointer; }
 .pl-bar i { display: block; height: 100%; background: var(--flood); }
 .pl-bot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .pl-move { margin: 6px 0; font-size: 13px; line-height: 1.35; color: var(--chalk-dim); } .pl-move b { display: inline-block; margin-right: 4px; padding: 1px 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.1); } .pl-move.on b { background: var(--gold); color: #1b1a2e; }
+#btn-probe { margin-bottom: 12px; }
+.over-perk { margin: 0; padding: 8px 12px; border-radius: 12px; background: rgba(79,224,138,0.14); color: #b9f5cf; font-weight: 700; font-size: 14px; line-height: 1.4; }
+.m-perk { margin: 0; font-size: 14px; font-weight: 700; color: #b9f5cf; }
 .pl-bot small { color: var(--chalk-dim); font-size: 12px; line-height: 1.3; min-width: 0; }
 .pl-bot svg { flex: none; }
 .set-review { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; text-align: left; }
@@ -702,6 +705,7 @@ button.pro-badge { border: 0; cursor: pointer; }
           <button id="stage-pro" class="pro-badge" type="button" hidden>Vollversion</button>
         </div>
         <p id="stage-note" class="note" hidden></p>
+        <button id="btn-probe" class="btn-small wide" type="button" hidden>Gratis-Probespiel</button>
         <ol id="md-list" class="md-list"></ol>
       </section>
       <section class="card" aria-labelledby="t-ueben">
@@ -846,6 +850,7 @@ button.pro-badge { border: 0; cursor: pointer; }
         <h2 id="m-r-name"></h2>
         <p id="m-r-team"></p>
         <p id="m-r-line" class="m-line"></p>
+        <p id="m-r-perk" class="m-perk" hidden></p>
         <p id="m-r-event" class="m-derby" hidden>Derby! Gewinnst du, gibt es doppelte Münzen.</p>
         <button id="m-go" class="btn-main" type="button">Anpfiff</button>
         <button id="m-back" class="btn-ghost" type="button">Zurück</button>
@@ -942,6 +947,7 @@ button.pro-badge { border: 0; cursor: pointer; }
         <div id="over-stars" class="stars big" hidden><i></i><i></i><i></i></div>
         <div id="over-record" class="record-badge" hidden>Neuer Rekord</div>
         <p id="over-sum" class="over-sum"><i class="coin" aria-hidden="true"></i><b id="over-plus">+0</b></p>
+        <p id="over-perk" class="over-perk" role="status" hidden></p>
         <p id="over-coach" class="coach-line"></p>
         <p id="over-next" class="next-step"></p>
         <details id="over-more" class="over-more">
@@ -1191,7 +1197,7 @@ button.pro-badge { border: 0; cursor: pointer; }
     <h3 class="prof-h">Diese Woche</h3>
     <ul id="prof-week" class="prof-week"></ul>
     <h3 class="prof-h">Fähigkeiten</h3>
-    <p class="note">Tippe auf ein Mini-Spiel, um es direkt zu üben.</p>
+    <p class="note">Jede neue Stufe macht deinen Spieler im Match besser. Erreichte Werte sinken nie. Tippe auf ein Mini-Spiel, um es direkt zu üben.</p>
     <ul id="prof-list" class="prof-list"></ul>
     <p id="prof-stats" class="note"></p>
     <button id="prof-train" class="btn-ghost" type="button">Kopftraining starten</button>
@@ -1210,6 +1216,7 @@ button.pro-badge { border: 0; cursor: pointer; }
       <li><b>Liga, Duell und Jonglieren</b> in allen Kulissen</li>
     </ul>
     <p class="note">Gratis bleiben das tägliche Kopftraining, Bolzplatz und Waldrand mit allen Spieltagen, Highlights, der Kabine und vielen Trophäen. Münzen gibt es nur durchs Spielen.</p>
+    <button id="pw-probe" class="btn-ghost" type="button" hidden>Erst gratis probieren</button>
     <button id="pw-buy" class="btn-main" type="button">Kaufen für 0,99 €</button>
     <button id="pw-restore" class="btn-ghost" type="button">Kauf wiederherstellen</button>
     <p id="pw-msg" class="msg" role="status"></p>

@@ -152,6 +152,17 @@ const MOVES = {
   denken: ['Passgespür', 'Zu Beginn siehst du kurz, welche Passwege offen sind.']
 };
 
+/* Werte im Match: jede Stufe über der ersten bringt so viele Prozent. Es zählt die beste je erreichte Stufe,
+   ein schwacher Tag macht den Spieler also nie schlechter. Text: [mit Steuerknopf, beim Wischen] */
+const PERKS = {
+  reaktion: ['Antritt', 1.5, 'Du läufst schneller.', 'Du hast mehr Zeit, bis der Gegner da ist.'],
+  augehand: ['Schusskraft', 2, 'Dein Ball fliegt schneller, der Torwart kommt schlechter hin.'],
+  timing: ['Ballgefühl', 3, 'Beim Doppelpass bleibt der Kreis länger grün.'],
+  gedaechtnis: ['Überblick', 3, 'Bei der Ecke hast du mehr Zeit zum Merken und Laufen.'],
+  konzentration: ['Ausdauer', 4, 'Du kannst länger sprinten.', 'Deine Zeitlupe hält länger.'],
+  denken: ['Passschärfe', 1.5, 'Deine Pässe sind schneller und schwerer abzufangen.']
+};
+
 /* ================= Highlights =================
    Nach dem Pokalspiel jeder Kulisse wartet ein Highlight. Sterne zählen mit. */
 const HIGHLIGHTS = [
