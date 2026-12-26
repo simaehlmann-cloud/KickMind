@@ -214,7 +214,7 @@ function openMatch(opts) {
 function openHighlight(opts) {
   const h = HIGHLIGHTS[opts.st]; G.from = !ui.start.hidden && !$('#panel').hidden; G.state = 'match'; ui.game.classList.remove('ev-rain'); ui.over.hidden = true; ui.pause.hidden = true;
   showScreen('match');
-  MATCH.open({ st: opts.st, m: 2, hl: h, derby: false, rain: false, cup: false, day: _t('Highlight'), head: _t(h.name), sub: _t(HL_3D[h.kind]), line: '', onDone: highlightDone, onFail: () => { G.state = 'menu'; startRun(opts); } });
+  MATCH.open({ st: opts.st, m: 2, hl: h, derby: false, rain: false, cup: false, day: _t('Highlight'), head: _t(h.name), sub: _t((S.settings.stick ? HL_STICK : HL_3D)[h.kind]), line: '', onDone: highlightDone, onFail: () => { G.state = 'menu'; startRun(opts); } });
 }
 function highlightDone(r) {
   if (r.quit && !r.log.length && !r.tries) { $('#btn-menu').click(); if (!G.from) closePanel(); return; }
@@ -609,6 +609,7 @@ document.addEventListener('deviceready', () => {
 /* ================= Anleitung ================= */
 const COACH = [
   { icon: '⚽', title: 'Dein Match', text: 'Jeder Spieltag ist ein Match gegen einen Rivalen. Szene für Szene greifst du an, spielst Doppelpass, dribbelst, läufst Ecken und stehst selbst im Tor. Vor jeder neuen Aufgabe erklärt eine Karte, was zu tun ist.' },
+  { icon: '🕹', title: 'Steuerknopf und Knöpfe', text: 'Links läufst, zielst und lenkst du mit dem Steuerknopf. Rechts sind Pass, Schuss und Sprint, im Tor „Hechten“. Vor jeder Aufgabe steht, was zu tun ist. In den Einstellungen kannst du auf Wischen umschalten.' },
   { icon: '👆', title: 'Wischen und tippen', text: 'Wische zum freien Mitspieler, um zu passen. Zieh in Richtung Tor, um zu zielen, und lass los, um zu schießen. Im Tor wischst du in die Ecke, in die der Schuss geht. Du kannst überall auf dem Bildschirm wischen.' },
   { icon: '⏱', title: 'Zeitlupe', text: 'Gute Aktionen füllen den Ring unten rechts. Tippe darauf, dann läuft alles langsamer. Grün zeigt dir, was klappt, Rot, was schiefgeht.' },
   { icon: '★', title: 'Sterne, Münzen und Tricks', text: 'Sterne gibt es für den Sieg, ohne Gegentor und für 2 Tore Vorsprung. Dreimal „Perfekt“ in einem Doppelpass, und dein Spieler zeigt seinen Trick. Mit den Münzen kaufst du in der Kabine Tricks, Schuhe, Bälle und mehr.' },

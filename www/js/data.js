@@ -113,7 +113,25 @@ const SCENE_INFO = {
 };
 /* Mit Steuerknopf wird der Angriff frei gespielt */
 const SCENE_INFO_STICK = {
-  A: [['🕹️', 'Links läufst du mit dem Steuerknopf. Roter Kreis am Boden? Dort grätscht der Gegner hin, lauf drum herum.'], ['👉', '„Pass“ spielt zum Mitspieler, auf den der Pfeil zeigt.'], ['⚽', '„Schuss“ halten für mehr Höhe, mit dem Steuerknopf zielen, loslassen.']]
+  A: [['🕹️', 'Links läufst du mit dem Steuerknopf. Roter Kreis am Boden? Dort grätscht der Gegner hin, lauf drum herum.'], ['👉', '„Pass“ spielt zum Mitspieler, auf den der Pfeil zeigt.'], ['⚡', '„Sprint“ halten macht dich schneller, solange der Ring voll ist.'], ['⚽', '„Schuss“ halten für mehr Höhe, mit dem Steuerknopf zielen, loslassen.']],
+  X: [['🕹️', 'Lauf mit dem Steuerknopf an allen Gegnern vorbei.'], ['🔴', 'Der rote Kreis zeigt, wohin der Gegner grätscht. Lauf drum herum.'], ['⚽', 'Freie Bahn? „Schuss“ halten, zielen, loslassen.']],
+  D: [['🔁', 'Der Ball fliegt zwischen dir und deinem Mitspieler hin und her.'], ['🟢', 'Der Kreis am Fuß wird grün? Dann drück sofort „Pass“.'], ['⏳', 'Solange er gelb ist, ist es noch zu früh.']],
+  E: [['👀', 'Kreise auf dem Feld leuchten nacheinander auf: 1, 2, 3.'], ['🕹️', 'Lauf in derselben Reihenfolge hinein und bleib in jedem kurz stehen. Durchlaufen zählt nicht.'], ['⚽', 'Stimmt alles, kommt die Flanke und du schießt aufs Tor.']],
+  T: [['🧤', 'Du stehst im Tor, ein Gegner schießt.'], ['🕹️', 'Halte den Steuerknopf in die Ecke, in die der Ball fliegt, und drück „Hechten“.'], ['⚠️', 'Manche täuschen einen Schuss nur an. Warte, bis der Ball fliegt.']],
+  F: [['🕹️', 'Schieb das Zielkreuz mit dem Steuerknopf und drück „Schuss“.'], ['🌀', '„Schuss“ halten und zur Seite lenken: Der Ball fliegt um die Mauer herum. Loslassen heißt schießen.']],
+  P: [['🕹️', 'Schieb das Zielkreuz mit dem Steuerknopf dorthin, wo der Torwart nicht ist.'], ['⚽', 'Drück „Schuss“.']],
+  Q: [['🧤', 'Jetzt schießt der Gegner, du hältst.'], ['🕹️', 'Halte den Steuerknopf in die Ecke, in die der Ball fliegt, und drück „Hechten“.']],
+  W: [['🕹️', 'Schieb das Zielkreuz mit dem Steuerknopf zu einem der beiden Löcher.'], ['🎯', 'Das Kreuz schwankt. Drück „Schuss“, wenn es im Loch ist.'], ['⏱️', 'In der Zeitlupe schwankt es weniger, und Grün heißt Treffer.']],
+  L: [['🕹️', 'Schieb das Zielkreuz mit dem Steuerknopf zur Latte.'], ['🎯', 'Das Kreuz schwankt. Drück „Schuss“, wenn es genau auf der Latte ist.'], ['⏱️', 'In der Zeitlupe schwankt es weniger, und Grün heißt Treffer.']],
+  S: [['🕹️', 'Lenke mit dem Steuerknopf nach links und rechts. Dein Spieler läuft von selbst.'], ['🟡', 'Gelbe Stangen sind das nächste Tor. Führ den Ball genau dazwischen durch.'], ['💥', 'Triffst du eine Stange, wirst du kurz langsamer.']]
+};
+/* Kurze Anleitung der Highlights mit Steuerknopf */
+const HL_STICK = {
+  torwand: 'Sechs Schüsse auf die Torwand. Schieb das Zielkreuz mit dem Steuerknopf und drück „Schuss“, wenn es in einem Loch ist.',
+  latte: 'Fünf Versuche: Schieb das Zielkreuz mit dem Steuerknopf und drück „Schuss“, wenn es auf der Latte ist.',
+  slalom: 'Lenke mit dem Steuerknopf durch die Stangentore. Gelb ist immer das nächste. Stangen kosten Zeit.',
+  elfer: 'Fünf Elfmeter. Schieb das Zielkreuz mit dem Steuerknopf und drück „Schuss“. In der Zeitlupe zeigt dir Grün, wo der Torwart nicht hinkommt.',
+  keeper: 'Jetzt stehst du im Tor. Halte den Steuerknopf in die Ecke, in die der Schuss geht, und drück „Hechten“.'
 };
 Object.assign(SCENE_INFO, { /* Highlights */
   W: [['👆', 'Halte den Finger auf dem Feld und zieh in Richtung Torwand. Ein Kreuz zeigt, wohin der Ball fliegt.'], ['🎯', 'Das Kreuz schwankt. Lass los, wenn es in einem der beiden Löcher ist.'], ['⏱️', 'In der Zeitlupe schwankt es weniger, und Grün heißt Treffer.']],
