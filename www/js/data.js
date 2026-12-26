@@ -111,7 +111,12 @@ const SCENE_INFO = {
   P: [['🎯', 'Zieh mit dem Finger, um zu zielen.'], ['⚽', 'Loslassen heißt schießen. Ziel dorthin, wo der Torwart nicht ist.']],
   Q: [['🧤', 'Jetzt schießt der Gegner, du hältst.'], ['👉', 'Wische in die Ecke, in die der Ball fliegt.']]
 };
-const SCENE_NAME = { A: 'Angriff', D: 'Doppelpass', E: 'Ecke', T: 'Tor halten', X: 'Dribbling', F: 'Freistoß', P: 'Elfmeter', Q: 'Elfmeter halten' };
+Object.assign(SCENE_INFO, { /* Highlights */
+  W: [['👆', 'Halte den Finger auf dem Feld und zieh in Richtung Torwand. Ein Kreuz zeigt, wohin der Ball fliegt.'], ['🎯', 'Das Kreuz schwankt. Lass los, wenn es in einem der beiden Löcher ist.'], ['⏱️', 'In der Zeitlupe schwankt es weniger, und Grün heißt Treffer.']],
+  L: [['👆', 'Halte den Finger auf dem Feld und zieh in Richtung Tor. Ein Kreuz zeigt, wohin der Ball fliegt.'], ['🎯', 'Das Kreuz schwankt. Lass los, wenn es genau auf der Latte ist.'], ['⏱️', 'In der Zeitlupe schwankt es weniger, und Grün heißt Treffer.']],
+  S: [['👆', 'Leg den Finger aufs Feld und schieb ihn nach links oder rechts. Dein Spieler läuft mit.'], ['🟡', 'Gelbe Stangen sind das nächste Tor. Führ den Ball genau dazwischen durch.'], ['💥', 'Triffst du eine Stange, wirst du kurz langsamer.']]
+});
+const SCENE_NAME = { A: 'Angriff', D: 'Doppelpass', E: 'Ecke', T: 'Tor halten', X: 'Dribbling', F: 'Freistoß', P: 'Elfmeter', Q: 'Elfmeter halten', W: 'Torwandschießen', L: 'Lattenschießen', S: 'Slalomlauf' };
 /* Mini-Spiel, das hinter einer Szene steckt (für Kopf-Profil, Album und Erklärung beim ersten Mal) */
 const SCENE_GAME = { A: 6, D: 20, E: 1, T: 17, X: 22, F: 19, P: 19, Q: 17 };
 /* Spielzüge, die das Kopftraining freischaltet: je Fähigkeit einer ab Stufe 5 */
@@ -134,6 +139,14 @@ const HIGHLIGHTS = [
   { kind: 'elfer', name: 'Elfmeter schießen', type: 'Highlight', hint: 'Fünf Elfmeter. Tippe auf die Stelle im Tor, auf die du schießen willst. Der Torwart springt, die Ecken sind am sichersten, aber knapp am Pfosten.', shots: 5, thr: [2, 3, 5], unit: 'Tore' },
   { kind: 'keeper', name: 'Elfmeter halten', type: 'Highlight', hint: 'Jetzt stehst du im Tor. Achte auf den Anlauf und tippe die Torecke an, in die der Ball fliegt, bevor er drin ist.', shots: 5, thr: [1, 2, 4], unit: 'Paraden' }
 ];
+/* Kurze Anleitung der Highlights auf der 3D-Bühne */
+const HL_3D = {
+  torwand: 'Sechs Schüsse auf die Torwand. Zieh zum Zielen und lass los, wenn das Zielkreuz in einem der beiden Löcher ist.',
+  latte: 'Fünf Versuche: Zieh zum Zielen und lass los, wenn das Zielkreuz auf der Latte ist.',
+  slalom: 'Lenke mit dem Finger durch die Stangentore. Gelb ist immer das nächste. Stangen kosten Zeit.',
+  elfer: 'Fünf Elfmeter. Zieh zum Zielen und lass los. In der Zeitlupe zeigt dir Grün, wo der Torwart nicht hinkommt.',
+  keeper: 'Jetzt stehst du im Tor. Wische in die Ecke, in die der Schuss geht.'
+};
 HIGHLIGHTS.forEach((h, st) => { h.id = `s${st}h`; h.st = st; });
 
 /* ================= Kabine =================
@@ -208,11 +221,11 @@ const TROPHIES = [
   { id: 'streak50', g: 'Serie', name: 'Klebefuß', desc: '50 Kontakte in Serie' },
   { id: 'rec100', g: 'Serie', name: 'Hundert!', desc: '100 Kontakte in Serie', reward: 's_gold' },
   { id: 'head10', g: 'Serie', name: 'Kopfballstark', desc: '10 Kopfbälle in einem Lauf' },
-  { id: 'trick1', g: 'Tricks', name: 'Erster Trick', desc: 'Einen Trick zeigen (5-mal Perfekt in Folge)' },
+  { id: 'trick1', g: 'Tricks', name: 'Erster Trick', desc: 'Einen Trick zeigen: 3-mal Perfekt im Doppelpass oder 5-mal in Folge in Mini-Spielen' },
   { id: 'tricks25', g: 'Tricks', name: 'Trickkiste', desc: '25 Tricks insgesamt' },
   { id: 'tricks100', g: 'Tricks', name: 'Zauberfuß', desc: '100 Tricks insgesamt' },
   { id: 'md1', g: 'Karriere', name: 'Erster Sieg', desc: 'Einen Spieltag gewinnen' },
-  { id: 'clean5', g: 'Karriere', name: 'Ohne Netz', desc: '5 Spieltage ohne Fehler gewinnen' },
+  { id: 'clean5', g: 'Karriere', name: 'Ohne Netz', desc: '5 Spieltage ohne Gegentor gewinnen' },
   { id: 'three10', g: 'Karriere', name: 'Sternensammler', desc: '10 Spieltage mit 3 Sternen' },
   { id: 'stars50', g: 'Karriere', name: '50 Sterne', desc: '50 Sterne in der Karriere' },
   { id: 'stars100', g: 'Karriere', name: '100 Sterne', desc: '100 Sterne in der Karriere' },

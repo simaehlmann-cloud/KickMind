@@ -68,7 +68,7 @@ function showScreen(name) {
   ui.match.hidden = name !== 'match'; if (name !== 'match' && name !== 'game') MATCH.close(); // Grafikspeicher erst außerhalb der Spieltage freigeben
   $('#screen-jong').hidden = name !== 'jong'; if (name !== 'start') $('#panel').hidden = true;
   ui.start.hidden = name !== 'start'; ui.game.hidden = name !== 'game'; ui.shop.hidden = name !== 'shop'; ui.creator.hidden = name !== 'creator';
-  document.body.classList.toggle('in-game', name === 'game');
+  document.body.classList.toggle('in-game', name === 'game'); document.body.classList.toggle('in-match', name === 'match');
   const st = name === 'start' ? startStage : name === 'game' ? gameStage : name === 'creator' ? creatorStage : name === 'shop' ? shopStage : null;
   requestAnimationFrame(() => { if (st) st.resize(); }); // Leinwände messen 0, solange sie verborgen sind
 }
@@ -188,6 +188,7 @@ function startRun(opts) {
   VENUE_MOD.tap = fx === 'rain' || (G.event && G.event.kind === 'rain') ? 0.88 : 1;
   ui.game.classList.toggle('ev-rain', !!G.event && G.event.kind === 'rain'); VENUE_MOD.wind = fx === 'leaves' ? 26 : 0;
   if (opts.mode === 'match' && MATCH.fits(opts.st)) { openMatch(opts); return; }
+  if (opts.mode === 'highlight' && MATCH.fits(opts.st)) { openHighlight(opts); return; }
   audio.crowdStart(STAGES[G.venue].crowd, G.venue, (G.event && G.event.kind === 'rain') || STAGES[G.venue].fx === 'rain'); renderTrickBar();
   ui.streak.textContent = '0';
   ui.streakLabel.textContent = G.mode === 'highlight' ? G.hl.unit : 'Serie';
@@ -209,10 +210,20 @@ function openMatch(opts) {
   showScreen('match');
   MATCH.open({ st: opts.st, m: opts.m, derby: !!G.event && G.event.kind === 'derby', rain: !!G.event && G.event.kind === 'rain', cup: STAGES[opts.st].matches[opts.m].pokal, onDone: matchDone, onFail: () => { G.state = 'menu'; startRun(opts); } });
 }
+/* ---------- Highlight in 3D: dieselbe Bühne, eigene Szenen ---------- */
+function openHighlight(opts) {
+  const h = HIGHLIGHTS[opts.st]; G.from = !ui.start.hidden && !$('#panel').hidden; G.state = 'match'; ui.game.classList.remove('ev-rain'); ui.over.hidden = true; ui.pause.hidden = true;
+  showScreen('match');
+  MATCH.open({ st: opts.st, m: 2, hl: h, derby: false, rain: false, cup: false, day: _t('Highlight'), head: _t(h.name), sub: _t(HL_3D[h.kind]), line: '', onDone: highlightDone, onFail: () => { G.state = 'menu'; startRun(opts); } });
+}
+function highlightDone(r) {
+  if (r.quit && !r.log.length && !r.tries) { $('#btn-menu').click(); if (!G.from) closePanel(); return; }
+  audio.crowdStop(); G.hlScore = r.hl; G.hlTries = r.tries; gameStage.setVenue(G.venue); showScreen('game'); gameStage.reset(); finishHighlight();
+}
 function matchDone(r) {
   if (r.quit && !r.log.length) { $('#btn-menu').click(); if (!G.from) closePanel(); return; } // vor der ersten Szene verlassen: kein Ergebnis
   audio.crowdStop();
-  G.m3 = r; G.hits = r.hits; G.tries = r.tries; G.cleared = 0;
+  G.m3 = r; G.hits = r.hits; G.tries = r.tries; G.cleared = 0; G.tricks = r.tricks || 0;
   for (const x of r.log) { const k = skillResult(x.gi, G.match.lvl, x.ok, 0, 0.6, false); G.log.push(Object.assign({ gi: x.gi, ok: x.ok }, k)); if (x.ok) award('g' + x.gi); if (Math.floor(k.after) + 1 >= 5) award('k_' + k.k); }
   G.state = r.won ? 'won' : 'over';
   const crit = [r.won, r.won && !r.away, r.won && r.home - r.away >= 2], cup = r.won && G.match.pokal;
@@ -340,6 +351,7 @@ function settle(res) {
     if (G.hits) lines.push(['Gute Aktionen', G.hits * 2]);
     if (r.goals) lines.push([r.goals === 1 ? 'Tor' : 'Tore', r.goals * 10]);
     if (r.saves) lines.push([r.saves === 1 ? 'Parade' : 'Paraden', r.saves * 8]);
+    if (G.tricks) lines.push([G.tricks === 1 ? 'Trick' : `${G.tricks} Tricks`, G.tricks * TRICK_COINS]);
     if (r.won) lines.push(['Sieg', 25]);
   } else if (G.mode !== 'highlight') {
     stats.games++; stats.hits += G.hits; stats.tries += G.tries;
@@ -457,7 +469,7 @@ function fillOver(res) {
   const crit = $('#over-crit');
   if (G.m3) {
     const r = G.m3;
-    $('#t-over').textContent = res.won ? 'Spieltag gewonnen' : r.home === r.away && !r.quit ? 'Unentschieden' : r.quit ? 'Match beendet' : 'Knapp verloren';
+    $('#t-over').textContent = res.won ? 'Spieltag gewonnen' : r.home === r.away && !r.quit ? 'Unentschieden' : r.quit ? 'Match beendet' : r.so ? 'Im Elfmeterschießen verloren' : r.away - r.home === 1 ? 'Knapp verloren' : 'Spieltag verloren';
     $('#over-reason').textContent = `${STAGES[G.venue].short} · Spieltag ${G.match.m + 1} · ` + _t('gegen {n}', { n: r.rival.name });
     crit.innerHTML = [['Spiel gewonnen', res.crit[0]], ['Kein Gegentor', res.crit[1]], ['Mindestens 2 Tore Vorsprung', res.crit[2]]].map(([t, ok]) => `<li class="${ok ? 'ok' : ''}">${ok ? '★' : '☆'} ${esc(_t(t))}</li>`).join('');
     crit.hidden = false;
@@ -509,6 +521,7 @@ function fillOver(res) {
 
 /* ---------- Pause ---------- */
 function pauseGame() {
+  if (JONG.active()) { JONG.pause(); return; }
   if (G.state === 'match') { MATCH.pause(true); return; }
   if (G.state !== 'play' && G.state !== 'intro' && G.state !== 'between') return;
   G.resumeTo = G.state; G.state = 'paused'; ui.pause.hidden = false; audio.crowdStop();
@@ -543,8 +556,10 @@ $('#btn-quit').addEventListener('click', () => {
   if (G.mode === 'highlight') { finishHighlight(); return; }
   gameOver('Lauf beendet', true);
 });
-$('#btn-again').addEventListener('click', () => startRun(G.run));
-$('#btn-next').addEventListener('click', () => { if (nextRun && nextRun.pro) openPaywall(); else if (nextRun) startRun(nextRun); });
+$('#btn-again').addEventListener('click', () => mitRun(G.run));
+$('#btn-next').addEventListener('click', () => { if (nextRun && nextRun.pro) openPaywall(); else if (nextRun) mitRun(nextRun); });
+/* Match und Highlight mit Ladehinweis starten */
+function mitRun(r) { if (r && (r.mode === 'match' || r.mode === 'highlight')) mitHinweis(() => startRun(r)); else startRun(r); }
 $('#btn-menu').addEventListener('click', () => { G.state = 'menu'; endMiniGame(); ui.over.hidden = true; hideCup(); ui.game.classList.remove('ev-rain', 'bild'); renderStart(); showScreen('start'); if (G.mode === 'training') openPanel('training'); else if (G.mode === 'free') openPanel('mehr'); else if (G.daily) openPanel('training'); else openPanel('karriere'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 window.addEventListener('blur', pauseGame);
@@ -553,6 +568,8 @@ window.addEventListener('blur', pauseGame);
 let backArmed = 0;
 function goBack() {
   const open = (id) => !$(id).hidden;
+  if (open('#load')) return true;
+  if (open('#erst')) { $('#erst').hidden = true; return true; }
   if (open('#gate')) { $('#gate').hidden = true; gateDone = null; return true; }
   if (open('#break')) { closeBreak(false); return true; }
   if (open('#paywall')) { closePaywall(); return true; }
@@ -566,7 +583,7 @@ function goBack() {
   if (!ui.shop.hidden) { closeShop(); return true; }
   if (!ui.creator.hidden) { closeCreator(); return true; }
   if (!ui.match.hidden) { MATCH.back(); return true; }
-  if (JONG.active()) { JONG.close(); return true; }
+  if (JONG.active()) { JONG.back(); return true; }
   if (!ui.start.hidden && open('#panel')) { closePanel(); return true; }
   if (!ui.game.hidden) {
     if (G.state === 'play' || G.state === 'intro') { pauseGame(); return true; }
@@ -591,12 +608,13 @@ document.addEventListener('deviceready', () => {
 
 /* ================= Anleitung ================= */
 const COACH = [
-  { icon: '1', title: 'Mini-Spiele lösen', text: 'Jede Runde ist ein kurzes Mini-Spiel auf Zeit. Jeder Treffer ist ein Ballkontakt für deinen Spieler, und deine Serie wächst.' },
-  { icon: '»', title: 'Schnell = schöner Trick', text: 'Triffst du schnell und genau, gibt es Kopf oder Schulter. Knappe Treffer landen nur auf dem Fuß. Fünfmal „Perfekt“ in Folge, und dein Spieler zeigt einen Trick (Punkte oben rechts im Bild).' },
-  { icon: '!', title: 'Ball nicht fallen lassen', text: 'Ein Fehler oder abgelaufene Zeit kostet einen Versuch. Jedes Mini-Spiel hat drei Versuche (grüne Punkte oben rechts). Erst wenn alle weg sind, fällt der Ball.' },
-  { icon: '★', title: 'Sterne und Münzen', text: 'In jeder Kulisse wartet ein anderer Rivale. Sterne gibt es für den Sieg, ohne Gegentor und für 2 Tore Vorsprung. Pokalspiele enden notfalls im Elfmeterschießen. Mit den Münzen kaufst du in der Kabine Schuhe, Bälle und mehr.' },
-  { icon: '🧠', title: 'Kopftraining und Profil', text: 'Das Kopftraining übt jeden Tag in drei Minuten deine schwächsten Fähigkeiten: Reaktion, Auge-Hand, Timing, Gedächtnis, Konzentration und Denken. Die Übungen werden mit dir schwerer. Im Kopf-Profil siehst du deine Stufen und was sich in der Woche verbessert hat.' },
-  { icon: '🏆', title: 'Tages-Challenge und Trophäen', text: 'Jeden Tag wartet eine neue Tages-Challenge mit Extra-Münzen. Im Trophäenschrank (Pokal oben) siehst du, was du schon geschafft hast. Manche Trophäen bringen Sachen, die man nicht kaufen kann.' }
+  { icon: '⚽', title: 'Dein Match', text: 'Jeder Spieltag ist ein Match gegen einen Rivalen. Szene für Szene greifst du an, spielst Doppelpass, dribbelst, läufst Ecken und stehst selbst im Tor. Vor jeder neuen Aufgabe erklärt eine Karte, was zu tun ist.' },
+  { icon: '👆', title: 'Wischen und tippen', text: 'Wische zum freien Mitspieler, um zu passen. Zieh in Richtung Tor, um zu zielen, und lass los, um zu schießen. Im Tor wischst du in die Ecke, in die der Schuss geht. Du kannst überall auf dem Bildschirm wischen.' },
+  { icon: '⏱', title: 'Zeitlupe', text: 'Gute Aktionen füllen den Ring unten rechts. Tippe darauf, dann läuft alles langsamer. Grün zeigt dir, was klappt, Rot, was schiefgeht.' },
+  { icon: '★', title: 'Sterne, Münzen und Tricks', text: 'Sterne gibt es für den Sieg, ohne Gegentor und für 2 Tore Vorsprung. Dreimal „Perfekt“ in einem Doppelpass, und dein Spieler zeigt seinen Trick. Mit den Münzen kaufst du in der Kabine Tricks, Schuhe, Bälle und mehr.' },
+  { icon: '🧠', title: 'Kopftraining und Profil', text: 'Das Kopftraining übt jeden Tag in drei Minuten deine schwächsten Fähigkeiten mit kurzen Mini-Spielen. Jedes hat drei Versuche und wird mit dir schwerer. Steigst du auf, lernst du neue Spielzüge fürs Match. Im Kopf-Profil siehst du deine Stufen.' },
+  { icon: '⚔️', title: 'Liga, Duell und Jonglieren', text: 'In der Liga spielst du sieben Spieltage um den Aufstieg. Im Familien-Duell spielen zwei nacheinander dieselben Szenen, auch auf zwei Handys. Beim Jonglieren tippst du Fuß, Knie oder Kopf an, wenn der Ball genau dort ist.' },
+  { icon: '🏆', title: 'Tages-Challenge und Trophäen', text: 'Jeden Tag wartet eine neue Tages-Challenge mit Extra-Münzen. Im Trophäenschrank (bei „Dein Spieler“) siehst du, was du schon geschafft hast. Manche Trophäen bringen Sachen, die man nicht kaufen kann.' }
 ];
 let coachStep = 0, coachDone = null;
 $('#coach-dots').innerHTML = COACH.map(() => '<i></i>').join('');
@@ -642,6 +660,7 @@ function renderStart() {
   $('#st-stars').textContent = totalStars();
   $('#st-rate').textContent = stats.tries ? Math.round((stats.hits / stats.tries) * 100) + ' %' : '–';
   renderCareer(); renderDaily(); renderTrainCard(); renderPlayerCard(); renderHome();
+  $('#btn-ueben').disabled = !MATCH.fits(0);
   $('#btn-trophies').setAttribute('aria-label', _t('Trophäen: {a} von {b}', { a: TROPHIES.filter((x) => S.trophies[x.id]).length, b: TROPHIES.length }));
 }
 function renderCareer() {
@@ -655,7 +674,7 @@ function renderCareer() {
   $('#stage-pro').hidden = !s.pro || (isFull() && S.full);
   const note = $('#stage-note');
   note.hidden = un;
-  note.textContent = proLocked(sel) ? _t('Diese Kulisse gehört zur Vollversion (einmalig 0,99 €, keine Werbung, kein Abo).') : `Gesperrt: Du brauchst ${s.need} Sterne, du hast ${total}. Hol dir Sterne auf den Spieltagen davor.`;
+  note.textContent = proLocked(sel) ? _t('Diese Kulisse gehört zur Vollversion (einmaliger Kauf, keine Werbung, kein Abo).') : `Gesperrt: Du brauchst ${s.need} Sterne, du hast ${total}. Hol dir Sterne auf den Spieltagen davor.`;
   if (proLocked(sel) && !starUnlocked(sel)) note.textContent += ' ' + _t('Dazu brauchst du {n} Sterne.', { n: s.need });
   const sug = suggestedRun(sel);
   const rows = s.matches.map((m) => {
@@ -681,10 +700,19 @@ $('#stage-tabs').addEventListener('click', (e) => {
 });
 $('#md-list').addEventListener('click', (e) => {
   const b = e.target.closest('.md'); if (!b || b.disabled) return;
-  if (b.dataset.h) startRun({ mode: 'highlight', st: S.uiStage });
-  else startRun({ mode: 'match', st: S.uiStage, m: +b.dataset.m });
+  if (b.dataset.h) mitRun({ mode: 'highlight', st: S.uiStage });
+  else anpfiff({ mode: 'match', st: S.uiStage, m: +b.dataset.m });
 });
-$('#btn-start').addEventListener('click', () => { const r = suggestedRun(S.uiStage); if (r) startRun(r); else if (proLocked(S.uiStage)) openPaywall(); });
+$('#btn-start').addEventListener('click', () => { const r = suggestedRun(S.uiStage); if (r) anpfiff(r); else if (proLocked(S.uiStage)) openPaywall(); });
+/* Vor dem allerersten Match: auf Wunsch erst üben */
+let erstRun = null;
+function anpfiff(r) {
+  if (r.mode !== 'match' || S.practiced || stats.games > 0 || !MATCH.fits(r.st)) { mitRun(r); return; }
+  erstRun = r; $('#erst').hidden = false; $('#erst-ja').focus({ preventScroll: true });
+}
+$('#erst-ja').addEventListener('click', () => { $('#erst').hidden = true; mitHinweis(playPractice); });
+$('#erst-nein').addEventListener('click', () => { $('#erst').hidden = true; S.practiced = true; persist(); if (erstRun) mitRun(erstRun); });
+$('#btn-ueben').addEventListener('click', () => mitHinweis(playPractice));
 $('#stage-pro').addEventListener('click', openPaywall);
 $('#btn-free').addEventListener('click', () => startRun({ mode: 'free', st: stageUnlocked(S.uiStage) ? S.uiStage : 0 }));
 $('#btn-shop').addEventListener('click', openShop);
@@ -846,7 +874,7 @@ function renderSettingsExtra() {
 function openSettings() {
   renderSettingsSound(); renderSettingsExtra(); $('#set-player').textContent = _t('{n} spielt gerade. {a} von {b} Plätzen belegt.', { n: player.name, a: PROF.ids.length, b: PROF_MAX }); $('#set-parent-box').hidden = true; $('#set-parent').hidden = false; setMsg('');
   $('#set-code-out').hidden = true; $('#set-copy').hidden = true; $('#set-code-in').value = '';
-  $('#set-reset-confirm').hidden = true; $('#set-reset').hidden = false;
+  $('#set-reset-confirm').hidden = true; $('#set-reset').hidden = false; importReset();
   ui.settings.hidden = false; $('#set-close').focus({ preventScroll: true });
 }
 function closeSettings() { ui.settings.hidden = true; }
@@ -889,7 +917,16 @@ $('#set-copy').addEventListener('click', () => {
 $('#set-import').addEventListener('click', () => {
   const r = importCode($('#set-code-in').value);
   if (r.err) { setMsg(r.err, 'err'); return; }
-  applySave(r.save); afterLoad();
+  /* erst zeigen, was ersetzt wird, dann fragen */
+  importSave = r.save; setMsg(''); const st = Object.values(r.save.career).reduce((a, n) => a + n, 0);
+  $('#set-import-text').textContent = _t('{a} hat {c} Münzen und {s} Sterne. Dieser Stand wird durch den Code ersetzt: {b} mit {d} Münzen und {t} Sternen.', { a: player.name, c: fmt(S.coins), s: totalStars(), b: r.save.player.name, d: fmt(r.save.coins), t: st });
+  $('#set-import').hidden = true; $('#set-import-confirm').hidden = false; $('#set-import-no').focus({ preventScroll: true });
+});
+let importSave = null;
+function importReset() { importSave = null; $('#set-import').hidden = false; $('#set-import-confirm').hidden = true; }
+$('#set-import-no').addEventListener('click', importReset);
+$('#set-import-yes').addEventListener('click', () => {
+  if (!importSave) return; importSave.settings = Object.assign({}, S.settings); importSave.full = S.full; applySave(importSave); importReset(); afterLoad(); renderSettingsExtra(); renderSettingsSound();
   $('#set-code-in').value = '';
   setMsg(`Spielstand geladen: ${fmt(S.coins)} Münzen, ${totalStars()} Sterne.`, 'ok');
 });

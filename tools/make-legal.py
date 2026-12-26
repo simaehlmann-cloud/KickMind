@@ -13,8 +13,8 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 HEAD = open(os.path.join(HERE, "legal_head.txt"), encoding="utf-8").read()
-STAND_DE = "Stand: November 2026"
-STAND_EN = "Last updated: November 2026"
+STAND_DE = "Stand: Dezember 2026"
+STAND_EN = "Last updated: December 2026"
 MAIL = "smaehlmann.appdev@gmail.com"
 # Zurück: in der App und im Prototyp zur vorigen Seite, sonst zur Startseite
 BACK = 'href="index.html" onclick="if (history.length > 1) { history.back(); return false; }"'
@@ -47,12 +47,15 @@ PAGES["datenschutz.html"] = ("de", "Datenschutz", f"""
   <p>Ausschließlich im lokalen Speicher der App auf Ihrem Gerät liegen:</p>
   <ul>
     <li>der Spielername und die Rückennummer, die Sie wählen (ein Spitzname genügt), sowie das Aussehen der Spielfigur</li>
-    <li>Spielstand und Statistik: Münzen, Sterne, Rekorde, Trophäen, gekaufte Sachen aus der Kabine und geschaffte Tages-Challenges</li>
+    <li>Spielstand und Statistik: Münzen, Sterne, Rekorde, Trophäen, gekaufte Sachen aus der Kabine, geschaffte Tages-Challenges, Sammelalbum sowie Ergebnisse aus Liga, Familien-Duell und Jonglieren</li>
+    <li>das Kopf-Profil: die Stufen in sechs Fähigkeiten, ihr Verlauf der letzten Tage, die durchschnittliche Reaktionszeit und die Spielzeit pro Tag. Daraus entstehen der Wochenrückblick und der Pausen-Hinweis im Elternbereich</li>
+    <li>diese Angaben für jeden Spieler getrennt, wenn Sie auf einem Gerät mehrere Spieler anlegen (bis zu sechs)</li>
     <li>ob die Vollversion gekauft wurde</li>
-    <li>Einstellungen zu Ton, Sprache und ob Kaufknöpfe im Elternbereich ausgeblendet sind</li>
+    <li>Einstellungen, etwa zu Ton, Musik, Sprache, Pausen-Hinweis und ob Kaufknöpfe ausgeblendet sind</li>
   </ul>
-  <p>Diese Daten werden nicht übertragen und sind für den Anbieter nicht einsehbar. Sie lassen sich in der App unter „Einstellungen → Neu anfangen“ löschen; beim Entfernen der App wird alles gelöscht.</p>
-  <p>Unter „Spielstand sichern“ zeigt die App auf Wunsch einen Code mit diesen Daten an. Der Code wird nicht gesendet. Sie können ihn selbst kopieren und auf einem anderen Gerät einfügen; wohin Sie ihn kopieren, entscheiden Sie.</p>
+  <p>Die App überträgt diese Daten nicht, und sie sind für den Anbieter nicht einsehbar. Damit der Spielstand nicht verloren geht, wenn das System Speicher freigibt, legt die App im eigenen App-Speicher eine zweite Kopie ab. Sie können den Fortschritt eines Spielers in der App unter „Einstellungen → Neu anfangen“ löschen und weitere Spieler unter „Spieler wechseln“ entfernen. Beim Entfernen der App löscht das Betriebssystem die Daten auf dem Gerät.</p>
+  <p>Haben Sie auf Ihrem Gerät eine Sicherung eingeschaltet (auf einem Computer oder im Onlinespeicher Ihres Kontos), kann das Betriebssystem die App-Daten darin aufnehmen und nach einer Neuinstallation wiederherstellen. Diese Sicherung steuern Sie in den Einstellungen des Geräts; der Anbieter hat darauf keinen Zugriff.</p>
+  <p>Unter „Spielstand sichern“ zeigt die App auf Wunsch einen Code mit diesen Daten an. Der Code wird nicht gesendet. Sie können ihn selbst kopieren und auf einem anderen Gerät einfügen; wohin Sie ihn kopieren, entscheiden Sie. Der Code im Familien-Duell besteht aus fünf Zeichen und enthält nur die Szenen, die Schwierigkeit und die erreichten Punkte, keinen Namen.</p>
 
   <h2>4. Verbindungen ins Internet</h2>
   <p>Die App baut von sich aus keine Netzwerkverbindungen auf, mit Ausnahme der Verbindung zum App-Vertrieb, die das Betriebssystem für Kauf und Wiederherstellung der Vollversion herstellt (siehe Abschnitt 5). Sie lädt keine Schriftarten, Bibliotheken oder Inhalte von fremden Servern.</p>
@@ -99,12 +102,15 @@ PAGES["datenschutz-en.html"] = ("en", "Privacy", f"""
   <p>The following is stored exclusively in the app’s local storage on your device:</p>
   <ul>
     <li>the player name and shirt number you choose (a nickname is enough) and the look of the player figure</li>
-    <li>progress and statistics: coins, stars, records, trophies, items from the locker room and completed Daily Challenges</li>
+    <li>progress and statistics: coins, stars, records, trophies, items from the locker room, completed Daily Challenges, the sticker album and results from the league, Family Duel and juggling</li>
+    <li>the brain profile: levels in six skills, how they changed over recent days, average reaction time and playing time per day. The weekly review and the break reminder in the parent area are based on this</li>
+    <li>the same information for each player separately if you create several players on one device (up to six)</li>
     <li>whether the full version has been bought</li>
-    <li>settings for sound, language and whether purchase buttons are hidden in the parent area</li>
+    <li>settings such as sound, music, language, break reminder and whether purchase buttons are hidden</li>
   </ul>
-  <p>This data is never transmitted and cannot be seen by the provider. You can delete it in the app under “Settings → Start over”; removing the app deletes everything.</p>
-  <p>Under “Back up progress” the app can show a code containing this data. The code is not sent anywhere. You can copy it yourself and paste it on another device; you decide where to copy it.</p>
+  <p>The app does not transmit this data and the provider cannot see it. So that progress is not lost when the system frees up storage, the app keeps a second copy in its own app storage. You can delete a player’s progress in the app under “Settings → Start over” and remove further players under “Switch player”. When you remove the app, the operating system deletes the data on the device.</p>
+  <p>If you have switched on a backup on your device (to a computer or to the online storage of your account), the operating system may include the app’s data in it and restore it after reinstalling. You control this backup in your device settings; the provider has no access to it.</p>
+  <p>Under “Back up progress” the app can show a code containing this data. The code is not sent anywhere. You can copy it yourself and paste it on another device; you decide where to copy it. The Family Duel code has five characters and contains only the scenes, the difficulty and the points scored, no name.</p>
 
   <h2>4. Internet connections</h2>
   <p>The app does not open any network connections on its own, except the connection to the app distribution service that the operating system opens to buy or restore the full version (see section 5). It does not load fonts, libraries or content from third-party servers.</p>

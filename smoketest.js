@@ -37,7 +37,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     if (opts.app) await ctx.addInitScript(() => { window.cordova = { platformId: "android" }; }); // App-Hülle ohne Store
     const page = await ctx.newPage(); watch(page);
     await page.goto(APP);
-    await page.evaluate(save => { localStorage.clear(); if (save) localStorage.setItem("kickmind.save", JSON.stringify(save)); }, opts.save || null);
+    await page.evaluate(save => { localStorage.clear(); if (save) localStorage.setItem("kickmind.save", JSON.stringify(save)); }, opts.save ? { practiced: true, ...opts.save } : null);
     await page.goto(APP); await page.waitForTimeout(600);
     return { ctx, page };
   };
@@ -48,6 +48,8 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
   const vis = (page, sel) => page.evaluate(s => { const e = document.querySelector(s); return !!e && !e.hidden && e.getClientRects().length > 0; }, sel);
   const sub = (page, name) => page.evaluate(n => { if (n) openPanel(n); else closePanel(); }, name);
   const txt = (page, sel) => page.evaluate(s => (document.querySelector(s) || {}).textContent || "", sel);
+  /* Der Aufbau der 3D-Bühne dauert hier ohne Grafikkarte länger: warten, bis die Rivalen-Karte da ist */
+  const rivalCard = page => page.waitForFunction(() => MATCH.active() && MATCH.ready() && !document.querySelector("#m-rival").hidden && document.querySelector("#load").hidden, null, { timeout: 30000 }).catch(() => {});
   /* Ganzen Spieltag über die Spiel-Schnittstelle gewinnen (jede Runde: Treffer, dann geschafft) */
   const winRun = page => page.evaluate(async () => {
     for (let r = 0; r < 12 && G.mode === "match" && (G.state === "intro" || G.state === "play"); r++) {
@@ -223,7 +225,9 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     await noOverflow(page, "Startseite");
     /* Am Bolzplatz beginnt der erste Anpfiff mit dem Match in 3D (eigener Block weiter unten);
        ab hier der Spieltag mit Mini-Spielen, wie ohne 3D und in den anderen Kulissen */
-    await page.click("#btn-start"); await page.waitForTimeout(300);
+    await page.click("#btn-start");
+    ok(await vis(page, "#erst") && !(await vis(page, "#screen-match")), "Vor dem allerersten Match: Angebot, erst zu üben");
+    await page.click("#erst-nein"); await rivalCard(page);
     ok(await vis(page, "#m-rival") && /Toni Turbo/.test(await txt(page, "#m-r-name")) && !(await vis(page, "#coach")), "Erster Anpfiff öffnet das Match gegen Toni Turbo");
     await page.click("#m-back"); await page.waitForTimeout(200);
     ok(await vis(page, "#screen-start") && await page.evaluate(() => !MATCH.active() && !S.career.s0m0), "Zurück von der Rivalen-Karte: Startseite, nichts gewertet");
@@ -633,6 +637,9 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     await page.click("#set-reset"); await page.click("#set-reset-yes");
     ok(await page.evaluate(() => S.coins === 0), "Neu anfangen löscht den Stand");
     await page.fill("#set-code-in", code); await page.click("#set-import");
+    ok(await vis(page, "#set-import-confirm") && /777/.test(await txt(page, "#set-import-text")) && await page.evaluate(() => S.coins === 0), "Code laden fragt erst nach und zeigt beide Stände");
+    await page.evaluate(() => { S.settings.sound = false; S.settings.pauseMin = 30; S.settings.noBuy = true; }); await page.click("#set-import-yes");
+    ok(await page.evaluate(() => !S.settings.sound && S.settings.pauseMin === 30 && S.settings.noBuy), "Code laden lässt die Einstellungen des Geräts in Ruhe");
     ok(await page.evaluate(() => S.coins === 777), "Code stellt den Stand wieder her");
     await page.fill("#set-code-in", "KM1-kaputt"); await page.click("#set-import");
     ok(/Code/.test(await txt(page, "#set-msg")) && await page.evaluate(() => S.coins === 777), "Kaputter Code ändert nichts");
@@ -644,6 +651,96 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     await ctx.close();
   }
 
+  /* ---------- Übungsmatch, Highlights in 3D, Tricks ---------- */
+  /* Spielt das laufende Match zu Ende; Highlights zielen auf ein Loch oder die Latte */
+  const BOT = () => {
+    window.requestAnimationFrame = () => 0;
+    window.bot = () => {
+      MATCH.kickoff(); const M = MATCH, g = M.G, seen = {}; let n = 0;
+      while (M.active() && n++ < 40000) {
+        if (g.info) $("#m-i-go").click();
+        seen[g.phase] = 1;
+        if (g.phase === "scan") g.look = Math.sin(g.t * 1.6) * 0.6;
+        if (g.phase === "pass" && g.t > 0.3 && !M.blocker(g.lead[g.freeMate])) M.doPass(g.freeMate);
+        if (g.phase === "takt" && g.hop > 0 && g.tapped == null && g.hopT >= M.lv.beat) g.tapped = 0;
+        if (g.phase === "laufen" && g.step < g.path.length && g.t > 0.4 + g.step * 0.5) { const q = M.spots[g.path[g.step]], p = M.B.toScreen(q[0], 0, q[1]); M.tapSpot(p.x, p.y); }
+        if (g.phase === "run" && g.t > 0.3) { const x = [-2.7, 2.7].find((v) => M.judge(v, 0.8) === "goal"); if (x) M.doShot(x, 0.8); }
+        if (g.phase === "dribbel") { const f = g.drib.foes[g.drib.next]; if (f && f.st === 1 && !f.fake && f.t > 0.1 && f.now === f.side && !f.done) { f.done = true; M.doDodge(-f.side); } }
+        if (g.phase === "slalom") { const q = g.slal.list[g.slal.next]; if (q) g.slal.x = q.x; }
+        if (g.phase === "frei" && g.t > 0.4) {
+          if (g.kind === "W") M.doShot(-1.45, 0.62); else if (g.kind === "L") M.doShot(0.3, 2.35);
+          else { let hit = null; for (const x of [-2.7, 2.7, -2.2, 2.2, 0]) for (const y of [0.6, 1.3, 1.9]) for (const c of [0, -2, 2, -2.6, 2.6]) if (!hit && M.judge(x, y, c) === "goal") hit = [x, y, c]; if (hit) M.doShot(...hit); }
+        }
+        if (g.phase === "kontra" && g.own.ft >= 0 && !g.own.dive) M.doDive(-g.own.side * 60, 0);
+        if (g.phase === "replay") g.rt += 1;
+        M.step(1 / 60);
+      }
+      return { fertig: n < 40000, seen: Object.keys(seen), hl: g.hlN, tricks: g.tricks, home: g.home };
+    };
+  };
+  if (dran()) {
+    const career = {}; for (let st = 0; st < 5; st++) for (let m = 0; m < 8; m++) career[`s${st}m${m}`] = 3;
+    const { ctx, page } = await open({ save: { tutorialDone: true, career, settings: { pauseMin: 0, webFull: true } } });
+    await page.waitForFunction(() => KM_MODELS.ready); await page.evaluate(BOT);
+    for (let st = 0; st < 5; st++) {
+      const r = await page.evaluate((st) => { startRun({ mode: "highlight", st }); if (!MATCH.active()) return null; const r = bot(); return { ...r, stars: S.career[HIGHLIGHTS[st].id] || 0, over: G.state }; }, st);
+      ok(r && r.fertig && r.hl >= 3 && r.stars >= 1 && r.over === "won", `Highlight ${st + 1} in 3D: bis zum Ende gespielt, Sterne gezählt ` + JSON.stringify(r));
+    }
+    const lose = await page.evaluate(() => { startRun({ mode: "highlight", st: 0 }); MATCH.kickoff(); const g = MATCH.G; let n = 0; while (MATCH.active() && n++ < 40000) { if (g.info) $("#m-i-go").click(); MATCH.step(1 / 60); } return [g.hlN, G.state, S.career[HIGHLIGHTS[0].id] >= 1].join(); });
+    ok(lose === "0,over,true", "Highlight verloren: kein Punkt, frühere Sterne bleiben (" + lose + ")");
+    ok(await page.evaluate(() => { MATCH.on = false; startRun({ mode: "highlight", st: 0 }); const r = !MATCH.active() && G.mode === "highlight"; MATCH.on = true; showScreen("start"); return r; }), "Highlight ohne 3D: die einfache Fassung springt ein");
+    await ctx.close();
+  }
+  if (dran()) {
+    const { ctx, page } = await open({ save: { tutorialDone: true, settings: { pauseMin: 0 } } });
+    await page.waitForFunction(() => KM_MODELS.ready); await page.evaluate(BOT);
+    const ue = await page.evaluate(() => { const c = S.coins; playPractice(); const r = bot(); return { ...r, fin: !$("#fin").hidden, coins: S.coins - c, games: S.stats.games, stars: totalStars(), pr: S.practiced }; });
+    ok(ue.fertig && ue.fin && ue.coins === 0 && ue.games === 0 && ue.stars === 0 && ue.pr && ["pass", "takt", "laufen", "frei", "kontra", "dribbel"].every((p) => ue.seen.includes(p)), "Übungsmatch: alle Szenen, nichts gewertet " + JSON.stringify(ue));
+    ok(ue.tricks >= 1, "Dreimal Perfekt im Doppelpass: der gewählte Trick ist zu sehen");
+    const ruhe = await page.evaluate(() => { $("#fin").hidden = true; playPractice(); MATCH.kickoff(); const g = MATCH.G; g.plan[1] = "A"; MATCH.scene(1); if (g.info) $("#m-i-go").click(); let n = 0; while (g.phase !== "pass" && n++ < 3000) MATCH.step(1 / 60); for (let i = 0; i < 7200; i++) MATCH.step(1 / 60); const r = [g.phase, MATCH.us[3].pos.z > 15]; $("#m-quit").click(); return r.join(); });
+    ok(ruhe === "pass,true", "Übungsmatch wartet auch zwei Minuten lang auf den Pass, ohne wegzulaufen (" + ruhe + ")");
+    ok(await page.evaluate(() => ["around", "rainbow", "neck", "spin"].every((k) => { const T = SHOP.find((i) => i.kind === k); S.owned.push(T.id); S.equip.trick = T.id; startRun({ mode: "match", st: 0, m: 0 }); MATCH.kickoff(); const g = MATCH.G; g.plan[1] = "D"; MATCH.scene(1); g.info = false; g.hero = MATCH.us[3]; MATCH.startTrick(); let n = 0, good = true; while (g.phase === "trick" && n++ < 400) { MATCH.step(1 / 60); const b = MATCH.B.ball.position; good = good && [b.x, b.y, b.z].every(Number.isFinite) && b.y > 0; } $("#m-quit").click(); return good && n > 20 && n < 400; })), "Alle vier Trickarten laufen im Match");
+    /* Nichts hängt am vorigen Match; im Duell ist jede Szene unabhängig von der vorigen */
+    ok(await page.evaluate(() => { $("#over").hidden = true; startRun({ mode: "match", st: 0, m: 0 }); MATCH.kickoff(); Object.assign(MATCH.G, { lastFree: 2, swap: true }); $("#m-quit").click(); startRun({ mode: "match", st: 0, m: 0 }); const g = MATCH.G; const r = g.lastFree === -1 && !g.swap; $("#m-back").click(); return r; }), "Neues Match beginnt ohne Reste des vorigen");
+    await ctx.close();
+  }
+
+  /* ---------- Kauf wartet auf Freigabe, Abbruch, beschädigter Stand, Jonglieren mit Pause ---------- */
+  if (dran()) {
+    const { ctx, page } = await open({ save: { tutorialDone: true, settings: { pauseMin: 0 } } });
+    const kauf = await page.evaluate(async () => {
+      const cb = {}, w = { productUpdated(f) { cb.pu = f; return w; }, approved() { return w; }, verified() { return w; }, finished(f) { cb.fin = f; return w; }, pending(f) { cb.pend = f; return w; } }; let onErr, antwort;
+      window.cordova = { platformId: "ios" };
+      window.CdvPurchase = { Platform: { APPLE_APPSTORE: "a", GOOGLE_PLAY: "g" }, ProductType: { NON_CONSUMABLE: "n" }, ErrorCode: { PAYMENT_CANCELLED: 6777006 }, store: { register() {}, when: () => w, error(f) { onErr = f; }, initialize: async () => {}, owned: () => false, get: () => ({ getOffer: () => ({ order: async () => antwort() }) }) } };
+      const warte = () => new Promise((r) => setTimeout(r, 40)); initIap(); await warte(); const o = {};
+      antwort = () => undefined; openPaywall(); buyFull(); await warte(); o.laeuft = iap.busy; cb.pend({ products: [{ id: PRODUCT_ID }] }); o.wartet = !iap.busy && iap.pending && !$("#pw-buy").disabled && $("#pw-msg").textContent.length > 10; closePaywall();
+      antwort = () => { const e = { isError: true, code: 6777006, message: "The user cancelled the order." }; onErr(e); return e; }; openPaywall(); buyFull(); await warte(); o.abbruch = !iap.busy && !iap.error;
+      antwort = () => { const e = { isError: true, code: 1, message: "Something broke" }; onErr(e); return e; }; buyFull(); await warte(); o.fehler = !/Something/.test($("#paywall").textContent) && iap.error.length > 5; closePaywall();
+      cb.fin({ products: [{ id: PRODUCT_ID }] }); o.voll = S.full; return o;
+    });
+    ok(Object.values(kauf).every(Boolean), "Kauf: wartet auf Freigabe ohne zu sperren, Abbruch ist kein Fehler, Meldungen auf Deutsch " + JSON.stringify(kauf));
+    const q = await ctx.newPage(); watch(q); await q.addInitScript(() => { localStorage.setItem("kickmind.save", '{"v":1,"coins":99'); }); await q.goto(APP); await q.waitForTimeout(400);
+    ok(await q.evaluate(() => HAD_SAVE === false), "Beschädigter Stand gilt als fehlend, damit die zweite Kopie zurückgeholt wird"); await q.close();
+    await page.evaluate(() => { delete window.cordova; window.requestAnimationFrame = () => 0; });
+    const jo = await page.evaluate(() => {
+      JONG.open(); JONG.step(0.016); JONG.stage.three.renderer.render = () => {}; JONG.start(); const J = JONG.J, r = {};
+      goBack(); r.pause = J.paused && !$("#j-sheet").hidden; const y = JONG.M.p.y; for (let i = 0; i < 60; i++) JONG.step(1 / 60); r.still = JONG.M.p.y === y; goBack(); r.weiter = !J.paused && J.state === "spiel";
+      J.n = 12; J.state = "fällt"; const b = S.jong.best; JONG.close(); r.zaehlt = S.jong.best === Math.max(b, 12) && !JONG.active(); return r;
+    });
+    ok(Object.values(jo).every(Boolean), "Jonglieren: Pause hält den Ball an, Verlassen im falschen Moment verliert den Rekord nicht " + JSON.stringify(jo));
+    await ctx.close();
+  }
+  /* „Fertig“ ist in jedem langen Fenster sofort sichtbar, Tippflächen sind groß genug */
+  if (dran()) for (const [w, h] of [[320, 568], [390, 844], [844, 390]]) {
+    const { ctx, page } = await open({ viewport: { width: w, height: h }, save: { tutorialDone: true } });
+    for (const [auf, box, zu] of [["openSettings()", "#settings", "#set-close"], ["$('#btn-album').click()", "#album", "#alb-close"], ["$('#btn-trophies').click()", "#trophies", "#tro-close"]]) {
+      await page.evaluate(auf); await page.waitForTimeout(250);
+      const r = await page.evaluate(([box, zu]) => { const b = document.querySelector(zu), q = b.getBoundingClientRect(), e = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); const klein = [...document.querySelectorAll(box + " button, " + box + " input, " + box + " select")].filter((x) => { const k = x.getBoundingClientRect(); return k.width && (k.height < 43.5); }).map((x) => x.id || x.className || x.textContent.trim()); return { da: q.top >= 0 && q.bottom <= innerHeight + 1 && (e === b || b.contains(e)), klein }; }, [box, zu]);
+      ok(r.da && !r.klein.length, `${w}×${h} ${box}: „Fertig“ sofort sichtbar, alles gut tippbar ${r.klein.join(",")}`); await page.click(zu);
+    }
+    await ctx.close();
+  }
+
   /* ---------- Englisch und kleine Displays ---------- */
   for (const [w, h, loc] of [[360, 740, "en-GB"], [320, 568, "de-DE"], [768, 1024, "en-US"]]) {
     const { ctx, page } = await open({ viewport: { width: w, height: h }, locale: loc, save: { tutorialDone: true } });
@@ -652,7 +749,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     if (en) ok((await txt(page, "#btn-start")).includes("Kick-off") && (await txt(page, "#t-daily")).includes("Daily"), "Englische Startseite");
     await noOverflow(page, `${w}px Startseite`);
     await page.screenshot({ path: `${SHOTS}/06-start-${w}.png` });
-    await page.click("#btn-start"); await page.waitForTimeout(400);
+    await page.click("#btn-start"); await rivalCard(page);
     const card = await page.evaluate(() => { const b = $("#m-back").getBoundingClientRect(), t = $("#m-r-day").getBoundingClientRect(); return t.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth; });
     ok(card, `${w}px: Rivalen-Karte passt auf den Bildschirm`);
     if (en) { const t = await txt(page, "#m-rival"); ok(/Concrete Kickers/.test(t) && !/[äöüß„]/.test(t), "Englisch: Rivalen-Karte übersetzt"); }

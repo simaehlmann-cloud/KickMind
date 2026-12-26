@@ -125,15 +125,16 @@ $('#gate-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') gateCh
 $('#gate-no').addEventListener('click', () => { $('#gate').hidden = true; gateDone = null; });
 
 /* ================= Vollversion ================= */
+const PREIS = '0,99 €'; // nur im Browser-Prototyp, in der App kommt der Preis aus dem Store
 function renderPaywall() {
   const full = isFull(), app = inApp(), canAct = app && iap.ready && !iap.busy;
   $('#pw-state').hidden = !S.full; 
   $('#pw-buy').hidden = S.full || S.settings.noBuy; $('#pw-restore').hidden = S.full || S.settings.noBuy;
   $('#pw-buy').disabled = !canAct; $('#pw-restore').disabled = !canAct;
-  $('#pw-buy').textContent = !app ? _t('Kaufen für {p}', { p: '0,99 €' }) : iap.price ? _t('Kaufen für {p}', { p: iap.price }) : _t('Preis wird geladen …');
-  $('#pw-msg').textContent = iap.error || (S.settings.noBuy && !S.full ? _t('Käufe sind im Elternbereich ausgeschaltet.') : !app && !S.full ? (full ? _t('Browser-Prototyp: Die Vollversion ist zum Testen eingeschaltet (Einstellungen).') : _t('Kaufen geht nur in der App.')) : '');
+  $('#pw-buy').textContent = !app ? _t('Kaufen für {p}', { p: PREIS }) : iap.price ? _t('Kaufen für {p}', { p: iap.price }) : _t('Preis wird geladen …');
+  $('#pw-msg').textContent = iap.error || (iap.pending && !S.full ? _t('Der Kauf wartet noch auf eine Freigabe, zum Beispiel durch deine Eltern. Danach öffnet sich die Vollversion von selbst.') : S.settings.noBuy && !S.full ? _t('Käufe sind im Elternbereich ausgeschaltet.') : !app && !S.full ? (full ? _t('Browser-Prototyp: Die Vollversion ist zum Testen eingeschaltet (Einstellungen).') : _t('Kaufen geht nur in der App.')) : '');
 }
-function openPaywall() { iap.error = ''; iap.onChange = renderPaywall; renderPaywall(); $('#paywall').hidden = false; $('#pw-close').focus({ preventScroll: true }); }
+function openPaywall() { iap.error = ''; iap.busy = false; iap.onChange = renderPaywall; renderPaywall(); $('#paywall').hidden = false; $('#pw-close').focus({ preventScroll: true }); }
 function closePaywall() { $('#paywall').hidden = true; iap.onChange = null; if (!ui.start.hidden) renderStart(); }
 $('#pw-close').addEventListener('click', closePaywall);
 $('#pw-buy').addEventListener('click', () => parentGate(buyFull));

@@ -38,7 +38,7 @@ const safe = {
     if (!window.cordova || !window.NativeStorage) return;
     const go = () => { this.on = true; this.write(); };
     if (HAD_SAVE) { go(); return; }
-    /* Leerer Speicher: erste Installation oder vom System geleert */
+    /* Leerer oder unlesbarer Speicher: erste Installation, vom System geleert oder beschädigt */
     window.NativeStorage.getString(SAFE_KEY, (txt) => {
       const keys = this.unpack(txt);
       if (!keys) { go(); return; }

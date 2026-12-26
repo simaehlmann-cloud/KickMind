@@ -81,7 +81,7 @@ function renderBuybar() {
   const btn = $('#btn-buy');
   $('#buy-name').textContent = it.name;
   const tier = $('#buy-tier'); tier.textContent = TIERS[it.tier]; tier.className = 'tier ' + it.tier;
-  $('#buy-desc').textContent = _t(it.desc) + (it.cat === 'trick' ? ' ' + _t('Kommt nach 5-mal „Perfekt“ in Folge und bringt 10 Münzen.') : it.cat === 'cheer' ? ' ' + _t('Nach gewonnenem Spieltag, Highlight oder Rekord.') : '');
+  $('#buy-desc').textContent = _t(it.desc) + (it.cat === 'trick' ? ' ' + _t('Im Match nach dreimal „Perfekt“ im Doppelpass, in Mini-Spielen nach fünfmal in Folge.') : it.cat === 'cheer' ? ' ' + _t('Nach gewonnenem Spieltag, Highlight oder Rekord.') : '');
   const own = S.owned.includes(it.id), on = S.equip[it.cat] === it.id;
   btn.classList.remove('confirm');
   if (on) { btn.textContent = 'Angelegt'; btn.disabled = true; }

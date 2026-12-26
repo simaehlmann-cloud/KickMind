@@ -14,36 +14,44 @@ const HAARE = (() => {
   const slerp = (a, b, t) => { const w = Math.acos(clamp(a.dot(b), -1, 1)), s = Math.sin(w); return s < 1e-4 ? a.clone() : a.clone().multiplyScalar(Math.sin((1 - t) * w) / s).addScaledVector(b, Math.sin(t * w) / s); };
   const tangent = (d, v) => d.addScaledVector(v, -d.dot(v)).normalize();
   const cells = fib(520);
-  let afroShape = null;
+  const afroShapes = {};
 
   /* Sammelt Dreiecke mit Farbe */
   class Mesh3 {
-    constructor(col, rnd) { this.p = []; this.n = []; this.c = []; this.col = new THREE.Color(col); this.rnd = rnd; }
-    vert(p, n, c) { this.p.push(p.x, p.y, p.z); this.n.push(n.x, n.y, n.z); this.c.push(c.r, c.g, c.b); }
+    constructor(col, rnd) { this.p = []; this.n = []; this.c = []; this.i = []; this.col = new THREE.Color(col); this.rnd = rnd; }
+    /* Ecke anlegen, liefert ihre Nummer */
+    push(p, n, c) { this.p.push(p.x, p.y, p.z); this.n.push(n.x, n.y, n.z); this.c.push(c.r, c.g, c.b); return this.p.length / 3 - 1; }
+    vert(p, n, c) { this.i.push(this.push(p, n, c)); }
     /* Strähne entlang der Punkte. w, th: halbe Breite und Dicke an der dicksten Stelle; opt.out: Richtung „nach außen“ je Punkt */
     lock(pts, w, th, opt) {
-      const o = opt || {}, m = pts.length - 1, K = o.sides || 5, tone = (o.tone || 1) * (0.86 + this.rnd() * 0.26), root = o.root == null ? 0.45 : o.root, rings = [], t = V(), b = V();
+      const o = opt || {}, at = [], step = api.low && pts.length > 3 ? 2 : 1; for (let i = 0; i < pts.length - 1; i += step) at.push(i); at.push(pts.length - 1); /* einfache Fassung: halb so viele Ringe, Dreieck statt Fünfeck */
+      if (step > 1) pts = at.map((i) => pts[i]);
+      const m = pts.length - 1, K = api.low ? 3 : o.sides || 5, tone = (o.tone || 1) * (0.86 + this.rnd() * 0.26), root = o.root == null ? 0.45 : o.root, rings = [], t = V(), b = V();
       for (let i = 0; i <= m; i++) {
         const s = i / m, p = pts[i]; t.copy(pts[Math.min(m, i + 1)]).sub(pts[Math.max(0, i - 1)]).normalize();
-        const n = tangent((o.out ? o.out(i, s) : p.clone().normalize()).clone(), t); b.crossVectors(t, n);
+        const n = tangent((o.out ? o.out(at[i], s) : p.clone().normalize()).clone(), t); b.crossVectors(t, n);
         const f = (root + (1 - root) * Math.sin(Math.min(1, s * 2.4) * Math.PI / 2)) * Math.pow(1 - Math.pow(s, o.tip || 2.6), 0.75) + 0.02;
         const lit = tone * (0.6 + 0.42 * Math.min(1, s * 1.7)) * (1 + (o.shine == null ? 0.3 : o.shine) * Math.exp(-Math.pow((n.y - 0.66) / 0.16, 2))) , ring = [];
         for (let k = 0; k < K; k++) {
           const a = k / K * Math.PI * 2 + Math.PI / 2, cx = Math.cos(a), sy = Math.sin(a);
-          ring.push({ p: p.clone().addScaledVector(b, cx * w * f).addScaledVector(n, sy * th * f), n: V().addScaledVector(b, cx * 0.75).addScaledVector(n, sy * 0.8 + 0.45).normalize(), c: this.col.clone().multiplyScalar(lit * (sy < -0.2 ? 0.7 : 1)) });
+          ring.push(this.push(p.clone().addScaledVector(b, cx * w * f).addScaledVector(n, sy * th * f), V().addScaledVector(b, cx * 0.75).addScaledVector(n, sy * 0.8 + 0.45).normalize(), this.col.clone().multiplyScalar(lit * (sy < -0.2 ? 0.7 : 1))));
         }
         rings.push(ring);
       }
-      for (let i = 0; i < m; i++) for (let k = 0; k < K; k++) { const a = rings[i][k], b2 = rings[i][(k + 1) % K], c = rings[i + 1][k], d = rings[i + 1][(k + 1) % K]; for (const q of [a, c, b2, b2, c, d]) this.vert(q.p, q.n, q.c); }
+      for (let i = 0; i < m; i++) for (let k = 0; k < K; k++) { const a = rings[i][k], b2 = rings[i][(k + 1) % K], c = rings[i + 1][k], d = rings[i + 1][(k + 1) % K]; this.i.push(a, c, b2, b2, c, d); }
     }
     /* Kopfhaut: kugelförmige Kappe bis zum Haaransatz; fade: wie weich sie in die Haut übergeht */
     scalp(R, skin, fade, dark, part) {
-      const g = new THREE.SphereGeometry(1, 56, 36).toNonIndexed(), a = g.attributes.position, sk = new THREE.Color(skin), hc = this.col.clone().multiplyScalar(dark), tri = [];
+      const g = api.low ? new THREE.SphereGeometry(1, 30, 20) : new THREE.SphereGeometry(1, 56, 36), a = g.attributes.position, gi = g.index, sk = new THREE.Color(skin), hc = this.col.clone().multiplyScalar(dark), all = [], nr = [];
       const at = (i) => { const v = V().fromBufferAttribute(a, i).normalize(), q = above(v); let k = clamp((q + 0.015) / fade, 0, 1); k = k * k * (3 - 2 * k); if (part && Math.abs(v.x) < 0.045 && v.z > -0.75 && v.y > 0) k *= 0.25; const nz = 0.9 + 0.2 * Math.abs(Math.sin(v.x * 91 + v.y * 57) * Math.cos(v.z * 83 - v.y * 31)); return { v, q, c: sk.clone().lerp(hc.clone().multiplyScalar(nz), k) }; };
-      for (let i = 0; i < a.count; i += 3) { tri[0] = at(i); tri[1] = at(i + 1); tri[2] = at(i + 2); if (Math.max(tri[0].q, tri[1].q, tri[2].q) < -0.03) continue; for (const t of tri) this.vert(t.v.clone().multiplyScalar(R * (1 - 0.02 * clamp(-t.q / 0.06, 0, 1))), t.v, t.c); }
+      for (let i = 0; i < a.count; i++) all.push(at(i));
+      for (let i = 0; i < gi.count; i += 3) {
+        const tri = [gi.getX(i), gi.getX(i + 1), gi.getX(i + 2)]; if (Math.max(...tri.map((k) => all[k].q)) < -0.03) continue;
+        for (const k of tri) { const t = all[k]; if (nr[k] == null) nr[k] = this.push(t.v.clone().multiplyScalar(R * (1 - 0.02 * clamp(-t.q / 0.06, 0, 1))), t.v, t.c); this.i.push(nr[k]); }
+      }
       g.dispose();
     }
-    geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); return g; }
+    geo() { const g = new THREE.BufferGeometry(); g.setIndex(this.i); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); return g; }
   }
 
   /* Strähne, die ab Punkt v einem Strömungsfeld über den Kopf folgt */
@@ -53,7 +61,8 @@ const HAARE = (() => {
     return pts;
   }
 
-  return {
+  const api = {
+    low: false, /* einfache Fassung mit weniger Dreiecken (Mitspieler und Gegner im Match) */
     fib, above,
     build(self, kind, head, F, tieM, r) {
       const T = THREE, out = { top: r * 1.12, sway: [] }, rnd = seeded(17), col = F.hairCol, skin = F.skin, mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.56 });
@@ -91,8 +100,8 @@ const HAARE = (() => {
         }
         case 'afro': {
           M.scalp(r * 1.03, skin, 0.12, 0.6);
-          if (!afroShape) { /* einmal rechnen: runde Wolke aus vielen kleinen Büscheln, Gesicht und Ohren frei */
-            const g = new T.IcosahedronGeometry(1, 17), a = g.attributes.position, S = afroShape = [];
+          const fein = api.low ? 9 : 17; let afroShape = afroShapes[fein]; if (!afroShape) { /* einmal rechnen: runde Wolke aus vielen kleinen Büscheln, Gesicht und Ohren frei */
+            const g = new T.IcosahedronGeometry(1, fein), a = g.attributes.position, S = afroShape = afroShapes[fein] = [];
             for (let i = 0; i < a.count; i++) {
               const v = V().fromBufferAttribute(a, i).normalize(); let best = -1, near = null; for (const c of cells) { const d = c.dot(v); if (d > best) { best = d; near = c; } }
               const e = Math.acos(Math.min(1, best)) / 0.09, m = clamp((above(v) + 0.16) / 0.95, 0, 1), k = Math.sqrt(m) * smooth(0, 0.16, m), bump = Math.max(0, 1 - e * e * 0.62), grain = Math.sin(v.x * 71) * Math.sin(v.y * 67) * Math.sin(v.z * 73);
@@ -160,5 +169,6 @@ const HAARE = (() => {
       put(M, head); return out;
     }
   };
+  return api;
 })();
 ThreeRenderer.prototype.hair = function (kind, head, hm, tieMat, r, F) { hm.dispose(); return HAARE.build(this, kind, head, F, tieMat, r); };

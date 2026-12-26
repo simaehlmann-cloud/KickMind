@@ -37,12 +37,27 @@ const LIGA = (() => {
     if (over) { /* Saisonende: Auf- und Abstieg, neuer Startwert */
       if (L.div === 2 && pos === 1) { L.champ++; extra = COINS.champ; sub = _t('Meister der Topliga! +{n} Münzen', { n: extra + coins }); } else if (pos <= 2 && L.div < 2) { L.div++; L.ups++; extra = COINS.up; sub = _t('Platz {p}: Aufstieg in die {l}! +{n} Münzen', { p: pos, l: _t(DIV[L.div]), n: extra + coins }); } else if (pos > 6 && L.div > 0) { L.div--; sub = _t('Platz {p}: Abstieg in die {l}. Nächste Saison geht es wieder hoch!', { p: pos, l: _t(DIV[L.div]) }); } else sub = _t('Saison beendet auf Platz {p}.', { p: pos }) + (coins ? ' ' + _t('+{n} Münzen', { n: coins }) : '');
       L.res = []; L.seed = 1 + Math.floor(Math.random() * 1e6); }
-    S.coins = Math.min(9999999, S.coins + coins + extra); S.earned += coins + extra; persist(); checkTrophies({ run: {} }); back('mehr'); audio.music(extra || f > a ? 'sieg' : 'aus'); if (extra) audio.cheer(0.3);
+    S.coins = Math.min(9999999, S.coins + coins + extra); S.earned += coins + extra; S.cnt.tricks += r.tricks || 0; persist(); checkTrophies({ run: {} }); back('mehr'); audio.music(extra || f > a ? 'sieg' : 'aus'); if (extra) audio.cheer(0.3);
     fin({ title: _t(over ? 'Saisonende' : f > a ? 'Sieg' : f === a ? 'Unentschieden' : 'Niederlage'), sub, us: player.name, them: r.rival.name.split(' ')[0], cu: look('jersey'), ct: r.kit, score: f + ':' + a, body: rows, go: _t(over ? 'Neue Saison' : 'Nächstes Spiel'), onGo: play });
   }
   const tableRows = () => `<table class="liga-tab"><tbody>${table().map((t, k) => `<tr class="${t.i ? '' : 'me'}"><td>${k + 1}</td><td>${esc(t.i ? _t(teams()[t.i - 1].team) : player.name)}</td><td>${t.f}:${t.a}</td><td>${t.p}</td></tr>`).join('')}</tbody></table>`;
   return { render, play, table, place, pairs, foe, done, DIV, teams };
 })();
+
+/* Der Aufbau der 3D-Bühne braucht auf dem Handy einen Moment: erst den Hinweis zeichnen, dann bauen */
+function mitHinweis(fn) {
+  if (MATCH.ready() || !MATCH.fits(0)) { fn(); return; }
+  const box = $('#load'); if (!box.hidden) return; box.hidden = false; const ende = () => { box.hidden = true; };
+  setTimeout(() => { try { fn(); } finally { setTimeout(ende, 60); } }, 50); // 50 ms reichen für ein Bild
+}
+/* Übungsmatch: jede Szene einmal in Ruhe, ohne Uhr und ohne Wertung */
+function playPractice() {
+  S.practiced = true; persist(); if (!MATCH.fits(0)) { toast(_t('Das Übungsmatch braucht die 3D-Ansicht.'), 'warn'); return; }
+  openExtra({ st: 0, m: 0, calm: true, tie: true, plan: 'ADETXF', day: _t('Übungsmatch'), head: player.name, sub: _t('Probier alle Szenen in Ruhe aus. Keine Uhr, und was schiefgeht, darfst du wiederholen.'), line: '' }, (r) => {
+    back('karriere'); if (r.quit) return; audio.music('sieg'); const n = r.log.filter((x) => x.ok).length, sug = suggestedRun(S.uiStage);
+    fin({ title: _t('Übung geschafft'), sub: _t(n === r.log.length ? 'Alles geklappt! Du bist bereit für dein Match.' : 'Du kennst jetzt alle Szenen. Üben kannst du jederzeit wieder, in der Karriere ganz unten.'), us: '', them: '', score: n + '/' + r.log.length, body: `<ul class="fin-list">${r.kinds.map((k, i) => `<li><span>${r.log[i].ok ? '✅' : '🔁'}</span><span>${esc(_t(SCENE_NAME[k]))}</span><span></span></li>`).join('')}</ul>`, go: _t('Zum Match'), onGo: sug ? () => startRun(sug) : null });
+  });
+}
 
 /* Match außerhalb der Karriere öffnen: keine Sterne, kein Spieltag */
 function openExtra(o, onDone) { audio.unlock(); endMiniGame(); G.state = 'match'; G.mode = 'extra'; G.m3 = null; G.stickers = []; G.venue = o.st; ui.over.hidden = true; ui.pause.hidden = true; $('#fin').hidden = true; showScreen('match'); MATCH.open(Object.assign({ derby: false, cup: false, onDone: (r) => { audio.crowdStop(); G.state = 'menu'; onDone(r); }, onFail: () => { G.state = 'menu'; back('mehr'); toast(_t('Die 3D-Ansicht ist ausgefallen. Bitte starte die App neu.'), 'warn'); } }, o)); }
@@ -51,11 +66,11 @@ function back(panel) { showScreen('start'); renderStart(); if (panel) openPanel(
 let finGo = null;
 function fin(o) {
   const team = (el, name, col) => { el.textContent = name; el.style.background = col || '#3b3e63'; el.style.color = luminance(col || '#3b3e63') > 0.6 ? '#1b1a2e' : '#ffffff'; };
-  $('#fin-title').textContent = o.title; $('#fin-sub').textContent = o.sub || ''; $('#fin-score').textContent = o.score; team($('#fin-us'), o.us, o.cu); team($('#fin-them'), o.them, o.ct); $('#fin-us').hidden = !o.us; $('#fin-them').hidden = !o.them; $('#fin-body').innerHTML = o.body || ''; $('#fin-go').textContent = o.go; $('#fin-go').hidden = !o.onGo; finGo = o.onGo; $('#fin').hidden = false; $(o.onGo ? '#fin-go' : '#fin-close').focus({ preventScroll: true });
+  $('#fin-title').textContent = o.title; $('#fin-sub').textContent = o.sub || ''; $('#fin-score').textContent = o.score; team($('#fin-us'), o.us, o.cu); team($('#fin-them'), o.them, o.ct); $('#fin-us').parentElement.classList.toggle('solo', !o.us && !o.them); $('#fin-us').hidden = !o.us; $('#fin-them').hidden = !o.them; $('#fin-body').innerHTML = o.body || ''; $('#fin-go').textContent = o.go; $('#fin-go').hidden = !o.onGo; finGo = o.onGo; $('#fin').hidden = false; $(o.onGo ? '#fin-go' : '#fin-close').focus({ preventScroll: true });
 }
-$('#fin-go').addEventListener('click', () => { $('#fin').hidden = true; audio.music('titel'); if (finGo) finGo(); });
+$('#fin-go').addEventListener('click', () => { $('#fin').hidden = true; audio.music('titel'); if (finGo) mitHinweis(finGo); });
 $('#fin-close').addEventListener('click', () => { $('#fin').hidden = true; audio.music('titel'); });
-$('#btn-liga').addEventListener('click', () => LIGA.play());
+$('#btn-liga').addEventListener('click', () => mitHinweis(LIGA.play));
 
 const DUELL = (() => {
   const LV = [['Leicht', [0, 2]], ['Mittel', [1, 5]], ['Schwer', [4, 3]]], ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', KEY = 21; let sel = { b: 'gast', la: 1, lb: 1 }, run = null;
@@ -78,15 +93,16 @@ const DUELL = (() => {
     openExtra({ st, m: 0, rv: RIVALS[seed % RIVALS.length], lv: LV[lvl][1], tie: true, seed, plan: plan(seed), me: figureOfSave(ns), skills: ns.skills, day: _t('Familien-Duell'), head: ns.player.name, sub: _t('Du bist dran! Fünf Szenen, jede gelungene zählt einen Punkt.'), line: '' }, (r) => { if (r.quit) { run = null; back('mehr'); return; } next({ name: ns.player.name, col: figureOfSave(ns).jersey, ok: r.log.map((x) => x.ok), kinds: r.kinds, pts: r.log.filter((x) => x.ok).length }); });
   }
   const rows = (a, b) => `<ul class="fin-list">${a.kinds.map((k, i) => `<li><span>${a.ok[i] ? '✅' : '❌'}</span><span>${esc(_t(SCENE_NAME[k]))}</span><span>${b ? (b.ok[i] ? '✅' : '❌') : ''}</span></li>`).join('')}</ul>`;
+  const needBreak = (fn) => { if (!breakDue() || !$('#break').hidden) return false; openBreak(fn); return true; };
   function start() {
-    const seed = newSeed(); turn('me', seed, sel.la, (a) => { turn(sel.b, seed, sel.lb, (b) => { S.duell.n++; if (a.pts > b.pts) S.duell.w++; persist(); checkTrophies({ run: {} }); back('mehr'); audio.music('sieg');
+    if (needBreak(start)) return; const seed = newSeed(); turn('me', seed, sel.la, (a) => { turn(sel.b, seed, sel.lb, (b) => { S.duell.n++; if (a.pts > b.pts) S.duell.w++; persist(); checkTrophies({ run: {} }); back('mehr'); audio.music('sieg');
       fin({ title: a.pts === b.pts ? _t('Unentschieden') : _t('{n} gewinnt!', { n: a.pts > b.pts ? a.name : b.name }), us: a.name, them: b.name, cu: a.col, ct: b.col, score: a.pts + ':' + b.pts, body: rows(a, b), go: _t('Revanche'), onGo: start }); }); });
   }
-  function make() { const seed = newSeed(), l = sel.la; turn('me', seed, l, (a) => { const code = encode(seed, l, a.pts); back('mehr'); $('#code-msg').textContent = _t('Dein letzter Code: {c}', { c: code }); fin({ title: _t('Dein Code'), sub: _t('Auf dem anderen Handy unter „Annehmen“ eingeben. Dort laufen dieselben fünf Szenen.'), us: a.name, cu: a.col, them: '', score: String(a.pts), body: `<p class="fin-code">${code}</p>` + rows(a), go: '', onGo: null }); }); }
+  function make() { if (needBreak(make)) return; const seed = newSeed(), l = sel.la; turn('me', seed, l, (a) => { const code = encode(seed, l, a.pts); back('mehr'); $('#code-msg').textContent = _t('Dein letzter Code: {c}', { c: code }); fin({ title: _t('Dein Code'), sub: _t('Auf dem anderen Handy unter „Annehmen“ eingeben. Dort laufen dieselben fünf Szenen.'), us: a.name, cu: a.col, them: '', score: String(a.pts), body: `<p class="fin-code">${code}</p>` + rows(a), go: '', onGo: null }); }); }
   function accept() {
-    const d = decode($('#in-code').value); if (!d) { $('#code-msg').textContent = _t('Dieser Code stimmt nicht. Bitte prüfe die fünf Zeichen.'); return; } $('#code-msg').textContent = ''; $('#in-code').value = ''; $('#in-code').blur();
+    const d = decode($('#in-code').value); if (!d) { $('#code-msg').textContent = _t('Dieser Code stimmt nicht. Bitte prüfe die fünf Zeichen.'); return; } if (needBreak(accept)) return; $('#code-msg').textContent = ''; $('#in-code').value = ''; $('#in-code').blur();
     turn('me', d.seed, d.lvl, (a) => { S.duell.n++; if (a.pts > d.pts) S.duell.w++; persist(); checkTrophies({ run: {} }); back('mehr'); audio.music(a.pts >= d.pts ? 'sieg' : 'aus'); fin({ title: _t(a.pts > d.pts ? 'Duell gewonnen!' : a.pts === d.pts ? 'Unentschieden' : 'Duell verloren'), sub: _t('Sag dem anderen Spieler dein Ergebnis: {n} Punkte.', { n: a.pts }), us: a.name, cu: a.col, them: _t('Gegner'), score: a.pts + ':' + d.pts, body: rows(a), go: '', onGo: null }); });
   }
-  $('#btn-duell').addEventListener('click', start); $('#btn-code-new').addEventListener('click', make); $('#btn-code-go').addEventListener('click', accept); $('#in-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') accept(); });
+  $('#btn-duell').addEventListener('click', () => mitHinweis(start)); $('#btn-code-new').addEventListener('click', () => mitHinweis(make)); $('#btn-code-go').addEventListener('click', () => (decode($('#in-code').value) ? mitHinweis(accept) : accept())); $('#in-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') accept(); });
   return { render, start, make, accept, encode, decode, plan, sel };
 })();
