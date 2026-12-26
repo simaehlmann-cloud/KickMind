@@ -21,7 +21,7 @@ function defaultSave() {
     equip: Object.assign({}, DEFAULT_EQUIP),
     career: {},
     liga: { div: 0, seed: 1, res: [], ups: 0, champ: 0 },  // Liga: Klasse, Startwert der Saison, eigene Ergebnisse
-    duell: { n: 0, w: 0 }, jong: { best: 0, tasks: 0 },
+    duell: { n: 0, w: 0, id: 0, fr: [], open: [], done: [] }, jong: { best: 0, tasks: 0 },
     settings: { sound: true, music: true, info: true, stick: true, lang: 'auto', webFull: true, noBuy: false, twoHand: false, pauseMin: 20 },
     tutorialDone: false,
     practiced: false,                             // Übungsmatch gespielt oder abgelehnt
@@ -39,13 +39,14 @@ function defaultSave() {
   };
 }
 
+const cleanName = (t) => String(t == null ? '' : t).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12);
 /* Nimmt beliebige Daten (alt, neu, kaputt, aus einem Code) und gibt einen gültigen Stand zurück */
 function sanitize(raw) {
   const d = defaultSave();
   if (!raw || typeof raw !== 'object') return d;
   const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
   const rp = obj(raw.player), p = d.player;
-  p.name = String(rp.name == null ? p.name : rp.name).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12) || 'Kicker';
+  p.name = cleanName(rp.name == null ? p.name : rp.name) || 'Kicker';
   p.number = toInt(rp.number, 1, 99, 10);
   for (const k of Object.keys(LOOKS)) p[k] = toInt(rp[k], 0, LOOKS[k].colors.length - 1, p[k]);
   p.gender = rp.gender === 'f' ? 'f' : 'm';
@@ -101,7 +102,11 @@ function sanitize(raw) {
   d.train.rest = isDay(rtr.rest) ? rtr.rest : '';
   const rl = obj(raw.liga), rdu = obj(raw.duell), rj = obj(raw.jong);
   d.liga = { div: toInt(rl.div, 0, 2, 0), seed: toInt(rl.seed, 1, 1e6, 1), res: Array.isArray(rl.res) ? rl.res.slice(0, 6).filter((x) => Array.isArray(x)).map((x) => [toInt(x[0], 0, 30, 0), toInt(x[1], 0, 30, 0)]) : [], ups: toInt(rl.ups, 0, 1e6, 0), champ: toInt(rl.champ, 0, 1e6, 0) };
-  d.duell = { n: toInt(rdu.n, 0, 1e6, 0), w: toInt(rdu.w, 0, 1e6, 0) }; d.jong = { best: toInt(rj.best, 0, 1e6, 0), tasks: toInt(rj.tasks, 0, 1e6, 0) };
+  const arr = (x, n) => (Array.isArray(x) ? x.slice(0, n).map(obj) : []), duel = (x) => ({ seed: toInt(x.seed, 0, 16383, 0), lvl: toInt(x.lvl, 0, 2, 0), bits: toInt(x.bits, 0, 31, 0) }), pid = (x) => toInt(x, 0, 65535, 0);
+  d.duell = { n: toInt(rdu.n, 0, 1e6, 0), w: toInt(rdu.w, 0, 1e6, 0), id: pid(rdu.id), /* Duell gegen Freunde: eigene Kennung, Freunde mit Bilanz, eigene Herausforderungen, angenommene Duelle */
+    fr: arr(rdu.fr, 20).map((x) => ({ id: pid(x.id), name: cleanName(x.name), col: toInt(x.col, 0, LOOKS.jersey.colors.length - 1, 0), no: toInt(x.no, 1, 99, 10), w: toInt(x.w, 0, 1e6, 0), d: toInt(x.d, 0, 1e6, 0), l: toInt(x.l, 0, 1e6, 0) })).filter((x) => x.id),
+    open: arr(rdu.open, 8).map((x) => Object.assign(duel(x), { ids: Array.isArray(x.ids) ? x.ids.slice(0, 50).map(pid).filter(Boolean) : [] })).filter((x) => x.seed), done: arr(rdu.done, 30).map((x) => Object.assign(duel(x), { id: pid(x.id) })).filter((x) => x.seed && x.id) };
+  d.jong = { best: toInt(rj.best, 0, 1e6, 0), tasks: toInt(rj.tasks, 0, 1e6, 0) };
   d.train.best = Math.max(d.train.best, d.train.streak);
   d.tutorialDone = raw.tutorialDone === true;
   d.probed = raw.probed === true;

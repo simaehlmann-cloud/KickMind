@@ -48,7 +48,7 @@ MATCHES MIT KÖPFCHEN
 Angriff, Doppelpass im Takt, Ecke mit gemerktem Laufweg, Dribbling, Freistoß mit Effet und Paraden im eigenen Tor. Fünf Rivalen warten in fünf Kulissen, und jeder spielt anders: Toni Turbo greift früh an, Fiona Finte täuscht, Mauer-Mika hält fast alles, Bruno Blitz schießt hart, und Kira Krone hat noch nie verloren. Steht es im Pokal unentschieden, geht es ins Elfmeterschießen.
 
 LIGA UND FAMILIEN-DUELL
-Acht Teams, sieben Spieltage, Aufstieg und Abstieg: Schaffst du es bis in die Topliga? Im Familien-Duell spielen zwei nacheinander dieselben fünf Szenen, jeder mit eigener Schwierigkeit. Mit einem kurzen Code klappt das auch auf zwei Handys, ganz ohne Konto.
+Acht Teams, sieben Spieltage, Aufstieg und Abstieg: Schaffst du es bis in die Topliga? Im Familien-Duell spielen zwei nacheinander dieselben fünf Szenen, jeder mit eigener Schwierigkeit. Oder fordere deine Freunde per Code heraus: Sie spielen dieselben Szenen auf ihrem Handy, und ihr seht, wer besser war. Ganz ohne Konto.
 
 JONGLIEREN MIT DENKAUFGABEN
 Halte den Ball mit Fuß, Knie und Kopf in der Luft und löse dabei Aufgaben wie „Bei geraden Zahlen köpfen“.
@@ -118,7 +118,7 @@ MATCHES FOR CLEVER PLAYERS
 Attacks, one-twos to the beat, corners with a run to remember, dribbling, curling free kicks and saves in your own goal. Five rivals are waiting at five venues, and each one plays differently: Toni Turbo presses early, Fiona Finte feints, Mauer-Mika saves almost everything, Bruno Blitz shoots hard, and Kira Krone has never lost. If a cup match ends in a draw, it goes to penalties.
 
 LEAGUE AND FAMILY DUEL
-Eight teams, seven matchdays, promotion and relegation: can you make it to the Top League? In the family duel two players take turns at the same five scenes, each with their own difficulty. A short code makes it work on two phones too, without any account.
+Eight teams, seven matchdays, promotion and relegation: can you make it to the Top League? In the family duel two players take turns at the same five scenes, each with their own difficulty. Or challenge your friends with a code: they play the same scenes on their phone and you see who did better. No account needed.
 
 JUGGLING WITH BRAIN TASKS
 Keep the ball up with foot, knee and head while solving tasks like "Even numbers: head".

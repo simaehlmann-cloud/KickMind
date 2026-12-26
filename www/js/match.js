@@ -64,7 +64,7 @@ const MATCH = { on: true };
     const best = o.fair || o.calm ? [] : SKILL_IDS.filter((k) => PW[k] > 1).sort((a, b) => perkPct(S.skills, b) - perkPct(S.skills, a)).slice(0, 2), pk = $('#m-r-perk'); pk.hidden = !best.length; pk.textContent = best.length ? _t('Deine Stärken: {l}', { l: best.map((k) => perkTxt(k, perkPct(S.skills, k))).join(' · ') }) : '';
     Object.assign(G, { phase: 'rival', t: 0, gt: 0, clock: 0, ts: 1, slow: false, charge: 0, home: 0, away: 0, n: 0, hlN: 0, retry: 0, tricks: 0, plan: (o.hl ? (o.hl.gates ? 'S' : KIND_HL[o.hl.kind].repeat(o.hl.shots)) : o.plan || MATCH_PLAN[o.st][o.m]).split(''), so: null, freeze: 0, chant: 7, extra: false, paused: false, info: false, told: [], rec: [], drag: null, hits: 0, tries: 0, saves: 0, goals: 0, log: [], result: null, last: null, key: 0, shoutT: 0 }); if (o.calm) G.charge = 1; if (o.hl) G.charge = 0.5;
     size(); score(); setSlow(false); ui3.pause.hidden = true; ui3.shout.hidden = true; ui3.replay.hidden = true; ui3.hud.hidden = true; ui3.rival.hidden = false; tagsOff();
-    const R = foe(), solo = !!(o.hl || o.calm); $('#m-go').textContent = _t(solo ? 'Los' : 'Anpfiff'); $('#m-quit').textContent = _t(o.hl ? 'Highlight beenden' : o.calm ? 'Übungsmatch beenden' : 'Match beenden'); $('#m-home').textContent = o.hl ? _t(o.hl.unit) : _t('Wir'); $('#m-away').hidden = solo; $('#m-r-day').textContent = o.day || _t('Spieltag {n}', { n: o.m + 1 }); $('#m-r-name').textContent = o.head || R.name; $('#m-r-name').classList.toggle('lang', (o.head || '').length > 12); $('#m-r-team').textContent = o.sub || _t(R.team) + '. ' + _t(R.style); $('#m-r-line').textContent = o.line === '' ? '' : quote(o.line || R.lines[o.m]);
+    const R = foe(), solo = !!(o.hl || o.calm); $('#m-go').textContent = _t(solo ? 'Los' : 'Anpfiff'); $('#m-quit').textContent = _t(o.hl ? 'Highlight beenden' : o.calm ? 'Übungsmatch beenden' : 'Match beenden'); $('#m-home').textContent = o.hl ? _t(o.hl.unit) : _t(o.ghost ? 'Du' : 'Wir'); { const a = $('#m-away'), c = o.ghost ? o.ghost.col : G.kit; a.textContent = o.ghost ? o.ghost.name : foe().name.split(' ')[0]; a.style.background = c; a.style.color = luminance(c) > 0.6 ? '#1b1a2e' : '#ffffff'; } $('#m-away').hidden = solo; $('#m-r-day').textContent = o.day || _t('Spieltag {n}', { n: o.m + 1 }); $('#m-r-name').textContent = o.head || R.name; $('#m-r-name').classList.toggle('lang', (o.head || '').length > 12); $('#m-r-team').textContent = o.sub || _t(R.team) + '. ' + _t(R.style); $('#m-r-line').textContent = o.line === '' ? '' : quote(o.line || R.lines[o.m]);
     $('#m-r-event').hidden = !o.derby && !o.rain; $('#m-r-event').textContent = o.rain ? _t('Regenspiel! Auf nassem Boden rollt jeder Pass schneller.') : _t('Derby! Gewinnst du, gibt es doppelte Münzen.'); clear(); lineUp(); G.snap = true; step(0.001); B.render();
     $('#m-go').focus({ preventScroll: true });
   }
@@ -80,6 +80,7 @@ const MATCH = { on: true };
   function scene(n) {
     if (n !== G.n) G.retry = 0; G.n = n; G.kind = G.plan[n]; if (opts.seed) { rnd = seeded(opts.seed * 97 + n * 7919); G.lastFree = -1; G.swap = n % 2 === 0; G.last = null; } /* im Duell hängt keine Szene von der vorigen ab */ ui3.min.textContent = opts.calm || opts.hl ? (opts.hl && opts.hl.gates ? '0/' + opts.hl.gates : (n + 1) + '/' + G.plan.length) : G.so ? _t('i. E.') : G.extra ? _t('90.+3') : Math.round(88 * (n + 0.75) / G.plan.length) + (LANG === 'en' ? '\u2032' : '.');
     const gi = SCENE_GAME[G.kind]; G.learn = opts.calm || (gi != null && !S.cnt.games.includes(gi)); if (gi != null && !S.cnt.games.includes(gi)) S.cnt.games.push(gi);
+    const gh = opts.ghost, el = $('#m-ghost'); el.hidden = !gh; if (gh) { score(); el.className = gh.ok[n] ? 'ok' : ''; el.textContent = _t(gh.ok[n] ? '{n} hat diese Szene geschafft' : '{n} hat diese Szene verpasst', { n: gh.name }); }
     clear(); G.again = false; G.jx = Math.random() * 9; SETUP[G.kind](); G.snap = true; inform();
   }
   /* Info-Karte vor der Aufgabe: je Match einmal pro Art, das Spiel wartet auf „Los“. In der Pause ist sie immer nachzulesen. */
@@ -97,7 +98,9 @@ const MATCH = { on: true };
     for (const f of everyone()) { f.ring.visible = false; f.root.visible = true; } keeper.act = 'lauf'; B.net.visible = true;
     B.trPos.length = 0; B.ct = 0.01; B.stepConf(0.02); B.netHit = { x: 0, y: 0, t: 9 }; B.stepNet(0); B.clearSpots(); B.stepDust(9); hideMarks(); ui3.shout.hidden = true;
   }
-  function score() { if (opts.hl) { ui3.score.textContent = G.hlN; if (B) B.score(String(G.hlN)); return; } const t = G.home + ':' + G.away; ui3.score.textContent = G.so ? t + ' (' + G.so.h + ':' + G.so.a + ')' : t; if (B) B.score(G.so ? G.so.h + ':' + G.so.a : t); }
+  /* Duell: es zählen die geschafften Szenen, neben denen des Freundes bis hierher */
+  const pts = () => G.log.filter((x) => x.ok).length, theirs = () => opts.ghost.ok.slice(0, G.log.length).filter(Boolean).length;
+  function score() { if (opts.ghost) { const t = pts() + ':' + theirs(); ui3.score.textContent = t; if (B) B.score(t); return; } if (opts.hl) { ui3.score.textContent = G.hlN; if (B) B.score(String(G.hlN)); return; } const t = G.home + ':' + G.away; ui3.score.textContent = G.so ? t + ' (' + G.so.h + ':' + G.so.a + ')' : t; if (B) B.score(G.so ? G.so.h + ':' + G.so.a : t); }
   /* Tor zählen: im Elfmeterschießen getrennt vom Spielstand */
   function addGoal(us) { const o = G.so; if (opts.hl) { if (us) G.hlN++; } else if (o) o[us ? 'h' : 'a']++; else if (us) { G.home++; G.goals++; } else G.away++; score(); flash(us); audio.mood(clamp(o ? (us ? 1 : -1) : G.home - G.away, -1, 1)); }
   function flash(us) { ui3.flash.className = 'm-flash'; void ui3.flash.offsetWidth; ui3.flash.className = 'm-flash ' + (us ? 'go' : 'bad'); }
@@ -119,13 +122,13 @@ const MATCH = { on: true };
     if (G.home === G.away && !G.extra && !opts.tie && !opts.hl) { G.extra = true; G.plan.push('A'); scene(G.n + 1); shout(_t('Nachspielzeit'), true); return; }
     finish();
   }
-  const ahead = () => (opts.calm ? true : opts.hl ? G.hlN >= opts.hl.thr[0] : G.so && G.home === G.away ? G.so.h > G.so.a : G.home > G.away);
+  const ahead = () => (opts.calm ? true : opts.ghost ? pts() >= theirs() : opts.hl ? G.hlN >= opts.hl.thr[0] : G.so && G.home === G.away ? G.so.h > G.so.a : G.home > G.away);
   function finish() {
     phase('ende'); ui3.hud.hidden = true; ui3.btn.hidden = false; audio.whistle('end');
     const won = ahead(); clear(); G.phase = 'ende'; G.t = 0;
     us.forEach((m, i) => { m.place([-1.5, 1.5, 0.75, -0.55][i], [15.4, 15.4, 14.6, 16][i], 0); m.act = won ? 'jubel' : 'enttaeuscht'; m.actT = i * 0.31; m.face(won ? 'cheer' : 'focus'); });
     opp.forEach((o, i) => { o.place(9 + i, 5, 0); }); keeper.place(3, 1, 0); B.ball.position.set(0.6, BALL_R, 17); G.snap = true; if (won) { B.burst(); B.hype.value = 1; audio.cheer(0.28); }
-    shout(opts.hl ? String(G.hlN) : opts.calm ? _t('Geschafft!') : G.so ? G.so.h + ':' + G.so.a : G.home + ':' + G.away, !!opts.calm);
+    shout(opts.hl ? String(G.hlN) : opts.calm ? _t('Geschafft!') : G.so ? G.so.h + ':' + G.so.a : opts.ghost ? pts() + ':' + theirs() : G.home + ':' + G.away, !!opts.calm); score();
   }
   function done(quit) {
     const r = { home: G.home, away: G.away, won: !quit && ahead(), so: G.so && !quit ? G.so.h + ':' + G.so.a : '', late: G.extra || !!G.so, quit: !!quit, hits: G.hits, tries: G.tries, saves: G.saves, goals: G.goals, log: G.log, rival: foe(), kinds: G.plan.slice(0, G.log.length), kit: G.kit, hl: G.hlN, tricks: G.tricks };
