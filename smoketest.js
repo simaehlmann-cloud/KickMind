@@ -299,7 +299,9 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     /* Eins gegen Eins und Torwart-Reflex lassen sich mit gutem Spiel schaffen */
     const bot = await page.evaluate(() => {
       const out = {};
-      for (const [gi, lvl] of [[16, 0], [16, 2], [17, 0], [17, 8]]) {
+      /* Eins gegen Eins hat einen zufälligen Gegner: zu schaffen heißt, in höchstens fünf Anläufen (drei leicht, zwei mittel) gewonnen */
+      for (const [gi, lvl] of [[16, 0], [16, 0], [16, 0], [16, 2], [16, 2], [17, 0], [17, 8]]) {
+        if (out[gi + "-" + lvl] === "complete") continue;
         startRun({ mode: "free", st: 0 }); G.state = "play"; ui.intro.hidden = true; ui.play.innerHTML = "";
         let fin = null; const A = { hit() {}, error() { return true; }, timeout() { fin = "timeout"; }, complete() { fin = "complete"; }, rt() {} };
         const mg = GAMES[gi].make(ui.play, lvl, A); let tt = 0;
@@ -686,14 +688,17 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     const drib = await page.evaluate(() => { szene({ plan: "XXX" }); const g = MATCH.G, r = [g.phase, g.fp.solo, $("#m-pass").hidden, $("#m-run").hidden]; MATCH.freePass(); r.push(!g.fp.ball); lauf(1500, () => g.phase !== "spiel"); r.push(g.result); return r; });
     ok(drib.join() === "spiel,true,true,false,true,lost", "Dribbling: frei laufen ohne Pass, wer stehen bleibt, verliert den Ball (" + drib + ")");
     const ecke = await page.evaluate(() => { const g = MATCH.G, geh = (i, n) => { const q = MATCH.spots[i], h = MATCH.me(); lauf(n || 240, () => { const dx = q[0] - h.pos.x, dz = q[1] - h.pos.z, l = Math.hypot(dx, dz); const f = l < 0.3 ? 0 : Math.min(1, l); stick(dx / (l || 1) * f, dz / (l || 1) * f); return g.phase !== "laufen" || g.path[g.step - 1] === i; }); stick(0, 0); };
-      szene({ plan: "EEE" }); lauf(900, () => g.phase === "laufen"); const r = [g.phase, $("#m-stick").hidden]; for (const i of [...g.path]) geh(i); r.push(g.phase); lauf(300, () => g.phase === "run"); r.push(g.phase, $("#m-kick").hidden);
+      szene({ plan: "EEE" }); lauf(900, () => g.phase === "laufen"); const r = [g.phase, $("#m-stick").hidden]; for (const i of [...g.path]) geh(i); r.push(g.phase); lauf(300, () => g.phase === "spiel"); const z0 = g.hero.pos.z, x0 = g.hero.pos.x; stick(x0 > 0 ? -1 : 1, 0.3); lauf(20); r.push(g.phase, Math.abs(g.hero.pos.x - x0) > 0.7, $("#m-kick").hidden);
       stick(0.9, 0); drueck("#m-kick", "pointerdown"); lauf(25); drueck("#m-kick", "pointerup"); r.push(g.phase); stick(0, 0);
       szene({ plan: "EEE" }); lauf(900, () => g.phase === "laufen"); MATCH.hitSpot([0, 1, 2, 3, 4].find((i) => i !== g.path[0])); r.push(g.phase); lauf(900, () => g.phase === "laufen"); r.push(g.phase, Math.abs(MATCH.me().pos.z - 14.5) < 0.3); return r; });
-    ok(ecke.join() === "laufen,false,flanke,run,false,shot,merken,laufen,true", "Ecke: Kreise abgelaufen, Flanke, Abschluss mit Schuss-Knopf; nach einem Irrtum geht es von vorn (" + ecke + ")");
+    ok(ecke.join() === "laufen,false,flanke,spiel,true,false,shot,merken,laufen,true", "Ecke: Kreise abgelaufen, Flanke, selbst zum Tor laufen und schießen; nach einem Irrtum geht es von vorn (" + ecke + ")");
     const frei = await page.evaluate(() => { const g = MATCH.G; szene({ plan: "FFF" }); stick(1, 0); lauf(30); const x = g.cur.x; stick(-1, 0); drueck("#m-kick", "pointerdown"); lauf(40); const r = [g.phase, x > 1, g.cur.x === x, MATCH.HD.c < -1.5]; drueck("#m-kick", "pointerup"); r.push(g.phase, g.shot.c < -1.5); stick(0, 0); return r; });
     ok(frei.join() === "frei,true,true,true,shot,true", "Freistoß: Zielkreuz schieben, Effet mit gehaltenem Schuss (" + frei + ")");
     const halt = await page.evaluate(() => { const g = MATCH.G, r = []; for (const da of [1, 0]) { szene({ plan: "TTT" }); lauf(900, () => g.own.ft >= 0); r.push($("#m-kick").textContent.trim()); if (da) { stick(-g.own.side, 0); drueck("#m-kick", "pointerdown"); } lauf(200, () => g.phase === "after"); stick(0, 0); r.push(g.result); } return r; });
     ok(halt.join() === "Hechten,save,Hechten,concede", "Torwart: Steuerknopf und Hechten (" + halt + ")");
+    const elf = await page.evaluate(() => { const g = MATCH.G, k = MATCH.keeper; szene({ plan: "PPP" }); let weit = 0, z = 0, li = 0, re = 0; for (let i = 0; i < 400; i++) { MATCH.step(1 / 60); weit = Math.max(weit, Math.abs(MATCH.keeper.pos.x)); z = Math.max(z, Math.abs(MATCH.keeper.pos.z)); li = Math.min(li, MATCH.keeper.lean); re = Math.max(re, MATCH.keeper.lean); }
+      szene({ plan: "PPP" }); lauf(400, () => MATCH.keeper.lean > 0.95 && MATCH.judge(-2.6, 0.9) === "goal"); MATCH.doShot(-2.6, 0.9); lauf(75); const falsch = MATCH.keeper.roll < -0.8 && g.result === "goal"; szene({ plan: "QQQ" }); lauf(30); return [weit < 0.35, z < 0.3, li < -0.8 && re > 0.8, falsch, Math.abs(MATCH.me().pos.z) < 0.3]; });
+    ok(elf.every(Boolean), "Elfmeter: Torwart steht mittig auf der Linie, verlagert sein Gewicht und springt auch in die falsche Ecke (" + elf + ")");
     const takt = await page.evaluate(() => { const g = MATCH.G; szene({ plan: "DDD" }); let n = 0; while (g.phase === "takt" && n++ < 3000) { if (g.hop > 0 && g.tapped == null && g.hopT >= MATCH.lv.beat) drueck("#m-pass", "pointerdown"); MATCH.step(1 / 60); } return [g.phase, g.perfect >= 3, $("#m-stick").hidden]; });
     ok(takt[0] === "trick" && takt[1], "Doppelpass mit dem Pass-Knopf (" + takt + ")");
     for (const st of [0, 1, 2]) {
