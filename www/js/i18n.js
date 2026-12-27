@@ -516,6 +516,9 @@ Object.assign(EN, {
   'Antritt': 'Speed',
   'Schusskraft': 'Shot power',
   /* Tricks am Gegner und Trickschule */
+  'Links läufst du. Roter Kreis? Dort grätscht der Gegner hin: Lauf drum herum oder halte „Trick“ und lenk zur Seite.': 'Run on the left. Red circle? The opponent will tackle there: run around it, or hold "Trick" and steer sideways.',
+  'Roter Kreis? Dort grätscht der Gegner hin. Lauf drum herum oder trickse ihn aus.': 'Red circle? The opponent will tackle there. Run around it or trick them.',
+  '„Trick“ halten und Steuerknopf zur Seite oder zurück. Steht „Tunnel“ da, nur kurz antippen.': 'Hold "Trick" and push the joystick sideways or back. If it says "Nutmeg", just tap it.',
   "Einen Trick zeigen: am Gegner, mit 3-mal Perfekt im Doppelpass oder 5-mal in Folge in Mini-Spielen": "Show a trick: past an opponent, with 3 perfects in a one-two or 5 in a row in mini-games",
   "Übersteiger": "Step-over",
   "Sohlenzieher": "Drag-back",
@@ -537,8 +540,6 @@ Object.assign(EN, {
   "Lauf auf den Gegner zu. Leuchtet „Trick“ grün, halte ihn und drück den Steuerknopf zur Seite.": "Run at the opponent. When \"Trick\" glows green, hold it and push the joystick sideways.",
   "Lauf auf den Gegner zu. Leuchtet „Trick“ grün, halte ihn und zieh den Steuerknopf zurück.": "Run at the opponent. When \"Trick\" glows green, hold it and pull the joystick back.",
   "Lauf gerade auf den Gegner zu. Steht „Tunnel“ auf dem Knopf, tipp ihn kurz an.": "Run straight at the opponent. When the button says \"Nutmeg\", tap it briefly.",
-  "„Trick“ halten und Steuerknopf zur Seite, sobald der rote Kreis erscheint: Der Gegner fällt darauf herein.": "Hold \"Trick\" and push the joystick sideways as soon as the red circle appears: the opponent falls for it.",
-  "Oder trickse ihn dann aus: „Trick“ halten und Steuerknopf zur Seite oder zurück. Zeigt der Knopf „Tunnel“, tipp ihn beim Vorlaufen kurz an.": "Or trick them at that moment: hold \"Trick\" and push the joystick sideways or back. If the button says \"Nutmeg\", tap it briefly while running forward.",
   "Vorbei, aber ohne Trick. Drück „Trick“, sobald er grün leuchtet.": "You got past, but without a trick. Press \"Trick\" as soon as it glows green.",
   "Klappt auch! Hier übst du aber: {t}.": "That works too! But here you are practising: {t}.",
   "Zu früh oder zu spät. Drück „Trick“ erst, wenn er grün leuchtet.": "Too early or too late. Only press \"Trick\" when it glows green.",

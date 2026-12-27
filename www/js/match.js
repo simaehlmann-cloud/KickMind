@@ -906,7 +906,7 @@ const MATCH = { on: true };
   function aus(k) {
     const P = G.fp, D = P.def[k], h = G.hero, f = D.fool; P.rest = lv.rest + (f ? 0.6 : 0); count(true); charge(f ? (f === 'tunnel' ? 0.4 : 0.3) : 0.2); audio.tone(620, 780, 0.14, 0.09); audio.crowdSwell(f ? 0.7 : 0.4, f ? 1.4 : 0.8); buzz(f ? [20, 30, 20] : 20);
     if (!f) { pop(h, 'Vorbei!', true); if (P.les) lehrEnde(false, 'Vorbei, aber ohne Trick. Drück „Trick“, sobald er grün leuchtet.'); return; }
-    if (!D.zahl) { D.zahl = true; G.tricks++; } B.hype.value = Math.max(B.hype.value, 0.8); shout(_t(FINTE[f].n) + '!', true); ui3.shout.classList.add('hoch'); G.shoutT = 0.9;
+    if (!D.zahl) { D.zahl = true; G.tricks++; } B.hype.value = Math.max(B.hype.value, 0.8); shout(_t(FINTE[f].n) + '!', true); ui3.shout.classList.add('hoch'); G.shoutT = 0.9; ui3.s.hidden = true; /* der Schriftzug steht dort */
     if (P.les) { if (f === P.les.k) { P.les.got++; lehrEnde(true); } else lehrEnde(false, 'Klappt auch! Hier übst du aber: {t}.', { t: _t(FINTE[P.les.k].n) }); }
   }
   function trickRun(dt) {
@@ -945,7 +945,7 @@ const MATCH = { on: true };
     const L = G.fp.les, h = G.hero; if (L.wait <= 0) { if (h.pos.z < opp[0].pos.z - 1.5 && !G.fp.tk) lehrEnde(false, 'Vorbei, aber ohne Trick. Drück „Trick“, sobald er grün leuchtet.'); return; }
     if ((L.wait -= rt) > 0) return; L.wait = 0;
     if (L.got >= LEHR_N) { h.act = 'jubel'; h.actT = 0; h.face('cheer'); G.lostTo = G.free3 = null; B.clearSpots(); count(true); G.result = 'hit'; audio.cheer(0.2); phase('after'); shout(_t('Der Trick sitzt!'), true); return; }
-    lehrStart(); const T = LEHRE[L.k]; ui3.t.textContent = _t(T[0]) + (L.got ? ' ' + (L.got + 1) + '/' + LEHR_N : ''); ui3.s.textContent = _t(T[1]);
+    lehrStart(); const T = LEHRE[L.k]; ui3.t.textContent = _t(T[0]) + (L.got ? ' ' + (L.got + 1) + '/' + LEHR_N : ''); ui3.s.textContent = _t(T[1]); ui3.s.hidden = false;
   }
   /* Sprint: so lange gedrückt, wie die Ausdauer reicht. Ganz leer gelaufen braucht eine kurze Pause */
   function sprint(dt, l) {
