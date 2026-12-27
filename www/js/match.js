@@ -689,7 +689,7 @@ const MATCH = { on: true };
   function endKontra() {
     const o = G.own, b = B.ball.position, d = o.dive, ok = d && d.side === o.side && d.t >= 0.12; count(!!ok); G.shot = null; B.clearSpots(); setSlow(false);
     if (ok) {
-      G.result = 'save'; G.saves++; if (opts.hl) { G.hlN++; score(); } charge(0.34); G.freeze = 0.07; phase('after'); shout(_t('Gehalten!'), true); audio.save(); audio.cheer(0.2); buzz([40, 40, 80]); G.free3 = V(o.side * 4, 2.4, 4.5); B.hype.value = 0.9; B.mood.react('heim', 1.6); opp.forEach((k) => { k.act = 'enttaeuscht'; }); us.forEach((m) => { if (m !== me()) { m.act = 'jubel'; m.face('cheer'); } });
+      G.result = 'save'; G.saves++; if (opts.hl) { G.hlN++; score(); } charge(0.34); G.freeze = 0.07; phase('after'); shout(_t('Gehalten!'), true); audio.save(); audio.clap(); buzz([40, 40, 80]); G.free3 = V(o.side * 4, 2.4, 4.5); B.hype.value = 0.9; B.mood.react('heim', 1.6); opp.forEach((k) => { k.act = 'enttaeuscht'; }); us.forEach((m) => { if (m !== me()) { m.act = 'jubel'; m.face('cheer'); } });
     } else {
       G.result = 'concede'; addGoal(false); phase('after'); shout(_t('Gegentor'), true); audio.conceded(); B.mood.react('gast'); buzz([120, 60, 120]); G.free3 = V(o.side * 0.6, 0.5, -4); G.shooter.act = 'flieger'; G.shooter.face('cheer'); us.forEach((m) => { if (m !== me()) m.act = 'enttaeuscht'; });
     }
@@ -944,7 +944,7 @@ const MATCH = { on: true };
   function lehrWeiter(rt) {
     const L = G.fp.les, h = G.hero; if (L.wait <= 0) { if (h.pos.z < opp[0].pos.z - 1.5 && !G.fp.tk) lehrEnde(false, 'Vorbei, aber ohne Trick. Drück „Trick“, sobald er grün leuchtet.'); return; }
     if ((L.wait -= rt) > 0) return; L.wait = 0;
-    if (L.got >= LEHR_N) { h.act = 'jubel'; h.actT = 0; h.face('cheer'); G.lostTo = G.free3 = null; B.clearSpots(); count(true); G.result = 'hit'; audio.cheer(0.2); phase('after'); shout(_t('Der Trick sitzt!'), true); return; }
+    if (L.got >= LEHR_N) { h.act = 'jubel'; h.actT = 0; h.face('cheer'); G.lostTo = G.free3 = null; B.clearSpots(); count(true); G.result = 'hit'; audio.clap(); phase('after'); shout(_t('Der Trick sitzt!'), true); return; }
     lehrStart(); const T = LEHRE[L.k]; ui3.t.textContent = _t(T[0]) + (L.got ? ' ' + (L.got + 1) + '/' + LEHR_N : ''); ui3.s.textContent = _t(T[1]); ui3.s.hidden = false;
   }
   /* Sprint: so lange gedrückt, wie die Ausdauer reicht. Ganz leer gelaufen braucht eine kurze Pause */

@@ -10,7 +10,8 @@ Lizenz auf der Seite des Anbieters geprüft am 27.12.2026.
 | `stadion.mp3`, `tor.mp3` | freesound.org/s/675063, craigsmith |
 | `ohh.mp3` | freesound.org/s/494362, Sandermotions |
 | `tor_klein.mp3` | freesound.org/s/264377, HowardV |
-| `applaus.mp3` | bigsoundbank.com, „Applause: 300 people“ (s0020) |
+| `applaus.mp3` | freesound.org/s/432333, jentlemen |
+| `klatschen.mp3` | freesound.org/s/462362, Breviceps |
 | `klavier.mp3` | opengameart.org, „Happy Clappy Loop“, OwlishMedia |
 | `sieg.mp3` | opengameart.org, „Children's March Theme“, CleytonKauffman (Anfang) |
 
