@@ -62,11 +62,11 @@ const MATCH = { on: true };
     /* Werte aus dem Kopf-Profil. Im Duell zählen sie nicht, dort sollen beide dieselben Chancen haben */
     PW = Object.fromEntries(SKILL_IDS.map((k) => [k, o.fair ? 1 : 1 + perkPct(o.skills || S.skills, k) / 100])); PASS_V *= PW.denken; SHOT_V = 21 * PW.augehand; lv.tol *= PW.timing; if (!S.settings.stick) { lv.shot *= PW.reaktion; lv.press *= PW.reaktion; }
     const best = o.fair || o.calm ? [] : SKILL_IDS.filter((k) => PW[k] > 1).sort((a, b) => perkPct(S.skills, b) - perkPct(S.skills, a)).slice(0, 2), pk = $('#m-r-perk'); pk.hidden = !best.length; pk.textContent = best.length ? _t('Deine Stärken: {l}', { l: best.map((k) => perkTxt(k, perkPct(S.skills, k))).join(' · ') }) : '';
-    Object.assign(G, { phase: 'rival', t: 0, gt: 0, clock: 0, ts: 1, slow: false, charge: 0, home: 0, away: 0, n: 0, hlN: 0, retry: 0, tricks: 0, plan: (o.hl ? (o.hl.gates ? 'S' : KIND_HL[o.hl.kind].repeat(o.hl.shots)) : o.plan || MATCH_PLAN[o.st][o.m]).split(''), so: null, freeze: 0, chant: 7, extra: false, paused: false, info: false, told: [], rec: [], drag: null, hits: 0, tries: 0, saves: 0, goals: 0, log: [], result: null, last: null, key: 0, shoutT: 0 }); if (o.calm) G.charge = 1; if (o.hl) G.charge = 0.5;
+    Object.assign(G, { phase: 'rival', t: 0, gt: 0, clock: 0, ts: 1, slow: false, charge: 0, home: 0, away: 0, n: 0, hlN: 0, retry: 0, tricks: 0, plan: (o.hl ? (o.hl.gates ? 'S' : KIND_HL[o.hl.kind].repeat(o.hl.shots)) : o.plan || MATCH_PLAN[o.st][o.m]).split(''), so: null, freeze: 0, extra: false, paused: false, info: false, told: [], rec: [], drag: null, hits: 0, tries: 0, saves: 0, goals: 0, log: [], result: null, last: null, key: 0, shoutT: 0 }); if (o.calm) G.charge = 1; if (o.hl) G.charge = 0.5;
     size(); score(); setSlow(false); ui3.pause.hidden = true; ui3.shout.hidden = true; ui3.replay.hidden = true; ui3.hud.hidden = true; ui3.rival.hidden = false; tagsOff();
     const R = foe(), solo = !!(o.hl || o.calm); $('#m-go').textContent = _t(solo ? 'Los' : 'Anpfiff'); $('#m-quit').textContent = _t(o.hl ? 'Highlight beenden' : o.calm ? 'Übungsmatch beenden' : 'Match beenden'); $('#m-home').textContent = o.hl ? _t(o.hl.unit) : _t(o.ghost ? 'Du' : 'Wir'); { const a = $('#m-away'), c = o.ghost ? o.ghost.col : G.kit; a.textContent = o.ghost ? o.ghost.name : foe().name.split(' ')[0]; a.style.background = c; a.style.color = luminance(c) > 0.6 ? '#1b1a2e' : '#ffffff'; } $('#m-away').hidden = solo; $('#m-r-day').textContent = o.day || _t('Spieltag {n}', { n: o.m + 1 }); $('#m-r-name').textContent = o.head || R.name; $('#m-r-name').classList.toggle('lang', (o.head || '').length > 12); $('#m-r-team').textContent = o.sub || _t(R.team) + '. ' + _t(R.style); $('#m-r-line').textContent = o.line === '' ? '' : quote(o.line || R.lines[o.m]);
     $('#m-r-event').hidden = !o.derby && !o.rain; $('#m-r-event').textContent = o.rain ? _t('Regenspiel! Auf nassem Boden rollt jeder Pass schneller.') : _t('Derby! Gewinnst du, gibt es doppelte Münzen.'); clear(); lineUp(); G.snap = true; step(0.001); B.render();
-    sound(); audio.music(solo ? null : o.cup ? 'pokal' : o.st ? 'einlauf' : 'titel'); /* Einlaufmusik, solange die Karte mit dem Gegner steht */
+    sound();
     $('#m-go').focus({ preventScroll: true });
   }
   function lineUp() { /* Anstoß-Bild: der Rivale vorn, sein Team dahinter */
@@ -76,7 +76,7 @@ const MATCH = { on: true };
   const sound = () => { audio.crowdStart(Math.max(0.3, STAGES[opts.st].crowd), opts.st, opts.rain || STAGES[opts.st].fx === 'rain'); audio.mood(clamp(G.home - G.away, -1, 1)); };
   function kickoff() {
     if (G.phase !== 'rival') return;
-    audio.unlock(); audio.music(null); if (!audio.crowdOn()) sound(); audio.whistle(); ui3.rival.hidden = true; ui3.hud.hidden = false; scene(0);
+    audio.unlock(); if (!audio.crowdOn()) sound(); audio.whistle(); ui3.rival.hidden = true; ui3.hud.hidden = false; scene(0);
   }
   function scene(n) {
     if (n !== G.n) G.retry = 0; G.n = n; G.kind = G.plan[n]; if (opts.seed) { rnd = seeded(opts.seed * 97 + n * 7919); G.lastFree = -1; G.swap = n % 2 === 0; G.last = null; } /* im Duell hängt keine Szene von der vorigen ab */ ui3.min.textContent = opts.calm || opts.hl ? (opts.hl && opts.hl.gates ? '0/' + opts.hl.gates : (n + 1) + '/' + G.plan.length) : G.so ? _t('i. E.') : G.extra ? _t('90.+3') : Math.round(88 * (n + 0.75) / G.plan.length) + (LANG === 'en' ? '\u2032' : '.');
@@ -267,7 +267,7 @@ const MATCH = { on: true };
     G.phase = p; G.t = 0; G.drag = null; hideMarks(); const T = taskOf(p); ui3.chip.hidden = !((p === 'run' || (p === 'spiel' && G.fp.finish)) && can('reaktion'));
     ui3.task.hidden = !T; ui3.bar.hidden = !TIMED.includes(p) || !!opts.calm; ui3.replay.hidden = p !== 'replay';
     if (T) { ui3.t.textContent = _t(T[0], p === 'laufen' ? { n: 1, m: G.path.length } : null); ui3.s.textContent = _t(opts.calm && p === 'pass' ? 'Wische zum freien Mitspieler. Probier auch die Zeitlupe unten rechts: Freie Wege leuchten grün.' : T[1]); ui3.s.hidden = false; }
-    padSet(p); if ((p === 'run' || p === 'frei' || p === 'kontra') && !opts.calm) audio.tense();
+    padSet(p);
     if (!SLOWABLE.includes(p)) setSlow(false);
     if (p === 'run') G.jx = rand(0, 6); if (opts.calm && p === 'pass') G.charge = 1;
     slowUi();
@@ -343,7 +343,7 @@ const MATCH = { on: true };
     if (G.freeze > 0) { G.freeze -= rt; camera(rt * 0.2); return; } /* kurzer Stillstand beim Treffer */
     const want = G.slow ? SLOW : 1; G.ts += (want - G.ts) * (1 - Math.exp(-rt * 14)); const dt = rt * G.ts, p = G.phase;
     if (G.slow) { G.charge -= rt / ((can('konzentration') ? 4 : SLOW_SEC) * (S.settings.stick ? 1 : PW.konzentration)); G.beat -= rt; if (G.beat <= 0) { G.beat = 0.62; audio.thud(0.5, 95); setTimeout(() => { if (G.slow) audio.thud(0.32, 80); }, 170); } if (G.charge <= 0) { G.charge = 0; setSlow(false); } }
-    G.t += dt; G.gt += dt; G.clock += dt; B.time.value += rt; B.mood.step(rt); if ((G.chant -= rt) < 0) { G.chant = 13 + Math.random() * 7; if (p !== 'takt' && p !== 'rival') audio.clapChant(); }
+    G.t += dt; G.gt += dt; G.clock += dt; B.time.value += rt; B.mood.step(rt);
     B.hype.value += ((p === 'run' ? 0.4 : 0.22) * clamp(1 + (G.home - G.away) * 0.45, 0.3, 1.9) - B.hype.value) * (1 - Math.exp(-rt * 0.35));
     if (G.shoutT > 0) { G.shoutT -= rt; if (G.shoutT <= 0) ui3.shout.hidden = true; }
     if (p === 'replay') { replay(rt); return; }

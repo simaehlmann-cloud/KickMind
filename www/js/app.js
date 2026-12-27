@@ -14,7 +14,7 @@ const startStage = new Stage($('#cv-start'), true, () => figureOf(null));
 const gameStage = new Stage($('#cv-game'), false, () => figureOf(null));
 startStage.setVenue(S.uiStage);
 
-const G = { state: 'menu', run: null, mode: 'free', match: null, hl: null, venue: 0, clock: 0, round: 0, streak: 0, lives: 3, errs: 0, hits: 0, tries: 0, cleared: 0, parts: {}, mg: null, introStart: 0, resumeTo: null, hlScore: 0, hlTries: 0, combo: 0, tricks: 0, chantT: 0, training: false, rHits: 0, rErr: 0, rQ: 0, rts: [], log: [] };
+const G = { state: 'menu', run: null, mode: 'free', match: null, hl: null, venue: 0, clock: 0, round: 0, streak: 0, lives: 3, errs: 0, hits: 0, tries: 0, cleared: 0, parts: {}, mg: null, introStart: 0, resumeTo: null, hlScore: 0, hlTries: 0, combo: 0, tricks: 0, training: false, rHits: 0, rErr: 0, rQ: 0, rts: [], log: [] };
 const ALL_GAMES = GAMES.map((g, i) => i);
 
 /* ================= Rückmeldungen ================= */
@@ -182,7 +182,7 @@ function startRun(opts) {
   G.match = plan || daily || (opts.mode === 'match' ? STAGES[opts.st].matches[opts.m] : null);
   if (!S.cnt.venues.includes(G.venue)) S.cnt.venues.push(G.venue);
   G.hl = opts.mode === 'highlight' ? HIGHLIGHTS[opts.st] : null;
-  Object.assign(G, { state: 'intro', clock: 0, round: 0, streak: 0, lives: LIVES, errs: 0, hits: 0, tries: 0, cleared: 0, parts: {}, mg: null, hlScore: 0, hlTries: 0, combo: 0, tricks: 0, chantT: 0, rHits: 0, rErr: 0, rQ: 0, rts: [], log: [], event: null, bonus: false, bonusDone: false, bonusOk: false, stickers: [], m3: null });
+  Object.assign(G, { state: 'intro', clock: 0, round: 0, streak: 0, lives: LIVES, errs: 0, hits: 0, tries: 0, cleared: 0, parts: {}, mg: null, hlScore: 0, hlTries: 0, combo: 0, tricks: 0, rHits: 0, rErr: 0, rQ: 0, rts: [], log: [], event: null, bonus: false, bonusDone: false, bonusOk: false, stickers: [], m3: null });
   G.event = rollEvent(opts, daily); G.perk0 = perkSnap();
   const fx = STAGES[G.venue].fx;
   VENUE_MOD.tap = fx === 'rain' || (G.event && G.event.kind === 'rain') ? 0.88 : 1;
@@ -198,7 +198,7 @@ function startRun(opts) {
   const where = STAGES[G.venue].short;
   $('#venue-game').textContent = G.training ? `${where} · ${_t(G.match.practice ? 'Üben' : 'Kopftraining')}` : G.daily ? `${where} · ${_t('Tages-Challenge')}` : G.mode === 'match' ? `${where} · Spieltag ${G.match.m + 1}` : G.mode === 'highlight' ? `${where} · Highlight` : `${player.name} #${player.number} · ${where}`;
   gameStage.setVenue(G.venue);
-  showScreen('game'); if (G.training) audio.music('denken');
+  showScreen('game');
   gameStage.reset();
   if (!S.tutorialDone && G.mode !== 'highlight') { G.state = 'coach'; openCoach(beginIntro); }
   else beginIntro();
@@ -459,7 +459,7 @@ function countUp(el, sum, wait) {
   countT = setInterval(() => { if (++k <= 0) return; el.textContent = '+' + fmt(Math.round(sum * k / n)); if (!ui.over.hidden && k % 2) audio.tone(1500 + k * 22, 1700 + k * 22, 0.05, 0.03); if (k >= n) clearInterval(countT); }, 45);
 }
 function fillOver(res) {
-  audio.music(res.won && G.match && G.match.pokal && !G.daily ? 'pokal' : res.won ? 'sieg' : 'aus'); const m3 = G.m3; ui.game.classList.toggle('bild', !!m3); ui.over.classList.toggle('bild', !!m3); $('#over-more').open = false;
+  audio.music(res.won ? 'sieg' : 'aus'); const m3 = G.m3; ui.game.classList.toggle('bild', !!m3); ui.over.classList.toggle('bild', !!m3); $('#over-more').open = false;
   for (const [id, name, col] of [['#over-us', _t('Wir'), look('jersey')], ['#over-them', m3 ? m3.rival.name.split(' ')[0] : '', m3 ? m3.kit : '']]) { const el = $(id); el.hidden = !m3; el.textContent = name; if (m3) { el.style.background = col; el.style.color = luminance(col) > 0.6 ? '#1b1a2e' : '#ffffff'; } }
   countUp($('#over-plus'), res.sum || 0, m3 ? 900 : 200);
   const hl = G.mode === 'highlight', match = G.mode === 'match', trn = G.mode === 'training';
@@ -647,9 +647,9 @@ function openPanel(name) {
   const p = $('#panel'); $('#panel-title').textContent = _t(PANEL[name]); for (const el of p.querySelectorAll('.panel-page')) el.hidden = el.dataset.page !== name;
   if (name === 'woche') WOCHE.render();
   if (name === 'mehr') { LIGA.render(); POKAL.render(); DUELL.render(); $('#jong-sub').textContent = S.jong.best ? _t('Rekord: {n}', { n: S.jong.best }) : _t('Wie lange bleibt der Ball oben?'); }
-  p.hidden = false; $('.panel-body').scrollTop = 0; audio.music(name === 'training' ? 'denken' : 'titel');
+  p.hidden = false; $('.panel-body').scrollTop = 0;
 }
-function closePanel() { $('#panel').hidden = true; audio.music('titel'); renderStart(); }
+function closePanel() { $('#panel').hidden = true; renderStart(); }
 $('#panel-back').addEventListener('click', closePanel);
 for (const t of document.querySelectorAll('.tile[data-panel]')) t.addEventListener('click', () => { audio.kick(0.2); openPanel(t.dataset.panel); });
 function renderHome() {
@@ -969,7 +969,6 @@ function frame(now) {
         if (G.state === 'play' && G.mg) {
           G.mg.update(dt);
           /* Fangesang im Stadion: alle 14 Sekunden klatschen die Ränge */
-          if (STAGES[G.venue].crowd >= 0.55 && (G.chantT += dt) > 14) { G.chantT = 0; audio.clapChant(); }
         }
         gameStage.update(dt);
       }
