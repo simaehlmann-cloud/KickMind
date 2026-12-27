@@ -570,6 +570,10 @@ button.pro-badge { border: 0; cursor: pointer; }
 #m-kick { right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(26px + var(--m-b)); width: 92px; height: 92px; color: var(--gold); }
 #m-pass { right: calc(116px + env(safe-area-inset-right, 0px)); bottom: calc(22px + var(--m-b)); width: 72px; height: 72px; border: 5px solid #3b3e63; }
 #m-run { right: calc(112px + env(safe-area-inset-right, 0px)); bottom: calc(106px + var(--m-b)); width: 72px; height: 72px; font-size: 16px; } #m-run.an { background: #2b2e55; }
+#m-trick { right: calc(26px + env(safe-area-inset-right, 0px)); bottom: calc(214px + var(--m-b)); width: 72px; height: 72px; border: 5px solid #3b3e63; }
+.solo #m-trick { right: calc(116px + env(safe-area-inset-right, 0px)); bottom: calc(18px + var(--m-b)); width: 80px; height: 80px; } /* ohne Pass liegt der Knopf direkt am Daumen */
+#m-trick.ready { border-color: #4fe08a; background: #4fe08a; color: #0c2417; } #m-trick.tunnel { border-color: var(--gold); background: var(--gold); color: #1b1a2e; }
+#m-base { position: absolute; } #m-base svg { position: absolute; inset: 0; width: 100%; height: 100%; } #m-base path { fill: #4fe08a; display: none; } #m-knob { position: relative; } [data-zeig="seite"] .s, [data-zeig="zurueck"] .z, [data-zeig="tunnel"] .v { display: block !important; }
 .ecke #m-run { right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(26px + var(--m-b)); width: 92px; height: 92px; font-size: 19px; } .ecke #m-slow { display: none; }
 .m-key[hidden], #m-stick[hidden] { display: none; }
 .frei #m-slow { right: calc(24px + env(safe-area-inset-right, 0px)); bottom: calc(130px + var(--m-b)); width: 76px; height: 76px; } .frei #m-slow span { font-size: 14px; }
@@ -727,6 +731,9 @@ button.pro-badge { border: 0; cursor: pointer; }
       <section class="card" aria-labelledby="t-ueben">
         <div class="daily-top"><div><h2 id="t-ueben" class="section-title">Übungsmatch</h2><span class="desc">Alle Szenen in Ruhe, ohne Uhr und ohne Wertung</span></div><button id="btn-ueben" class="btn-small" type="button">Los</button></div>
       </section>
+      <section class="card" aria-labelledby="t-schule">
+        <div class="daily-top"><div><h2 id="t-schule" class="section-title">Trickschule</h2><span class="desc">Übersteiger, Sohlenzieher und Tunnel mit dem Steuerknopf</span></div><button id="btn-schule" class="btn-small" type="button" aria-label="Trickschule starten">Los</button></div>
+      </section>
       <div class="stats" aria-label="Deine Statistik">
         <div class="stat"><b id="st-best">0</b><span>Rekord-Serie</span></div>
         <div class="stat"><b id="st-stars">0</b><span>Sterne</span></div>
@@ -877,8 +884,9 @@ button.pro-badge { border: 0; cursor: pointer; }
           <span id="m-slow-t">Zeitlupe</span>
         </button>
         <div id="m-pad" hidden>
-          <div id="m-stick" role="img" aria-label="Steuerknopf"><div id="m-base"><i id="m-knob"></i></div></div>
+          <div id="m-stick" role="img" aria-label="Steuerknopf"><div id="m-base"><svg viewBox="0 0 124 124" aria-hidden="true"><path class="s" d="M4 62 18 50v24zM120 62 106 50v24z"/><path class="z" d="M62 120 50 106h24z"/><path class="v" d="M62 4 50 18h24z"/></svg><i id="m-knob"></i></div></div>
           <button id="m-run" class="m-key" type="button"><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="41" fill="none" stroke="#3b3e63" stroke-width="7"/><circle id="m-run-ring" cx="46" cy="46" r="41" fill="none" stroke="#7fd0ff" stroke-width="7" pathLength="100" stroke-dasharray="100 100"/></svg><span>Sprint</span></button>
+          <button id="m-trick" class="m-key" type="button">Trick</button>
           <button id="m-pass" class="m-key" type="button">Pass</button>
           <button id="m-kick" class="m-key" type="button"><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="41" fill="none" stroke="#3b3e63" stroke-width="7"/><circle id="m-kick-ring" cx="46" cy="46" r="41" fill="none" stroke="#4fe08a" stroke-width="7" pathLength="100" stroke-dasharray="0 100"/></svg><span>Schuss</span></button>
         </div>

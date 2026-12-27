@@ -121,7 +121,7 @@ class Kicker {
     return new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.6 });
   }
   face(m) { if (this.mood !== m) { this.mood = m; this.b.setFace(m); } }
-  place(x, z, yaw) { this.pos.set(x, 0, z); if (yaw != null) this.yaw = this.yawT = yaw; this.speed = 0; this.act = 'lauf'; this.actT = 0; this.kick = -1; this.roll = 0; this.lift = 0; this.jump = null; this.look = null; this.pep = 0; this.stance = 0; this.call = 0; this.lunge = -1; this.lean = 0; Object.assign(this.cur, REST); this.face('focus'); }
+  place(x, z, yaw) { this.pos.set(x, 0, z); if (yaw != null) this.yaw = this.yawT = yaw; this.speed = 0; this.act = 'lauf'; this.actT = 0; this.kick = -1; this.roll = 0; this.lift = 0; this.jump = null; this.look = null; this.pep = 0; this.stance = 0; this.call = 0; this.lunge = -1; this.finte = null; this.breit = 0; this.lean = 0; Object.assign(this.cur, REST); this.face('focus'); }
   /* Auf einen Punkt zulaufen; liefert den Restweg */
   runTo(x, z, v, dt, faceYaw) {
     const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz), s = Math.min(d, v * dt);
@@ -189,6 +189,17 @@ class Kicker {
       for (const [k, x] of [[l ? 'lhZ' : 'rhZ', l ? 1.05 : -1.05], [l ? 'lk' : 'rk', 0.05], [l ? 'rk' : 'lk', 1.25], [l ? 'rhX' : 'lhX', -0.75], ['spZ', l ? 0.4 : -0.4], ['y', -0.24], ['lsZ', 1.4], ['rsZ', -1.4]]) t[k] = lerp(t[k], x, q);
       if (this.lunge > 0.75) this.lunge = -1;
     }
+    if (this.breit) { t.lhZ = 0.5; t.rhZ = -0.5; t.lk = t.rk = 0.25; t.lhX = t.rhX = -0.25; t.y = -0.1; t.spX = 0.5; t.hdX = 0.35; } /* getunnelt: Beine weit auf, Blick nach unten */
+    if (this.finte) { /* Trick am Gegner, sg 1 = Ausweg zur eigenen rechten Seite (mit Blick zum Tor) */
+      const K = this.finte, s = clamp((K.t += dt) / K.dur, 0, 1), q = smooth(0, 0.12, s) * (1 - smooth(0.82, 1, s)), mix = (o, f) => { for (const k in o) t[k] = lerp(t[k], o[k], f); };
+      if (K.kind === 'seite') { /* Das Bein der falschen Seite kreist um den Ball, der Körper täuscht mit, dann geht es zur anderen */
+        const l = K.sg > 0, z = l ? 1 : -1, near = l ? 'l' : 'r', far = l ? 'r' : 'l', ph = smooth(0, 0.46, s) * Math.PI, a = 1 - smooth(0.4, 0.55, s), e = smooth(0.45, 0.6, s);
+        mix({ [near + 'hX']: -0.35 - 0.75 * Math.sin(ph), [near + 'hZ']: z * (-0.25 + 1.05 * smooth(0.12, 0.42, s)), [near + 'k']: 0.35 + 0.3 * Math.sin(ph), [far + 'k']: 0.55, [far + 'hX']: -0.3, spZ: z * 0.42, spY: z * 0.3, y: -0.11, lsZ: 1.25, rsZ: -1.25, le: -0.5, re: -0.5 }, q * a);
+        mix({ [near + 'hZ']: z * 0.6, [near + 'k']: 0.15, [near + 'hX']: 0.1, [far + 'hX']: -0.7, [far + 'k']: 0.9, spZ: -z * 0.4, spX: 0.35, y: -0.1, lsZ: 0.9, rsZ: -0.9 }, q * e);
+      } else if (K.kind === 'zurueck') { const e = smooth(0.15, 0.6, s); mix({ rhX: lerp(-1.05, 0.15, e), rk: lerp(0.75, 0.7, e), ra: 0.25, lk: 0.5, lhX: -0.25, spX: lerp(0.05, 0.3, e), hdX: 0.3, y: -0.08, lsZ: 1.1, rsZ: -1.1, le: -0.4, re: -0.4 }, q); }
+      else mix({ spX: 0.32, lsZ: 0.9, rsZ: -0.9 }, q);
+      if (s >= 1) this.finte = null;
+    }
     if (this.kick >= 0) { /* Schuss: ausholen, durchziehen, auspendeln (rechtes Bein) */
       this.kick += dt; const k = this.kick, back = smooth(0, 0.09, k) * (1 - smooth(0.09, 0.15, k)), thru = smooth(0.09, 0.17, k) * (1 - smooth(0.26, 0.5, k));
       t.rhX = lerp(t.rhX, 0.85, back); t.rk = lerp(t.rk, 1.5, back); t.rhX = lerp(t.rhX, -1.25, thru); t.rk = lerp(t.rk, 0.12, thru);
@@ -196,7 +207,7 @@ class Kicker {
       if (k > 0.55) this.kick = -1;
     }
     if (this.look != null) t.hdY = clamp(this.look, -1.15, 1.15);
-    const f = 1 - Math.exp(-dt * (this.kick >= 0 ? 45 : this.act === 'hecht' ? 26 : 20)), c = this.cur; for (const k in REST) c[k] += (t[k] - c[k]) * f;
+    const f = 1 - Math.exp(-dt * (this.kick >= 0 ? 45 : this.finte ? 32 : this.act === 'hecht' ? 26 : 20)), c = this.cur; for (const k in REST) c[k] += (t[k] - c[k]) * f;
     if (this.act !== 'jubel' && this.act !== 'hecht' && this.act !== 'trick') this.lift *= Math.exp(-dt * 10);
     let dy = this.yawT - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (!(this.act === 'trick' && this.trick && this.trick.kind === 'spin')) this.yaw += dy * (1 - Math.exp(-dt * 11));
     this.apply();

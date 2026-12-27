@@ -61,6 +61,16 @@ function playPractice() {
   });
 }
 
+/* Trickschule: drei Tricks mit dem Steuerknopf, danach ein Dribbling zum Anwenden */
+function playSchool() {
+  if (!MATCH.fits(0)) { toast(_t('Die Trickschule braucht die 3D-Ansicht.'), 'warn'); return; }
+  if (!S.settings.stick) { toast(_t('Die Trickschule braucht den Steuerknopf. Schalte ihn in den Einstellungen ein.'), 'warn'); return; }
+  openExtra({ st: 0, m: 0, calm: true, schule: true, tie: true, plan: '123X', day: _t('Trickschule'), head: player.name, sub: _t('Übersteiger, Sohlenzieher und Tunnel: Jeder Trick muss zweimal sitzen, dann wendest du sie im Dribbling an.'), line: '' }, (r) => {
+    back('karriere'); if (r.quit) return; audio.music('sieg'); const n = r.log.filter((x) => x.ok).length;
+    fin({ title: _t('Trickschule geschafft'), sub: _t('Setz die Tricks jetzt im Angriff und im Dribbling ein. „Trick“ leuchtet grün, wenn der Moment stimmt.'), us: '', them: '', score: n + '/' + r.log.length, body: `<ul class="fin-list">${r.kinds.map((k, i) => `<li><span>${r.log[i].ok ? '✅' : '🔁'}</span><span>${esc(_t(SCENE_NAME[k]))}</span><span></span></li>`).join('')}</ul>`, go: _t('Noch mal üben'), onGo: playSchool });
+  });
+}
+
 /* Match außerhalb der Karriere öffnen: keine Sterne, kein Spieltag */
 function openExtra(o, onDone) { audio.unlock(); endMiniGame(); G.state = 'match'; G.mode = 'extra'; G.m3 = null; G.stickers = []; G.venue = o.st; ui.over.hidden = true; ui.pause.hidden = true; $('#fin').hidden = true; showScreen('match'); MATCH.open(Object.assign({ derby: false, cup: false, onDone: (r) => { audio.crowdStop(); G.state = 'menu'; onDone(r); if (!o.calm && !o.fair) WOCHE.match(r); if (o.zaehlt && !r.quit) WOCHE.add({ liga: 1 }); }, onFail: () => { G.state = 'menu'; back('mehr'); toast(_t('Die 3D-Ansicht ist ausgefallen. Bitte starte die App neu.'), 'warn'); } }, o)); }
 function back(panel) { showScreen('start'); renderStart(); if (panel) openPanel(panel); }
