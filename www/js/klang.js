@@ -92,6 +92,8 @@ const audio = (() => {
     miss() { if (!klein()) chor('ohh', 'ohh', 0.25 + 0.25 * level, 4); },
     /* ab 0.28 der große Jubel, darunter Applaus */
     cheer(vol) { vol = vol || 0.22; if (klein()) chor('jubel', 'tor_klein', vol * 1.1, 4); else if (vol >= 0.28) chor('tor', 'tor', 0.5 + 0.3 * level, 6); else chor('jubel', 'applaus', vol * 1.3, 4); A.crowdSwell(1, 2.6); },
+    /* Klatschen für eine gute Aktion ohne Tor: am Bolzplatz und Waldrand eine kleine Gruppe, sonst die Tribüne */
+    clap() { if (klein()) chor('jubel', 'klatschen', 0.26, 4); else chor('jubel', 'applaus', 0.3, 4); A.crowdSwell(0.8, 2); },
     /* Publikum einschalten. place: Kulisse 0 bis 4, rain: Regen dazu */
     crowdStart(lv, place, rain) {
       A.crowdStop(); level = lv || 0; mood = 1; ort = place || 0; if (!live()) return; an = ++lauf;
