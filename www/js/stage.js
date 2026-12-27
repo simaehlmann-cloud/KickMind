@@ -55,6 +55,11 @@ class Juggle {
     }
     const H = next.idle && !this.demo ? 0.38 : 0.55 + (next.q || 0) * 0.45; // relative height, scaled by renderer
     let dur = 0.36 + H * 0.5; if (this.queue.length >= 2) dur *= 0.75;
+    /* Vorführung: zum Kopf und zurück ein höherer Bogen, der in 3D vor dem Gesicht vorbeiführt (ballPos) */
+    const face = this.demo && (from === 'head') !== (next.part === 'head') ? (from === 'head' ? next.part : from) : null;
+    if (face) { const low = face.startsWith('foot'); this.arc = { from, next, t: 0, dur: low ? 1.08 : 0.96, H: low ? 1.6 : 1.25, face: true }; return; }
+    /* von Knie zu Knie flacher, sonst stößt der Ball ans Kinn */
+    if (this.demo && /^(knee|thigh)/.test(from) && /^(knee|thigh)/.test(next.part)) { this.arc = { from, next, t: 0, dur: 0.66, H: 0.6, chin: true }; return; }
     this.arc = { from, next, t: 0, dur, H };
   }
   reset() { this.queue.length = 0; this.mode = 'juggle'; this.sad = 0; this.fall = null; this.cel = null; this.start('foot'); }
@@ -1030,7 +1035,11 @@ class ThreeRenderer {
       const p = (s - 0.72) / 0.28; return new V3(lerp(N.x, B.x, p), lerp(N.y, B.y, p) + arc(p, 0.3), lerp(N.z, B.z, p));
     }
     const wind = this.fx === 'leaves' ? Math.sin(J.t * 0.9) * 0.12 * 4 * s * (1 - s) : 0;
-    return new V3(lerp(A.x, B.x, s) + wind, lerp(A.y, B.y, s) + arc(s, a.H), lerp(A.z, B.z, s));
+    if (a.face) { /* p läuft immer vom Bein zum Kopf: erst vor dem Körper hoch, über dem Scheitel nach hinten */
+      const up = a.next.part === 'head', p = up ? s : 1 - s, L = up ? A : B, K = up ? B : A, e = smooth(0.3, 1, p);
+      return new V3(lerp(L.x, K.x, e) + wind, lerp(A.y, B.y, s) + arc(s, a.H), lerp(L.z, K.z, e) + 0.3 * smooth(0, 0.22, p) * (1 - smooth(0.3, 0.85, p)));
+    }
+    return new V3(lerp(A.x, B.x, s) + wind, lerp(A.y, B.y, s) + arc(s, a.H), lerp(A.z, B.z, s) + (a.chin ? 0.75 * s * (1 - s) : 0));
   }
   toScreen(v) { const p = v.clone().project(this.camera); return { x: (p.x + 1) / 2 * this.w, y: (1 - p.y) / 2 * this.h }; }
   frame(dt, onTouch) {

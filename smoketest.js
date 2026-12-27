@@ -141,9 +141,9 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     ok(mood[0] === "gast" && mood[1] && mood[2], `Gegentor: Gäste-Fans jubeln, die nächste Szene beginnt ruhig (${mood.join(", ")})`);
     const heim = await page.evaluate(() => { const t = startStage.three; if (!t) return ["kein 3D"]; const I = t.renderer.info, z = () => { startStage.setVenue(2); t.renderer.render(t.scene, t.camera); return I.memory.geometries; }, runde = () => { startStage.setVenue(1); t.renderer.render(t.scene, t.camera); return z(); }; runde(); const a = runde(); runde(); const b = runde(), P = t.props; player.jersey = (player.jersey + 1) % 6; startStage.rebuild(); const neu = t.props !== P && t.fanCol === figureOf(null).jersey; startStage.celebrate("fist"); const j = t.mood.k; startStage.setVenue(0); return [a === b, neu, j === "heim", I.programs.every((p) => !p.diagnostics || p.diagnostics.runnable)]; });
     ok(heim.every((x) => x === true), `Startseite: Publikum in deiner Farbe, jubelt mit, kein Speicher bleibt liegen (${heim.join(", ")})`);
-    /* Startseite: beide Füße, beide Knie und der Kopf kommen dran, und das Körperteil ist beim Kontakt am Ball (3D und Silhouette) */
+    /* Startseite: beide Füße, beide Knie und der Kopf kommen dran, das Körperteil ist beim Kontakt am Ball (3D und Silhouette), und der Ball fliegt nicht durch den Kopf (0,25 + 0,15) */
     const jonglage = await page.evaluate(() => [startStage.three, startStage.sil].map((R) => {
-      if (!R) return "fehlt"; const J = R.J, da = new Set(), malen = R.renderer ? R.renderer.render : null, w0 = R.w; let weit = 0, doppelt = 0, letzter = "";
+      if (!R) return "fehlt"; const J = R.J, da = new Set(), malen = R.renderer ? R.renderer.render : null, w0 = R.w; let weit = 0, doppelt = 0, frei = 9, letzter = "";
       if (malen) R.renderer.render = () => {}; else { R.draw = () => {}; if (!R.w) R.resize(390, 500, 1); } R.reset();
       for (let i = 0; i < 60 * 90; i++) {
         const t = J.arc.next.part;
@@ -153,10 +153,11 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
           else if (/^foot|^knee/.test(t)) { const j = R.joints(), p = { foot: j.rAnkle, foot2: j.lAnkle, knee: j.rKnee, knee2: j.lKnee }[t], c = R.contactPos(t); weit = Math.max(weit, Math.hypot(p.x - c.x, p.y - c.y) / R.u / 100); }
         }
         R.frame(1 / 60, () => {});
+        if (R.ch && J.s() > 0.08 && J.s() < 0.92) { R.ch.root.updateMatrixWorld(true); frei = Math.min(frei, R.ch.head.getWorldPosition(new THREE.Vector3()).distanceTo(R.ball.position)); }
       }
       if (malen) R.renderer.render = malen; else { delete R.draw; if (!w0) R.w = 0; } R.reset();
       const alle = ["foot", "foot2", "knee", "knee2", "head"].every((p) => da.has(p));
-      return alle && doppelt === 0 && weit < (R.ch ? 0.05 : 0.2) ? true : [...da].join("/") + " doppelt " + doppelt + " Abstand " + weit.toFixed(3);
+      return alle && doppelt === 0 && weit < (R.ch ? 0.05 : 0.2) && frei > 0.39 ? true : [...da].join("/") + " doppelt " + doppelt + " Abstand " + weit.toFixed(3) + " Kopf frei " + frei.toFixed(3);
     }));
     ok(jonglage.every((x) => x === true), `Startseite: Ball abwechselnd mit beiden Füßen, Knien und Kopf (${jonglage.join(", ")})`);
     ok(await page.evaluate(() => { startRun({ mode: "match", st: 0, m: 0 }); MATCH.B.renderer.domElement.dispatchEvent(new Event("webglcontextlost", { cancelable: true })); return !MATCH.active() && !MATCH.on && !MATCH.B && (G.state === "intro" || !$("#coach").hidden); }), "Grafik fällt aus: der Spieltag läuft mit Mini-Spielen weiter");
