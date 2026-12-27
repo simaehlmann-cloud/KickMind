@@ -572,6 +572,30 @@ class SilRenderer {
   }
 }
 
+/* Sparautomatik: misst die Zeit zwischen den Bildern und senkt bei Ruckeln die Stufe st um eins.
+   Der Stand gilt bis zum Neustart der App, damit nicht jedes Match wieder ruckelnd beginnt. */
+const SPAR = { match: { st: 0 }, stage: { st: 0 } };
+class Spar {
+  constructor(merk, max) { this.m = merk; this.max = max; this.neu(60); }
+  /* n Bilder nicht mitzählen: Laden und Umschalten ruckeln immer kurz */
+  neu(n) { this.warte = n; this.a = []; this.zaeh = 0; }
+  /* true: die Stufe hat sich geändert */
+  watch(ms) {
+    const M = this.m; if (M.fest || !(ms > 0)) return false;
+    if (ms >= 250) { this.neu(20); return false; }
+    if (this.warte > 0) { this.warte--; return false; }
+    this.a.push(ms); if (this.a.length < 40) return false;
+    const a = this.a.sort((x, y) => x - y), mitte = a[20], schnitt = a.reduce((s, x) => s + x, 0) / 40, spaet = a.filter((x) => x > 25).length; this.a = [];
+    /* unter etwa 48 Bildern je Sekunde, oder fast jedes dritte Bild kommt zu spät */
+    if (mitte <= 21 && spaet < 12) { this.zaeh = 0; return false; }
+    if (mitte <= 26 && ++this.zaeh < 2) return false;
+    M.leer = M.st && schnitt > M.vor * 0.93 ? (M.leer || 0) + 1 : 0; M.vor = schnitt; this.neu(20);
+    if (M.st < this.max) { M.st++; return true; }
+    /* Hat keine Stufe geholfen, bremst nicht die Grafik (Stromsparmodus: fest 30 Bilder): dann lieber schön */
+    M.fest = true; if (M.leer < this.max) return false; M.st = 1; return true;
+  }
+}
+
 /* ---------- Look 2: 3D figure (three.js) ---------- */
 class ThreeRenderer {
   constructor(cv, demo, figFn) {
@@ -584,7 +608,7 @@ class ThreeRenderer {
     if (T.ColorManagement) T.ColorManagement.legacyMode = false;
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.outputEncoding = T.sRGBEncoding; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
     this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(35, 1.5, 0.1, 100);
-    this.J = new Juggle(demo); this.BALL_R = 0.15; this.yaw = 0.15; this.w = 0;
+    this.J = new Juggle(demo); this.BALL_R = 0.15; this.yaw = 0.15; this.w = 0; this.st = SPAR.stage.st;
     this.sp = new Springs({ kHip: [520, 0.7], kKnee: [420, 0.62], kAnk: [300, 0.6], sHip: [520, 0.7], sKnee: [420, 0.62], sAnk: [300, 0.6], hipsY: [240, 0.5], spX: [150, 0.55], spZ: [150, 0.55], hdX: [120, 0.5], hdZ: [120, 0.5], lSh: [95, 0.42], rSh: [95, 0.42], lEl: [110, 0.45], rEl: [110, 0.45], lShX: [95, 0.45], rShX: [95, 0.45], hair: [60, 0.3] });
     this.fanT = { value: 0 }; this.fanH = { value: 0.2 }; this.mood = new FanMood(); /* Publikum, siehe zuschauer.js */
     this.buildWorld(); this.rebuild();
@@ -740,7 +764,8 @@ class ThreeRenderer {
       }
     }
     this.fanCol = seats.length ? this.figFn().jersey : null;
-    if (seats.length) fanCrowd({ parent: P, time: this.fanT, hype: this.fanH, mood: this.mood, col: this.fanCol, gast: '#8a8fa8', rim: '#9ec0ff', glimm: sc >= 2 ? 0.16 : 0, nah: 30, mitte: 120, rang: (p) => Math.hypot(p.x * 1.5, p.z - 4) + p.y * 0.5 }, seats, sr);
+    this.umriss = !seats.length ? [] : fanCrowd({ parent: P, time: this.fanT, hype: this.fanH, mood: this.mood, col: this.fanCol, gast: '#8a8fa8', rim: '#9ec0ff', glimm: sc >= 2 ? 0.16 : 0, nah: 30, mitte: 120, fern: FAN_FERN, rang: (p) => Math.hypot(p.x * 1.5, p.z - 4) + p.y * 0.5 }, seats, sr);
+    for (const u of this.umriss) u.visible = this.st < 3;
     this.buildFx(STAGES.find((x) => x.scene === sc).fx);
   }
   /* Teilchen: Blätter, Regen, Konfetti */
@@ -1017,7 +1042,9 @@ class ThreeRenderer {
     for (const s of this.ch.hair.sway) { s.rotation.x = 0.25 + g('hair'); s.rotation.z = g('hair') * 0.6; }
   }
   setFace(m) { const f = this.ch.face; f.smile.visible = m === 'focus'; f.open.visible = m === 'cheer'; f.o.visible = m === 'shock'; for (const e of f.eyes) e.scale.set(1, m === 'cheer' ? 0.32 : m === 'shock' ? 1.25 : 1, 1); f.brows.forEach((b) => { b.position.y = m === 'shock' ? 0.14 : 0.115; }); this.face = m; }
-  resize(w, h, dpr) { if (w === this.w && h === this.h && dpr === this.dpr) return; this.w = w; this.h = h; this.dpr = dpr; this.renderer.setPixelRatio(Math.min(dpr, 2)); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+  resize(w, h, dpr) { if (w === this.w && h === this.h && dpr === this.dpr) return; this.w = w; this.h = h; this.dpr = dpr; this.renderer.setPixelRatio(Math.min(dpr, [2, 1.5, 1][Math.min(this.st, 2)])); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+  /* Sparstufe: 1 und 2 senken die Auflösung, 3 lässt die Umrisse der Fans weg */
+  stufe(n) { if (n === this.st) return; this.st = n; for (const u of this.umriss || []) u.visible = n < 3; if (this.w) { const d = this.dpr; this.dpr = 0; this.resize(this.w, this.h, d); this.renderer.render(this.scene, this.camera); } }
   reset() { this.J.reset(); this.setFace('focus'); this.mood.clear(); }
   push(t) { this.J.push(t); } rescue() { this.J.rescue(); }
   drop(cb) { const p = this.ballPos(); this.J.mode = 'fall'; this.J.queue.length = 0; this.J.fall = { p, v: new this.T.Vector3(rand(-1.2, 1.2), 0.6, rand(0.8, 1.6)), t: 0, cb }; this.setFace('shock'); this.mood.react('knapp', 1.2); }
@@ -1092,7 +1119,7 @@ const want3d = () => player.look === '3d' && HAS_3D && !gl3dBroken;
 /* Fassade: wählt den Look, zeigt Kontakt-Beschriftungen */
 class Stage {
   constructor(canvas, demo, figFn) {
-    this.demo = demo; this.figFn = figFn; this.wrap = canvas.parentElement; this.cv2 = canvas; this.labels = []; this.venue = 0;
+    this.demo = demo; this.figFn = figFn; this.wrap = canvas.parentElement; this.cv2 = canvas; this.labels = []; this.venue = 0; this.spar = new Spar(SPAR.stage, 3);
     const abs = (c) => { c.style.position = 'absolute'; c.style.inset = '0'; c.style.width = '100%'; c.style.height = '100%'; };
     abs(canvas);
     this.cv3 = document.createElement('canvas'); abs(this.cv3); this.cv3.style.touchAction = 'pan-y'; this.cv3.hidden = true; this.cv3.style.transformOrigin = '50% 60%';
@@ -1156,7 +1183,10 @@ class Stage {
   celebrate(kind) { this.r.J.celebrate(kind); this.hype(2.2); if (this.three) this.three.mood.react('heim', 2.6); if (this.r.burst) this.r.burst(2.5); }
   /* kurzer Jubel-Text über dem Spieler (Highlights) */
   shout(text, color) { const w = this.ow || 300, h = this.oh || 200; this.labels.push({ text: tr(text), x: w * 0.5, y: h * 0.3, t: 0, color: color || '#ffd23f' }); }
+  /* ms: Abstand zum letzten Bild, siehe Spar */
+  watch(ms) { if (this.mode !== '3d') return; this.spar.watch(ms); this.three.stufe(SPAR.stage.st); }
   draw() {
+    if (!this.labels.length && this.leer) return; this.leer = !this.labels.length; /* leere Schrift-Ebene nicht jedes Bild neu wischen */
     const c = this.ov.getContext('2d'), dpr = this.od || 1, w = this.ow || 0;
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.ov.width, this.ov.height); c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.textAlign = 'center'; c.textBaseline = 'middle';

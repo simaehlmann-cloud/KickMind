@@ -57,7 +57,7 @@ const MATCH = { on: true };
   /* ---------- Ablauf des Matches ---------- */
   function open(o) {
     opts = o; rnd = o.seed ? seeded(o.seed) : Math.random; G.lastFree = -1; G.swap = false; ui3.flash.className = 'm-flash'; if (B && sig !== signature()) drop();
-    if (!B) build();
+    if (!B) { build(); B.warm(); }
     lv = o.lv ? level(o.lv[1], o.lv[0], foe()) : level(o.m, o.st, foe()); if (o.calm) lv = Object.assign({}, lv, CALM); PASS_V = o.rain ? 18.5 : 16;
     /* Werte aus dem Kopf-Profil. Im Duell zählen sie nicht, dort sollen beide dieselben Chancen haben */
     PW = Object.fromEntries(SKILL_IDS.map((k) => [k, o.fair ? 1 : 1 + perkPct(o.skills || S.skills, k) / 100])); PASS_V *= PW.denken; SHOT_V = 21 * PW.augehand; lv.tol *= PW.timing; if (!S.settings.stick) { lv.shot *= PW.reaktion; lv.press *= PW.reaktion; }

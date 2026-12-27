@@ -30,11 +30,13 @@ const REST = { lhX: -0.08, lk: 0.14, la: -0.06, rhX: -0.08, rk: 0.14, ra: -0.06,
 
 /* Geometrie vereinfachen: Ecken, die im selben Würfel der Kantenlänge z liegen und zum selben Gelenk
    (mit colors: auch zur selben Farbe) gehören, werden eine. Zusammengefallene Dreiecke entfallen. */
+const tint = (v) => Math.max(0, Math.min(12, Math.round(v * 12)));
 function thin(g, z, colors) {
   const A = g.attributes, P = A.position, N = A.normal, C = A.color, S = A.skinIndex, ix = g.index, map = new Map(), to = new Uint32Array(P.count), pos = [], nor = [], col = [], si = [], cnt = [];
   for (let i = 0; i < P.count; i++) {
-    let k = Math.round(P.getX(i) / z) + ',' + Math.round(P.getY(i) / z) + ',' + Math.round(P.getZ(i) / z) + ',' + S.getX(i);
-    if (colors) k += ',' + Math.round(C.getX(i) * 12) + ',' + Math.round(C.getY(i) * 12) + ',' + Math.round(C.getZ(i) * 12) + ',' + Math.round(N.getX(i)) + Math.round(N.getY(i)) + Math.round(N.getZ(i));
+    /* Schlüssel als eine Zahl (unter 2^53), viel schneller als Text: Ort je 10 Bit, Gelenk, Farbe, Richtung */
+    let k = (((Math.round(P.getX(i) / z) + 512) * 1024 + Math.round(P.getY(i) / z) + 512) * 1024 + Math.round(P.getZ(i) / z) + 512) * 40 + S.getX(i);
+    if (colors) k = ((((k * 13 + tint(C.getX(i))) * 13 + tint(C.getY(i))) * 13 + tint(C.getZ(i))) * 27) + (Math.round(N.getX(i)) + 1) * 9 + (Math.round(N.getY(i)) + 1) * 3 + Math.round(N.getZ(i)) + 1;
     let n = map.get(k); if (n == null) { n = cnt.length; map.set(k, n); cnt.push(0); pos.push(0, 0, 0); nor.push(0, 0, 0); col.push(C.getX(i), C.getY(i), C.getZ(i)); si.push(S.getX(i), 0, 0, 0); }
     to[i] = n; cnt[n]++; pos[n * 3] += P.getX(i); pos[n * 3 + 1] += P.getY(i); pos[n * 3 + 2] += P.getZ(i); nor[n * 3] += N.getX(i); nor[n * 3 + 1] += N.getY(i); nor[n * 3 + 2] += N.getZ(i);
   }
@@ -44,7 +46,7 @@ function thin(g, z, colors) {
   const q = new THREE.BufferGeometry(), F = (n, a, s) => q.setAttribute(n, new THREE.BufferAttribute(a, s)); q.setIndex(m > 65535 ? new THREE.BufferAttribute(new Uint32Array(idx), 1) : new THREE.BufferAttribute(new Uint16Array(idx), 1));
   F('position', new Float32Array(pos), 3); F('normal', new Float32Array(nor), 3); F('color', new Float32Array(col), 3); F('skinIndex', new Uint8Array(si), 4); F('skinWeight', w, 4); return q;
 }
-const FEIN = [0.012, 0.018], SHADE_MAT = new THREE.MeshBasicMaterial(); /* Kantenlänge für Körper und Umrisslinie in m */
+const FEIN = [0.03, 0.045, 0.018], SHADE_MAT = new THREE.MeshBasicMaterial(); /* Kantenlänge in m: Körper und Umrisslinie der einfachen Figuren, Umrisslinie von dir und dem Rivalen */
 class Kicker {
   /* low: weniger Dreiecke, für Figuren, die nie groß im Bild sind */
   constructor(scene, look, low) {
@@ -100,13 +102,13 @@ class Kicker {
       return g;
     };
     const skel = new T.Skeleton(bones), rc = this.scene.userData.rim || '#ffffff'; if (kitMat) rimLight(kitMat, rc);
-    const solid = [], put = (list, mat, shadow) => { if (!list.length) return; let g = merge(list); if (shadow) solid.push(g); if (this.low && !mat.map) { const q = thin(g, FEIN[shadow ? 0 : 1], shadow); if (!shadow) g.dispose(); g = q; } const s = new T.SkinnedMesh(g, mat); s.frustumCulled = false; s.receiveShadow = shadow; root.add(s); s.updateMatrixWorld(true); s.bind(skel, new T.Matrix4()); };
+    const solid = [], put = (list, mat, shadow) => { if (!list.length) return; let g = merge(list); if (shadow) solid.push(g); if (!mat.map && (this.low || !shadow)) { const q = thin(g, this.low ? FEIN[shadow ? 0 : 1] : FEIN[2], shadow); if (!shadow) g.dispose(); g = q; } const s = new T.SkinnedMesh(g, mat); s.frustumCulled = false; s.receiveShadow = shadow; root.add(s); s.updateMatrixWorld(true); s.bind(skel, new T.Matrix4()); };
     const made = [[parts.body, rimLight(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }), rc), true], [parts.kit, kitMat, true], [parts.hull, new T.MeshBasicMaterial({ color: '#1a1424', side: T.BackSide }), false]];
     const geos = made.map(([l, m, s]) => [l, m, s]);
     geos.forEach(([l, m, s]) => put(l, m, s));
     root.traverse((m) => { if (m.isMesh) m.castShadow = false; });
     /* Den Schatten wirft eine grobe Fassung der Figur; sie ist nur beim Zeichnen der Schatten da (siehe Buehne) */
-    this.shade = solid.map((g) => { const s = new T.SkinnedMesh(thin(g, 0.055, false), SHADE_MAT); s.frustumCulled = false; s.castShadow = true; s.visible = false; root.add(s); s.updateMatrixWorld(true); s.bind(skel, new T.Matrix4()); return s; });
+    this.shade = solid.map((g) => { const s = new T.SkinnedMesh(thin(g, 0.08, false), SHADE_MAT); s.frustumCulled = false; s.castShadow = true; s.visible = false; root.add(s); s.updateMatrixWorld(true); s.bind(skel, new T.Matrix4()); return s; });
     for (const m of drop) m.parent.remove(m);
     /* Rückennummer: die Kamera steht meist hinter der Figur */
     if (num) { if (kitMat) num.material = this.plate(); const bk = num.clone(); bk.position.set(0, 0.27, -0.137); bk.rotation.y = Math.PI; bk.scale.setScalar(1.55); num.parent.add(bk); }
@@ -241,12 +243,12 @@ class Buehne {
     const sm = r.shadowMap, cast = sm.render, shade = (on) => { for (const f of this.figs) for (const s of f.shade) s.visible = on; };
     sm.render = (...a) => { shade(true); cast.apply(sm, a); shade(false); };
     this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(55, 0.5, 0.1, 220); this.camera.position.set(0, 5, 30);
-    this.time = { value: 0 }; this.hype = { value: 0.25 }; this.pr = 2; this.slow = [];
+    this.time = { value: 0 }; this.hype = { value: 0.25 }; this.pr = 2; this.spar = new Spar(SPAR.match, 4);
     this.glowTex = this.tex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 2, 64, 64, 64); r.addColorStop(0, 'rgba(255,250,225,1)'); r.addColorStop(0.18, 'rgba(255,240,200,0.55)'); r.addColorStop(1, 'rgba(255,220,160,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
     this.scene.userData.rim = this.th.rim; this.figs = this.scene.userData.figs = [];
     this.world();
     this.kit = borrow(this.scene, null); this.kit.makeBall(ball); this.ball = this.kit.ball; this.ball.castShadow = true;
-    this.trail(); this.marks(); this.confetti();
+    this.trail(); this.marks(); this.confetti(); this.stufe(SPAR.match.st, true);
   }
   resize(w, h) { this.w = w; this.h = h; this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.pr)); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   tex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t; }
@@ -516,6 +518,23 @@ class Buehne {
   ray(sx, sy) { const r = this.rc || (this.rc = new THREE.Raycaster()); r.setFromCamera({ x: sx / this.w * 2 - 1, y: 1 - sy / this.h * 2 }, this.camera); return r.ray; }
   onPlane(sx, sy, axis, at) { const { origin: o, direction: d } = this.ray(sx, sy); const k = (at - o[axis]) / d[axis]; return k > 0 && isFinite(k) ? o.clone().addScaledVector(d, k) : null; }
   render() { this.stepBlobs(); this.renderer.render(this.scene, this.camera); }
-  /* Langsames Gerät: Auflösung stufenweise senken, zuletzt Schatten aus */
-  watch(ms) { this.slow.push(ms); if (this.slow.length < 40) return; const a = this.slow.sort((x, y) => x - y)[20]; this.slow = []; if (a > 26) { if (this.pr > 1) { this.pr = Math.max(1, this.pr - 0.5); this.resize(this.w, this.h); } else if (this.fanRand && this.fanRand.some((o) => o.visible)) for (const o of this.fanRand) o.visible = false; else if (this.key.castShadow) this.key.castShadow = false; } }
+  /* Langsames Gerät: erst Auflösung senken, dann Umrisse der Fans aus, zuletzt die Schatten.
+     Im laufenden Match bleibt das Schattenlicht an und die Schattenkarte nur leer: das Licht umzuschalten
+     hieße, alle Farbprogramme neu zu übersetzen, und das Bild stünde kurz still. */
+  watch(ms) { if (!this.spar.watch(ms)) return; this.stufe(SPAR.match.st); this.render(); /* neue Größe leert die Leinwand: gleich wieder füllen */ }
+  stufe(n, neu) {
+    this.pr = [2, 1.5, 1][Math.min(n, 2)]; for (const o of this.fanRand || []) o.visible = n < 3; if (this.w) this.resize(this.w, this.h);
+    const r = this.renderer, sm = r.shadowMap, map = this.key.shadow.map;
+    if (neu) this.key.castShadow = n < 4;
+    else if (n < 4) sm.autoUpdate = true;
+    else if (sm.autoUpdate && map) { const c = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(); r.setClearColor('#ffffff', 1); r.setRenderTarget(map); r.clear(); r.setRenderTarget(null); r.setClearColor(c, a); sm.autoUpdate = false; }
+  }
+  /* Vor dem Anpfiff einmal alles zeichnen, auch was noch verborgen ist: sonst übersetzt die Grafikkarte
+     Kreise, Flugbahn, Ballspur und Konfetti erst beim ersten Auftritt, und das Bild hakt */
+  warm() {
+    for (let i = 0; i < 3; i++) this.spot(i, 0, 0, 1, '#ffffff'); this.arc((u, v) => v.set(0, 1, 0), 1, '#ffffff');
+    const grob = new Set(this.figs.flatMap((f) => f.shade)), weg = [], cull = [];
+    this.scene.traverse((o) => { if (grob.has(o)) return; if (!o.visible) { weg.push(o); o.visible = true; } if (o.frustumCulled) { cull.push(o); o.frustumCulled = false; } });
+    try { this.render(); } finally { for (const o of weg) o.visible = false; for (const o of cull) o.frustumCulled = true; this.clearSpots(); this.arc(null); }
+  }
 }
