@@ -868,6 +868,60 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     await ctx.close();
   }
 
+  /* Ecke mit Steuerknopf: jeder Kreis lässt sich antippen, auch wo die Fläche des Steuerknopfs darüberliegt */
+  if (dran()) for (const [w, h] of [[360, 640], [320, 568], [390, 844], [844, 390]]) {
+    const { ctx, page } = await open({ viewport: { width: w, height: h }, stick: true, save: { tutorialDone: true } });
+    await page.waitForFunction(() => KM_MODELS.ready);
+    const r = [];
+    for (let k = 0; k < 5; k++) {
+      const p = await page.evaluate((k) => {
+        window.requestAnimationFrame = () => 0; if (MATCH.active()) $("#m-quit").click(); $("#fin").hidden = true;
+        openExtra({ st: 0, m: 0, tie: true, plan: "EEE", line: "" }, () => {}); MATCH.kickoff(); if (MATCH.G.info) $("#m-i-go").click();
+        for (let i = 0; i < 900 && MATCH.G.phase !== "laufen"; i++) MATCH.step(1 / 60);
+        MATCH.G.path = [k, (k + 1) % 5]; const q = MATCH.spots[k]; return MATCH.B.toScreen(q[0], 0, q[1]);
+      }, k);
+      await page.mouse.click(p.x, p.y);
+      r.push(await page.evaluate((k) => { const g = MATCH.G, s = g.step; for (let i = 0; i < 90; i++) MATCH.step(1 / 60); const q = MATCH.spots[k], h = MATCH.me().pos; return s === 1 && g.step === 1 && Math.hypot(h.x - q[0], h.z - q[1]) < 0.4; }, k));
+    }
+    ok(r.every(Boolean), `${w}×${h}: Ecke, alle fünf Kreise antippbar, der Spieler läuft hin (${r})`);
+    /* Ziehen am Steuerknopf direkt über dem Kreis bleibt Laufen und wählt nichts */
+    const z = await page.evaluate(() => { MATCH.G.path = [1, 0]; MATCH.G.step = 0; MATCH.G.again = false; const q = document.querySelector("#m-stick").getBoundingClientRect(); return { x: q.left + 60, y: q.top + 20 }; });
+    await page.mouse.move(z.x, z.y); await page.mouse.down(); await page.mouse.move(z.x + 40, z.y, { steps: 4 });
+    const zieh = await page.evaluate(() => MATCH.pad.x > 0.5); await page.mouse.up();
+    ok(zieh && await page.evaluate(() => MATCH.G.step === 0 && MATCH.G.phase === "laufen" && !MATCH.G.again && MATCH.pad.x === 0), `${w}×${h}: Ziehen am Steuerknopf zählt nicht als Tippen`);
+    await ctx.close();
+  }
+
+  /* Geräusche an/aus (Einstellungen und Pause), Zoomen ist abgeschaltet */
+  if (dran()) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-DE", hasTouch: true, isMobile: true }), page = await ctx.newPage(); watch(page);
+    await page.goto(APP); await page.evaluate(() => localStorage.setItem("kickmind.save", JSON.stringify({ tutorialDone: true, practiced: true }))); await page.goto(APP); await page.waitForTimeout(600);
+    await page.tap("#btn-settings"); await page.tap('#set-fx [data-v="0"]');
+    ok(await page.evaluate(() => !S.settings.fx && !audio.fxOn && audio.on && audio.musicOn && $("#set-fx [data-v='0']").getAttribute("aria-pressed") === "true"), "Geräusche aus, Musik bleibt an");
+    await page.goto(APP); await page.waitForTimeout(600);
+    ok(await page.evaluate(() => !audio.fxOn && !S.settings.fx && S.settings.music), "Geräusche aus bleibt nach dem Neustart gespeichert");
+    await page.tap("#btn-start"); await rivalCard(page); await page.evaluate(() => { MATCH.kickoff(); if (MATCH.G.info) $("#m-i-go").click(); });
+    const still = await page.evaluate(() => audio.crowdOn()); await page.tap("#m-btn-pause"); await page.screenshot({ path: `${SHOTS}/pause-geraeusche.png` });
+    await page.tap('#m-fx [data-v="1"]'); await page.tap("#m-resume"); const laut = await page.evaluate(() => audio.crowdOn() && S.settings.fx);
+    await page.tap("#m-btn-pause"); await page.tap('#m-fx [data-v="0"]'); await page.tap("#m-resume");
+    ok(!still && laut && await page.evaluate(() => !audio.crowdOn()), "Geräusche lassen sich in der Pause des Matches umschalten");
+    ok(await page.evaluate(() => { setSound(false); setFx(true); return audio.on && audio.fxOn && S.settings.sound; }), "Geräusche einschalten hebt „Ton aus“ auf");
+    await ctx.close();
+    /* Zwei Finger auseinanderziehen: Karriere und Einstellungen bleiben, wie sie sind. Gegenprobe ohne die Sperre */
+    const zoom = async (frei) => {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), p = await c.newPage(), out = []; watch(p);
+      if (frei) await p.route("**/index.html", async (r) => { const x = await r.fetch(); await r.fulfill({ response: x, body: (await x.text()).replace("maximum-scale=1, user-scalable=no, ", "").replace("touch-action: pan-x pan-y;", "") }); });
+      await p.goto(APP); await p.evaluate(() => localStorage.setItem("kickmind.save", JSON.stringify({ tutorialDone: true, practiced: true }))); await p.goto(APP); await p.waitForTimeout(600);
+      const cdp = await c.newCDPSession(p), t = (type, d) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: d ? [{ x: 195 - d, y: 500, id: 1 }, { x: 195 + d, y: 500, id: 2 }] : [] });
+      for (const auf of ["openPanel('karriere')", "closePanel(); openSettings()"]) {
+        await p.evaluate(auf); await p.waitForTimeout(200); await t("touchStart", 30); for (let d = 40; d <= 150; d += 10) { await t("touchMove", d); await p.waitForTimeout(16); } await t("touchEnd", 0); await p.waitForTimeout(300); out.push(await p.evaluate(() => visualViewport.scale));
+      }
+      await c.close(); return out;
+    };
+    const zu = await zoom(false), offen = await zoom(true);
+    ok(zu.every((z) => z === 1) && offen[0] > 1.2, `Zoomen mit zwei Fingern ist aus (${zu}, Gegenprobe ${offen})`);
+  }
+
   /* ---------- Englisch und kleine Displays ---------- */
   for (const [w, h, loc] of [[360, 740, "en-GB"], [320, 568, "de-DE"], [768, 1024, "en-US"]]) {
     const { ctx, page } = await open({ viewport: { width: w, height: h }, locale: loc, save: { tutorialDone: true } });
