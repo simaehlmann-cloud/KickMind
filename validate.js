@@ -25,7 +25,7 @@ const visible = html => html.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/
 /* ---------- Dateien und Syntax ---------- */
 const index = R("www/index.html"), config = R("config.xml");
 const scripts = [...index.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]).filter(s => s !== "cordova.js");
-const ORDER = ["vendor/three.min.js", "vendor/gltf-loader.min.js", ...["models", "core", "klang", "i18n", "data", "state", "safe", "stage", "haare", "buehne", "zuschauer", "match", "minigames", "highlights", "shop", "iap", "extras", "jonglieren", "liga", "saison", "app"].map(f => `js/${f}.js`)];
+const ORDER = ["vendor/three.min.js", "vendor/gltf-loader.min.js", ...["models", "core", "aufnahmen", "klang", "i18n", "data", "state", "safe", "stage", "haare", "buehne", "zuschauer", "match", "minigames", "highlights", "shop", "iap", "extras", "jonglieren", "liga", "saison", "app"].map(f => `js/${f}.js`)];
 const OWN = ORDER.filter(f => f.startsWith("js/"));
 ok(JSON.stringify(scripts) === JSON.stringify(ORDER), "index.html bindet die Skripte in falscher Reihenfolge ein: " + scripts.join(", "));
 ok(index.indexOf('<script src="cordova.js"></script>') > index.indexOf("js/app.js"), "cordova.js muss nach den App-Skripten stehen");
@@ -43,6 +43,11 @@ for (const m of index.matchAll(/url\("([^"]+)"\)/g)) ok(exists("www/" + m[1]), `
 ok(!exists("www/sw.js") && !exists("www/manifest.json"), "Webfassung-Reste gehören nicht in die App");
 for (const f of OWN) ok(!/[\u2028\u2029\u200B\uFEFF]/.test(R("www/" + f)), `www/${f} enthält unsichtbare Sonderzeichen`);
 info(`${scripts.length} Skripte vorhanden, syntaktisch korrekt, richtige Reihenfolge`);
+
+/* Aufnahmen: die gepackte Datei passt zu tools/klang, jede steht in den Quellen */
+{ const q = R("tools/klang/QUELLEN.md"), js = R("www/js/aufnahmen.js"), files = fs.readdirSync(path.join(__dirname, "tools/klang")).filter(f => /\.(mp3|wav)$/.test(f));
+  for (const f of files) { const k = f.replace(/\..*/, ""); ok(js.includes(`  ${k}: '${fs.readFileSync(path.join(__dirname, "tools/klang", f)).toString("base64")}',`), `${f} ist nicht gepackt: python3 tools/pack-klang.py`); ok(q.includes("`" + f + "`") || q.includes("`" + k + "`"), `${f} fehlt in tools/klang/QUELLEN.md`); }
+  ok((js.match(/^  \w+: '/gm) || []).length === files.length, "aufnahmen.js enthält überzählige Klänge"); info(`${files.length} Aufnahmen gepackt, Quellen vermerkt`); }
 
 /* ---------- iOS 15 (deployment-target): nichts Neueres verwenden ---------- */
 const NEU = [
