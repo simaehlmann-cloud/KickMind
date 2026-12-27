@@ -400,6 +400,42 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     await ctx.close();
   }
 
+  /* ---------- Pass in die Lücke: was man beim Tippen sieht, passiert auch ---------- */
+  if (dran()) {
+    const { ctx, page } = await open({ save: { tutorialDone: true } });
+    const r = await page.evaluate(() => {
+      window.requestAnimationFrame = () => 0; startRun({ mode: "free", st: 0 }); G.state = "play"; ui.intro.hidden = true;
+      const x = document.createElement("canvas").getContext("2d"), ds = window.drawShirt, db = window.drawBall; let shirts = [], ball = null;
+      window.drawShirt = (g, a, y, d) => shirts.push([a, y, d]); window.drawBall = (g, a, y, q) => { ball = [a, y, q]; };
+      /* liegt ein Punkt des Balls auf einem Trikot der Abwehrkette? */
+      const touch = () => shirts.slice(1).some((s) => { for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, px = ball[0] + Math.cos(a) * ball[2], py = ball[1] + Math.sin(a) * ball[2]; if (x.isPointInPath(SHIRT_PATH, (px - s[0]) / s[2] * 40 + 20, (py - s[1]) / s[2] * 40 + 20)) return true; } return false; });
+      const o = { gut: 0, durch: 0, fehl: 0, leer: 0, uhr: 0, frueh: 0 };
+      for (const lvl of [0, 2, 5, 10]) for (const [wind, tap] of [[0, 1], [26, 1], [0, 0.88]]) for (let i = 0; i < 40; i++) {
+        VENUE_MOD.wind = wind; VENUE_MOD.tap = tap; ui.play.innerHTML = ""; let hit = 0, err = 0, prev = null;
+        const mg = PassGame(ui.play, lvl, { hit() { hit++; }, error() { err++; return true; }, timeout() {}, complete() {} }), miss = i % 4 === 3, q = (i % 40) / 40 * 1.98 - 0.99;
+        for (let k = 0; k < 1500; k++) {
+          mg.update(1 / 60); const p = mg.probe(), s = prev == null ? -9 : (p.dx < prev ? -1 : 1) * p.dx / p.ok; prev = p.dx;
+          if (miss ? !(p.dx > p.ok && p.dx < p.ok * (1.05 + i / 10) && s < 0) : !(p.dx < p.ok && s >= q)) continue;
+          const left = mg.timer().left; let t = false, end = false; mg.onDown(); if (miss && err) o.frueh++;
+          while (mg.probe().fly) { shirts = []; mg.update(1 / 60); if (mg.probe().fly) { end = touch(); t = t || end; } }
+          if (Math.abs(mg.timer().left - left) > 1e-6) o.uhr++;
+          if (hit) { o.gut++; if (t) o.durch++; } else if (err) { o.fehl++; if (!end) o.leer++; }
+          break;
+        }
+        mg.destroy();
+      }
+      VENUE_MOD.wind = 0; VENUE_MOD.tap = 1;
+      /* Rundenende erst, wenn der letzte Pass angekommen ist */
+      let fin = 0, letzter = false; ui.play.innerHTML = ""; const mg = PassGame(ui.play, 0, { hit() {}, error() { return true; }, timeout() { fin = -1; }, complete() { fin = 1; } });
+      for (let k = 0; k < 6000 && !fin; k++) { mg.update(1 / 60); const p = mg.probe(); if (!fin && !p.fly && p.dx < p.ok * 0.6) { mg.onDown(); if (mg.progress() === "5 / 5") letzter = fin === 0 && mg.probe().fly; } }
+      mg.destroy(); window.drawShirt = ds; window.drawBall = db; G.mg = null; G.state = "menu"; return { ...o, fin, letzter };
+    });
+    ok(r.gut > 300 && r.durch === 0, "Pass in die Lücke: gelungener Pass berührt nie ein Trikot " + JSON.stringify(r));
+    ok(r.fehl > 80 && r.leer === 0 && r.frueh === 0, "Pass in die Lücke: Fehlpass endet immer bei einem Abwehrspieler");
+    ok(r.uhr === 0 && r.fin === 1 && r.letzter, "Pass in die Lücke: Uhr steht in der Zeitlupe, Runde endet erst nach dem letzten Pass");
+    await ctx.close();
+  }
+
   /* ---------- Neue Mini-Spiele: mit gutem Spiel zu schaffen ---------- */
   if (dran()) {
     const { ctx, page } = await open({ save: { tutorialDone: true } });
