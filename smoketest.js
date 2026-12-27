@@ -66,7 +66,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
      how: "win" trifft und hält alles, "lose" tut nichts, "draw" hält und verschießt alles */
   const play3d = (page, m, how, st = 0) => page.evaluate(async ([m, how, st]) => {
     window.requestAnimationFrame = () => 0; startRun({ mode: "match", st, m }); if (G.state !== "match") return "kein Match";
-    MATCH.kickoff(); const M = MATCH, g = M.G, seen = {}; let n = 0, extra = false;
+    MATCH.kickoff(); const M = MATCH, g = M.G, seen = {}; let n = 0, halb = 0, extra = false;
     while (M.active() && n++ < 30000) {
       seen[g.phase] = 1; extra = extra || g.extra;
       if (how !== "lose") {
@@ -82,12 +82,13 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
         }
         if (g.phase === "kontra" && g.own.ft >= 0 && !g.own.dive) M.doDive(-g.own.side * 60, 0);
       }
+      if (g.phase === "halbzeit") { M.step(1 / 60); halb++; $("#m-h-go").click(); }
       if (g.phase === "replay") g.rt += 1;
       M.step(1 / 60);
       const b = M.B && M.B.ball.position; if (b && !isFinite(b.x + b.y + b.z)) return "NaN in " + g.phase;
     }
     await new Promise((r) => setTimeout(r, how === "win" ? 3800 : 900));
-    return { state: G.state, home: g.home, away: g.away, extra, seen: Object.keys(seen), over: !$("#over").hidden, stars: S.career["s" + st + "m" + m] || 0, coins: S.coins, so: g.so && [g.so.h, g.so.a], plan: g.plan.join("") };
+    return { state: G.state, home: g.home, away: g.away, extra, seen: Object.keys(seen), halb, over: !$("#over").hidden, stars: S.career["s" + st + "m" + m] || 0, coins: S.coins, so: g.so && [g.so.h, g.so.a], plan: g.plan.join("") };
   }, [m, how, st]);
 
   /* ---------- Match in 3D am Bolzplatz ---------- */
@@ -101,7 +102,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     ok(win.coins > 500 && await page.evaluate(() => { const d = JSON.parse(localStorage.getItem("kickmind.save")); return d.career.s0m0 === 3 && d.coins === S.coins && d.owned.includes("b_street"); }), "Match-Sieg gespeichert, Münzen und gekaufte Sachen bleiben");
     ok(/Toni Turbo/.test(await txt(page, "#over-coach")) && await txt(page, "#over-streak") === "3:0", "Auswertung zeigt Endstand und Spruch des Rivalen");
     const again = await play3d(page, 0, "lose");
-    ok(again.state === "over" && again.away === 1 && again.stars === 3, "Niederlage: Gegentor, frühere Sterne bleiben");
+    ok(again.state === "over" && again.away >= 1 && again.away <= 2 && again.stars === 3, "Niederlage: Gegentor (mit Konter höchstens zwei), frühere Sterne bleiben");
     const draw = await play3d(page, 1, "draw");
     ok(draw.extra && draw.home === 0 && draw.away === 0 && draw.state === "over" && !draw.stars && await page.evaluate(() => !matchUnlocked(0, 2)), "Unentschieden: ein Angriff Nachspielzeit, kein Stern");
     /* Alle fünf Kulissen: eigener Rivale, neue Szenen, Pokal mit Elfmeterschießen */
@@ -110,6 +111,36 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
       const m = st + 1, r = await play3d(page, m, "win", st), won = r.home > r.away && !r.away && r.state === "won";
       ok(won && ["dribbel", "frei"].every((p) => r.seen.includes(p) || !r.plan.includes(p === "frei" ? "F" : "X")) && new RegExp(await page.evaluate((s) => RIVALS[s].name, st)).test(await txt(page, "#over-coach")), `Kulisse ${st + 1}: eigener Rivale, Match gewonnen (${r.plan} ${r.home}:${r.away})`);
     }
+    /* Abwechslung: gemischte Szenen, Konter nach Ballverlust, Reaktion auf den Spielstand, neue Startlagen */
+    const mix = await page.evaluate(() => {
+      const M = MATCH, g = M.G, sort = (p) => p.split("").sort().join(""), r = { gleich: true, doppelt: 0, folgen: new Set(), konter: 0, falsch: 0, platz: true, start: new Set() };
+      startRun({ mode: "match", st: 0, m: 1 }); M.kickoff();
+      MATCH_PLAN.forEach((K, st) => K.forEach((p, m) => { const lang = m >= LANG_AB, h = lang ? p.length / 2 : p.length; for (let i = 0; i < 40; i++) { const q = M.mische(p, lang); if (/(.)\1/.test(q)) r.doppelt++; if (sort(q.slice(0, h)) !== sort(p.slice(0, h)) || sort(q.slice(h)) !== sort(p.slice(h))) r.gleich = false; if (m === 1 && !st) r.folgen.add(q); } }));
+      $("#m-quit").click();
+      for (let i = 0; i < 40; i++) { /* nichts tun: jeder Angriff geht verloren */
+        startRun({ mode: "match", st: 0, m: 1 }); M.kickoff(); const len = g.plan.length, T = g.plan.filter((k) => k === "T").length; let n = 0;
+        while (M.active() && g.phase !== "ende" && n++ < 20000) { if (g.phase === "replay") g.rt += 1; M.step(1 / 30); }
+        if (g.gegen) r.konter++; if (g.plan.length - len - (g.extra ? 1 : 0) > 1 || g.away > T + 1 || g.log.length !== g.plan.length) r.falsch++; $("#m-quit").click();
+      }
+      S.settings.stick = true; startRun({ mode: "match", st: 0, m: 1 }); M.kickoff(); g.plan[1] = "A";
+      for (let i = 0; i < 80; i++) { g.last = i % 2 ? "save" : "miss"; g.home = i % 3; g.away = 1; M.scene(1); const h = g.hero.pos, d = Math.min(...M.opp.map((o) => Math.hypot(o.pos.x - h.x, o.pos.z - h.z))); r.start.add(Math.round(h.x) + "/" + Math.round(h.z)); if (d < 3 || Math.abs(h.x) > 13 || h.z > 33) r.platz = false; }
+      const def = (h, a) => { g.home = h; g.away = a; M.scene(1); return M.lv.def; }; r.lage = def(2, 0) > def(0, 0) && def(0, 2) < def(0, 0); $("#m-quit").click(); S.settings.stick = false;
+      return { ...r, folgen: r.folgen.size, start: [...r.start].sort() };
+    });
+    ok(mix.gleich && !mix.doppelt && mix.folgen > 3, "Szenen werden gemischt, nie zwei gleiche hintereinander " + JSON.stringify(mix));
+    ok(mix.konter > 8 && !mix.falsch, "Ballverlust: manchmal ein Konter, höchstens einer je Halbzeit");
+    ok(mix.platz && mix.start.length === 4 && mix.lage, "Angriffe starten in der Mitte, über beide Flügel und als Gegenstoß, der Rivale reagiert auf den Spielstand");
+    /* Zwei Halbzeiten: Pause nach der Hälfte, Zwischenstand, dann weiter */
+    const hz = await play3d(page, 6, "win", 0);
+    ok(hz.halb === 1 && hz.state === "won" && hz.stars === 3 && hz.plan.length === 10, "Halbfinale: zwei Halbzeiten mit zehn Szenen " + JSON.stringify(hz));
+    const hp = await page.evaluate(() => {
+      startRun({ mode: "match", st: 0, m: 6 }); const M = MATCH, g = M.G, r = [!$("#m-r-event").hidden, g.plan.length === 10], min = []; M.kickoff(); let n = 0, last = -1;
+      const lauf = (ende) => { while (g.phase !== ende && n++ < 40000) { if (g.n !== last) { last = g.n; if (!g.extra) min.push(parseInt($("#m-min").textContent)); } if (g.phase === "replay") g.rt += 1; M.step(1 / 30); } };
+      lauf("halbzeit"); r.push(!$("#m-halb").hidden, $("#m-hud").hidden, $("#m-h-score").textContent === g.home + ":" + g.away);
+      M.pause(true); r.push($("#m-halb").hidden, !$("#m-pause").hidden); M.weiter(); r.push(g.phase === "halbzeit"); M.pause(false); r.push(!$("#m-halb").hidden);
+      $("#m-h-go").click(); r.push($("#m-halb").hidden, !$("#m-hud").hidden, g.half === 2, g.n === g.halb); lauf("ende"); r.push(min.every((x, i) => !i || x > min[i - 1]) && min[min.length - 1] < 90); $("#m-quit").click(); return [...r, min.join()];
+    });
+    ok(hp.slice(0, -1).every(Boolean), "Halbzeitpause: Zwischenstand, Pause-Fenster und zweite Halbzeit, Minuten steigen " + JSON.stringify(hp));
     const cup = await page.evaluate(() => { S.career.s4m6 = 3; delete S.career.s1m7; startRun({ mode: "match", st: 1, m: 7 }); return !!MATCH.G; }) && await play3d(page, 7, "draw", 1);
     ok(cup.so && cup.home === cup.away && !cup.extra && cup.so[0] === cup.so[1] && cup.so[0] === 0 && cup.state === "over", "Pokal unentschieden: Elfmeterschießen statt Nachspielzeit (" + JSON.stringify(cup.so) + " " + cup.plan.length + ")");
     ok(await page.evaluate(() => { for (const k of SKILL_IDS) S.skills[k].lvl = S.skills[k].top = 0; const a = SKILL_IDS.some((k) => MATCH.can(k)); for (const k of SKILL_IDS) S.skills[k].lvl = 4; return !a && SKILL_IDS.every((k) => MATCH.can(k)); }), "Kopftraining ab Stufe 5 schaltet je Fähigkeit einen Spielzug frei");
@@ -127,7 +158,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
         while (n++ < 130) { MATCH.step(1 / 60); if (k.act !== "hecht") continue; const h = k.pos.x - Math.sin(k.roll) * 0.8; if (x0 != null) spr = Math.max(spr, Math.abs(h - x0)); x0 = h; tief = Math.max(tief, k.jump.load); flug = Math.max(flug, k.lift); ok = ok && [k.pos.x, k.lift, k.roll].every(Number.isFinite) && k.lift >= 0; } r.push(ok && tief > 0.5 && spr < 0.2 && (Math.abs(x) < 1 || (flug > 0.15 && Math.abs(k.roll) > 1))); } $("#m-quit").click(); return r.join(); });
     ok(par === "true,true,true", "Torwart: geht in die Knie, springt ab und landet ohne Sprünge im Bild (" + par + ")");
     ok(await page.evaluate(() => HAIRSTYLES.every(([k]) => { const sc = new THREE.Scene(), f = new Kicker(sc, { hair: k }); let n = 0, good = true; f.root.traverse((m) => { if (!m.isMesh) return; const a = m.geometry.attributes.position.array; n += a.length / 9; for (let i = 0; i < a.length; i += 7) if (!Number.isFinite(a[i])) good = false; }); return good && n > 5000 && n < 60000; })), "Frisuren: alle acht gebaut, ohne Fehler und nicht zu schwer");
-    const inf = await page.evaluate(() => { startRun({ mode: "match", st: 0, m: 0 }); MATCH.kickoff(); const g = MATCH.G, q = (x) => document.querySelectorAll(x).length, r = [g.info, !$("#m-info").hidden, q("#m-i-ex li") === SCENE_INFO[g.kind].length]; MATCH.frame(1 / 60, 0); const t = g.t; for (let i = 0; i < 30; i++) MATCH.frame(1 / 60, 0); r.push(g.t === t);
+    const inf = await page.evaluate(() => { startRun({ mode: "match", st: 0, m: 0 }); MATCH.G.plan[0] = "A"; /* die Szenen sind gemischt */ MATCH.kickoff(); const g = MATCH.G, q = (x) => document.querySelectorAll(x).length, r = [g.info, !$("#m-info").hidden, q("#m-i-ex li") === SCENE_INFO[g.kind].length]; MATCH.frame(1 / 60, 0); const t = g.t; for (let i = 0; i < 30; i++) MATCH.frame(1 / 60, 0); r.push(g.t === t);
       MATCH.pause(true); r.push($("#m-info").hidden, q("#m-pause-ex li") > 1); MATCH.pause(false); r.push(!$("#m-info").hidden); $("#m-i-go").click(); MATCH.frame(1 / 60, 0); r.push(g.t > t, $("#m-info").hidden);
       g.plan[1] = g.kind; MATCH.scene(1); r.push(!g.info); g.plan[2] = "D"; MATCH.scene(2); r.push(g.info); $("#m-i-off").click(); r.push(!g.info, S.settings.info === false); g.plan[3] = "E"; MATCH.scene(3); r.push(!g.info); $("#m-quit").click(); S.settings.info = true;
       r.push(Object.keys(SCENE_NAME).every((k) => SCENE_INFO[k] && SCENE_INFO[k].every((e) => EN[e[1]]))); return r; });
@@ -188,6 +219,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
         if (g.phase === "frei" && g.t > 0.4) { let hit = null; for (const x of [-2.7, 2.7, -2.2, 2.2]) for (const y of [0.6, 1.3, 1.9]) for (const c of [0, -2, 2, -2.6, 2.6]) if (!hit && M.judge(x, y, c) === "goal") hit = [x, y, c]; if (hit) M.doShot(...hit); }
         if (g.phase === "kontra" && g.own.ft >= 0 && !g.own.dive) M.doDive(-g.own.side * 60, 0);
       }
+      if (g.phase === "halbzeit") M.weiter();
       if (g.phase === "replay") g.rt += 1; M.step(1 / 60); } return n < 40000; }; });
     await sub(page, "mehr"); ok(await vis(page, "#liga-tab") && await page.evaluate(() => $("#liga-tab").children.length === 8), "Liga: Tabelle mit acht Teams");
     const l1 = await page.evaluate(() => { LIGA.play(); const c = S.coins; bis(1); return { fin: !$("#fin").hidden, res: S.liga.res.length, plus: S.coins - c, sum: LIGA.table().reduce((a, t) => a + t.n, 0), gf: LIGA.table().reduce((a, t) => a + t.f - t.a, 0), stars: totalStars() }; });

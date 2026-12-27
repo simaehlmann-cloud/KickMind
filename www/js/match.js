@@ -4,6 +4,9 @@
    der App der bisherige Spieltag mit Mini-Spielen.
    Passweg und Reichweite des Torwarts sind feste Rechnungen ohne Zufall im Moment der Aktion.
    Darum zeigt die Zeitlupe in Grün und Rot genau das an, was danach passiert.
+   In der Karriere, in der Liga und im Pokal (opts.mix) ist jedes Match anders: Die Szenen werden gemischt, ein
+   Ballverlust kann einen Konter auslösen, und der Rivale reagiert auf den Spielstand. Große Spiele (opts.lang)
+   haben zwei Halbzeiten. Das Duell bleibt davon frei, dort spielen beide genau dieselben Szenen.
    Auch die fünf Highlights (opts.hl) und das Übungsmatch ohne Zeitdruck (opts.calm) laufen hier. */
 'use strict';
 
@@ -12,8 +15,8 @@ const MATCH = { on: true };
   const HOME = { x: 0, z: 27 }, MATE_POS = [[-4.3, 16.2], [0.3, 14.6], [4.3, 16.2]], SPOTS = [[-3.4, 9.4], [-1.9, 5.8], [0, 10.6], [1.9, 5.8], [3.4, 9.4]];
   let PASS_V = 16, SHOT_V = 21, PW = {}; const LAG = 0.12, REACT = 0.17, SLOW = 0.2, SLOW_SEC = 2.8, OWN = 3, AWAY_KITS = ['#e0394a', '#2aa866', '#7a4fd4', '#ff8a3d', '#2f7fe8'];
   const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const box = $('#m-box'), ui3 = { task: $('#m-task'), t: $('#m-task-t'), s: $('#m-task-s'), bar: $('#m-bar'), slow: $('#m-slow'), ring: $('#m-slow-ring'), slowT: $('#m-slow-t'), score: $('#m-score'), min: $('#m-min'), shout: $('#m-shout'), replay: $('#m-replay'), pause: $('#m-pause'), hud: $('#m-hud'), rival: $('#m-rival'), info: $('#m-info'), btn: $('#m-btn-pause'), chip: $('#m-chip'), flash: $('#m-flash'), pad: $('#m-pad'), stick: $('#m-stick'), base: $('#m-base'), knob: $('#m-knob'), pass: $('#m-pass'), kick: $('#m-kick'), kickRing: $('#m-kick-ring'), run: $('#m-run'), runRing: $('#m-run-ring') };
-  let B, us, opp, keeper, sig = '', opts = null, lv = null;
+  const box = $('#m-box'), ui3 = { task: $('#m-task'), t: $('#m-task-t'), s: $('#m-task-s'), bar: $('#m-bar'), slow: $('#m-slow'), ring: $('#m-slow-ring'), slowT: $('#m-slow-t'), score: $('#m-score'), min: $('#m-min'), shout: $('#m-shout'), replay: $('#m-replay'), pause: $('#m-pause'), hud: $('#m-hud'), rival: $('#m-rival'), info: $('#m-info'), halb: $('#m-halb'), btn: $('#m-btn-pause'), chip: $('#m-chip'), flash: $('#m-flash'), pad: $('#m-pad'), stick: $('#m-stick'), base: $('#m-base'), knob: $('#m-knob'), pass: $('#m-pass'), kick: $('#m-kick'), kickRing: $('#m-kick-ring'), run: $('#m-run'), runRing: $('#m-run-ring') };
+  let B, us, opp, keeper, sig = '', opts = null, lv = null, lv0 = null;
   let rnd = Math.random; /* im Duell mit festem Startwert, damit beide dieselben Szenen spielen */
   const G = { phase: 'aus' }, V = (x, y, z) => new THREE.Vector3(x, y, z);
   MATCH.G = G;
@@ -55,17 +58,45 @@ const MATCH = { on: true };
   const can = (k) => Math.floor(topLvl(((opts && opts.skills) || S.skills)[k])) + 1 >= MOVE_LEVEL;
 
   /* ---------- Ablauf des Matches ---------- */
+  /* Szenen mischen, bei zwei Halbzeiten jede für sich. Gleiche Szenen folgen nicht direkt aufeinander */
+  function mische(plan, lang) {
+    const n = lang ? plan.length >> 1 : plan.length, wirf = (s) => { const a = s.split(''); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.join(''); };
+    for (let k = 0; k < 200; k++) { const s = wirf(plan.slice(0, n)) + wirf(plan.slice(n)); if (!/(.)\1/.test(s)) return s; }
+    return plan;
+  }
+  /* Der Rivale reagiert auf den Spielstand: Hinten greift er früher an, vorn steht er tief */
+  const lage = () => (opts.mix && !G.so ? clamp(G.away - G.home, -1, 1) : 0);
+  function reagiere() {
+    const d = lage(); lv = d < 0 ? Object.assign({}, lv0, { press: lv0.press * 0.93, def: lv0.def * 1.07, rest: lv0.rest * 0.85 }) : d > 0 ? Object.assign({}, lv0, { press: lv0.press * 1.06, def: lv0.def * 0.96, rest: lv0.rest * 1.15 }) : lv0;
+  }
+  /* Verlorener Ball: In jedem zweiten Fall kontert der Rivale, höchstens einmal je Halbzeit */
+  function konter() {
+    if (!opts.mix || G.result !== 'lost' || G.extra || G.so || G.gegen >= G.half || rnd() < 0.5) return false;
+    G.gegen = G.half; if (G.plan[G.n + 1] === 'T' && G.n + 1 !== G.halb) return true;
+    G.plan.splice(G.n + 1, 0, 'T'); if (G.n < G.halb) G.halb++; return true;
+  }
+  /* Pause zwischen den Halbzeiten. Weiter geht es erst mit dem Knopf */
+  function halbzeit() {
+    audio.whistle('end'); clear(); phase('halbzeit'); ui3.hud.hidden = true; G.last = null;
+    us.forEach((m, i) => { m.place([-1.5, 1.5, 0.75, -0.55][i], [15.4, 15.4, 14.6, 16][i], 0); m.act = 'lauf'; }); opp.forEach((o, i) => { o.place(9 + i, 5, 0); }); keeper.place(3, 1, 0); B.ball.position.set(0.6, BALL_R, 17); G.snap = true;
+    const d = G.home - G.away; $('#m-h-score').textContent = G.home + ':' + G.away; $('#m-h-txt').textContent = d > 0 ? _t('Stark! Pass auf, jetzt greifen sie früher an.') : d < 0 ? _t('Kopf hoch, da ist noch alles drin.') : _t('Alles offen. Das nächste Tor zählt.');
+    $('#m-h-stat').textContent = _t('{a} von {b} Szenen geschafft', { a: G.log.filter((x) => x.ok).length, b: G.log.length }); ui3.halb.hidden = false; $('#m-h-go').focus({ preventScroll: true });
+  }
+  function weiter() { if (G.phase !== 'halbzeit' || G.paused) return; ui3.halb.hidden = true; ui3.hud.hidden = false; G.half = 2; audio.whistle(); scene(G.n + 1); }
+  /* Spielminute aus der Szene; bei zwei Halbzeiten beginnt die zweite nach der 45. */
+  /* Kommt ein Konter dazwischen, läuft die Uhr trotzdem nie zurück */
+  const minute = (n) => G.uhr = Math.max((G.uhr || 0) + 1, Math.round(!opts.lang ? 88 * (n + 0.75) / G.plan.length : n < G.halb ? 45 * (n + 0.75) / G.halb : 45 + 43 * (n - G.halb + 0.75) / (G.plan.length - G.halb)));
   function open(o) {
     opts = o; rnd = o.seed ? seeded(o.seed) : Math.random; G.lastFree = -1; G.swap = false; ui3.flash.className = 'm-flash'; if (B && sig !== signature()) drop();
     if (!B) { build(); B.warm(); }
     lv = o.lv ? level(o.lv[1], o.lv[0], foe()) : level(o.m, o.st, foe()); if (o.calm) lv = Object.assign({}, lv, CALM); PASS_V = o.rain ? 18.5 : 16;
     /* Werte aus dem Kopf-Profil. Im Duell zählen sie nicht, dort sollen beide dieselben Chancen haben */
     PW = Object.fromEntries(SKILL_IDS.map((k) => [k, o.fair ? 1 : 1 + perkPct(o.skills || S.skills, k) / 100])); PASS_V *= PW.denken; SHOT_V = 21 * PW.augehand; lv.tol *= PW.timing; if (!S.settings.stick) { lv.shot *= PW.reaktion; lv.press *= PW.reaktion; }
-    const best = o.fair || o.calm ? [] : SKILL_IDS.filter((k) => PW[k] > 1).sort((a, b) => perkPct(S.skills, b) - perkPct(S.skills, a)).slice(0, 2), pk = $('#m-r-perk'); pk.hidden = !best.length; pk.textContent = best.length ? _t('Deine Stärken: {l}', { l: best.map((k) => perkTxt(k, perkPct(S.skills, k))).join(' · ') }) : '';
-    Object.assign(G, { phase: 'rival', t: 0, gt: 0, clock: 0, ts: 1, slow: false, charge: 0, home: 0, away: 0, n: 0, hlN: 0, retry: 0, tricks: 0, plan: (o.hl ? (o.hl.gates ? 'S' : KIND_HL[o.hl.kind].repeat(o.hl.shots)) : o.plan || MATCH_PLAN[o.st][o.m]).split(''), so: null, freeze: 0, extra: false, paused: false, info: false, told: [], rec: [], drag: null, hits: 0, tries: 0, saves: 0, goals: 0, log: [], result: null, last: null, key: 0, shoutT: 0 }); if (o.calm) G.charge = 1; if (o.hl) G.charge = 0.5;
+    lv0 = lv; const best = o.fair || o.calm ? [] : SKILL_IDS.filter((k) => PW[k] > 1).sort((a, b) => perkPct(S.skills, b) - perkPct(S.skills, a)).slice(0, 2), pk = $('#m-r-perk'); pk.hidden = !best.length; pk.textContent = best.length ? _t('Deine Stärken: {l}', { l: best.map((k) => perkTxt(k, perkPct(S.skills, k))).join(' · ') }) : '';
+    Object.assign(G, { phase: 'rival', t: 0, gt: 0, clock: 0, ts: 1, slow: false, charge: 0, home: 0, away: 0, n: 0, hlN: 0, retry: 0, tricks: 0, plan: (o.hl ? (o.hl.gates ? 'S' : KIND_HL[o.hl.kind].repeat(o.hl.shots)) : o.plan || MATCH_PLAN[o.st][o.m]).split(''), so: null, freeze: 0, extra: false, paused: false, info: false, told: [], rec: [], drag: null, hits: 0, tries: 0, saves: 0, goals: 0, half: 1, uhr: 0, halb: 0, gegen: 0, angriff: false, stand: 0, log: [], result: null, last: null, key: 0, shoutT: 0 }); if (o.mix && !o.fest) G.plan = mische(G.plan.join(''), o.lang).split(''); if (o.lang) G.halb = G.plan.length >> 1; if (o.calm) G.charge = 1; if (o.hl) G.charge = 0.5; ui3.halb.hidden = true;
     size(); score(); setSlow(false); ui3.pause.hidden = true; ui3.shout.hidden = true; ui3.replay.hidden = true; ui3.hud.hidden = true; ui3.rival.hidden = false; tagsOff();
     const R = foe(), solo = !!(o.hl || o.calm); $('#m-go').textContent = _t(solo ? 'Los' : 'Anpfiff'); $('#m-quit').textContent = _t(o.hl ? 'Highlight beenden' : o.calm ? 'Übungsmatch beenden' : 'Match beenden'); $('#m-home').textContent = o.hl ? _t(o.hl.unit) : _t(o.ghost ? 'Du' : 'Wir'); { const a = $('#m-away'), c = o.ghost ? o.ghost.col : G.kit; a.textContent = o.ghost ? o.ghost.name : foe().name.split(' ')[0]; a.style.background = c; a.style.color = luminance(c) > 0.6 ? '#1b1a2e' : '#ffffff'; } $('#m-away').hidden = solo; $('#m-r-day').textContent = o.day || _t('Spieltag {n}', { n: o.m + 1 }); $('#m-r-name').textContent = o.head || R.name; $('#m-r-name').classList.toggle('lang', (o.head || '').length > 12); $('#m-r-team').textContent = o.sub || _t(R.team) + '. ' + _t(R.style); $('#m-r-line').textContent = o.line === '' ? '' : quote(o.line || R.lines[o.m]);
-    $('#m-r-event').hidden = !o.derby && !o.rain; $('#m-r-event').textContent = o.rain ? _t('Regenspiel! Auf nassem Boden rollt jeder Pass schneller.') : _t('Derby! Gewinnst du, gibt es doppelte Münzen.'); clear(); lineUp(); G.snap = true; step(0.001); B.render();
+    $('#m-r-event').hidden = !o.derby && !o.rain && !o.lang; $('#m-r-event').textContent = [o.lang ? _t('Großes Spiel mit zwei Halbzeiten.') : '', o.rain ? _t('Regenspiel! Auf nassem Boden rollt jeder Pass schneller.') : o.derby ? _t('Derby! Gewinnst du, gibt es doppelte Münzen.') : ''].filter(Boolean).join(' '); clear(); lineUp(); G.snap = true; step(0.001); B.render();
     sound();
     $('#m-go').focus({ preventScroll: true });
   }
@@ -79,10 +110,12 @@ const MATCH = { on: true };
     audio.unlock(); if (!audio.crowdOn()) sound(); audio.whistle(); ui3.rival.hidden = true; ui3.hud.hidden = false; scene(0);
   }
   function scene(n) {
-    if (n !== G.n) G.retry = 0; G.n = n; G.kind = G.plan[n]; if (opts.seed) { rnd = seeded(opts.seed * 97 + n * 7919); G.lastFree = -1; G.swap = n % 2 === 0; G.last = null; } /* im Duell hängt keine Szene von der vorigen ab */ ui3.min.textContent = opts.calm || opts.hl ? (opts.hl && opts.hl.gates ? '0/' + opts.hl.gates : (n + 1) + '/' + G.plan.length) : G.so ? _t('i. E.') : G.extra ? _t('90.+3') : Math.round(88 * (n + 0.75) / G.plan.length) + (LANG === 'en' ? '\u2032' : '.');
+    if (n !== G.n) G.retry = 0; G.n = n; G.kind = G.plan[n]; if (opts.seed) { rnd = seeded(opts.seed * 97 + n * 7919); G.lastFree = -1; G.swap = n % 2 === 0; G.last = null; } /* im Duell hängt keine Szene von der vorigen ab */ ui3.min.textContent = opts.calm || opts.hl ? (opts.hl && opts.hl.gates ? '0/' + opts.hl.gates : (n + 1) + '/' + G.plan.length) : G.so ? _t('i. E.') : G.extra ? _t('90.+3') : minute(n) + (LANG === 'en' ? '\u2032' : '.');
     const gi = SCENE_GAME[G.kind]; G.learn = opts.calm || (gi != null && !S.cnt.games.includes(gi)); if (gi != null && !S.cnt.games.includes(gi)) S.cnt.games.push(gi);
     const gh = opts.ghost, el = $('#m-ghost'); el.hidden = !gh; if (gh) { score(); el.className = gh.ok[n] ? 'ok' : ''; el.textContent = _t(gh.ok[n] ? '{n} hat diese Szene geschafft' : '{n} hat diese Szene verpasst', { n: gh.name }); }
-    clear(); G.again = false; G.jx = Math.random() * 9; SETUP[G.kind](); G.snap = true; inform();
+    clear(); G.again = false; G.jx = Math.random() * 9; reagiere(); G.stoss = false; SETUP[G.kind](); G.snap = true;
+    const d = lage(); if (G.angriff) shout(_t('Konter! Ab ins Tor!'), true); else if (G.stoss) shout(_t('Schnell nach vorn!'), true); else if (d && d !== G.stand && 'AX'.includes(G.kind)) { G.stand = d; shout(_t(d < 0 ? 'Sie greifen früher an!' : 'Sie stehen jetzt tief!'), true); }
+    G.angriff = false; inform();
   }
   /* Info-Karte vor der Aufgabe: je Match einmal pro Art, das Spiel wartet auf „Los“. In der Pause ist sie immer nachzulesen. */
   const steps = (k) => ((S.settings.stick && SCENE_INFO_STICK[k]) || SCENE_INFO[k]).map(([ic, tx]) => `<li><b aria-hidden="true">${ic}</b><span>${esc(_t(tx))}</span></li>`).join('');
@@ -118,6 +151,8 @@ const MATCH = { on: true };
     ui3.shout.hidden = true; G.last = G.result;
     if (opts.calm && !ok && G.retry < 2) { G.retry++; scene(G.n); return; } /* Übungsmatch: jede Szene bis zu dreimal */
     G.log.push({ gi: SCENE_GAME[G.kind], ok }); if (opts.hl) charge(0.12);
+    G.angriff = konter();
+    if (opts.lang && G.half === 1 && G.n + 1 === G.halb) { halbzeit(); return; }
     if (G.n + 1 < G.plan.length) { scene(G.n + 1); return; }
     if (G.home === G.away && opts.cup) { const first = !G.so; if (shootout()) { scene(G.n + 1); if (first) shout(_t('Elfmeterschießen'), true); return; } finish(); return; }
     if (G.home === G.away && !G.extra && !opts.tie && !opts.hl) { G.extra = true; G.plan.push('A'); scene(G.n + 1); shout(_t('Nachspielzeit'), true); return; }
@@ -132,8 +167,8 @@ const MATCH = { on: true };
     shout(opts.hl ? String(G.hlN) : opts.calm ? _t('Geschafft!') : G.so ? G.so.h + ':' + G.so.a : opts.ghost ? pts() + ':' + theirs() : G.home + ':' + G.away, !!opts.calm); score();
   }
   function done(quit) {
-    const r = { home: G.home, away: G.away, won: !quit && ahead(), so: G.so && !quit ? G.so.h + ':' + G.so.a : '', late: G.extra || !!G.so, quit: !!quit, hits: G.hits, tries: G.tries, saves: G.saves, goals: G.goals, log: G.log, rival: foe(), kinds: G.plan.slice(0, G.log.length), kit: G.kit, hl: G.hlN, tricks: G.tricks };
-    G.phase = 'aus'; setSlow(false); ui3.pause.hidden = true; opts.onDone(r);
+    const r = { home: G.home, away: G.away, won: !quit && ahead(), so: G.so && !quit ? G.so.h + ':' + G.so.a : '', late: G.extra || !!G.so, quit: !!quit, hits: G.hits, tries: G.tries, saves: G.saves, goals: G.goals, lang: !!opts.lang, log: G.log, rival: foe(), kinds: G.plan.slice(0, G.log.length), kit: G.kit, hl: G.hlN, tricks: G.tricks };
+    G.phase = 'aus'; setSlow(false); ui3.pause.hidden = true; ui3.halb.hidden = true; opts.onDone(r);
   }
 
   /* ---------- Szenen vorbereiten ---------- */
@@ -156,7 +191,7 @@ const MATCH = { on: true };
       let f; do { f = (rnd() * 3) | 0; } while (f === G.lastFree); G.lastFree = f; G.freeMate = f; G.shuttlePh = rnd() * 6.28;
       /* Jeder zweite Angriff läuft auf dich zu: dann schließt du selbst ab */
       G.swap = !G.swap; G.rush = rnd() < 0.3 + lv.q * 0.2; const own = us[OWN]; if (G.swap) { [us[OWN], us[f]] = [us[f], us[OWN]]; }
-      us[3].place(HOME.x, HOME.z, Math.PI); MATE_POS.forEach(([x, z], i) => us[i].place(x, z, i === 1 ? 0 : (i ? -0.35 : 0.35)));
+      us[3].place(opts.mix ? [-2.4, 0, 2.4][(rnd() * 3) | 0] : HOME.x, HOME.z, Math.PI); MATE_POS.forEach(([x, z], i) => us[i].place(x, z, i === 1 ? 0 : (i ? -0.35 : 0.35)));
       G.hero = us[3]; G.marked = [0, 1, 2].filter((i) => i !== f); anchor();
       [0, 1, 2].forEach((k) => { const c = defAt(k, 0); opp[k].place(c.x, c.z, 0); });
       G.side = f === 0 ? 1 : f === 2 ? -1 : (rnd() < 0.5 ? 1 : -1); opp[3].place(G.side * 7.5, 20, 0); oppGoal(); own.ring.visible = true;
@@ -337,7 +372,7 @@ const MATCH = { on: true };
   }
 
   /* ---------- Ein Schritt; dt ist Spielzeit, rt echte Zeit ---------- */
-  const STEP = { spiel, rival: stand, ende: stand, scan, pass, fly, run, shot, after, takt, dribbel, frei, merken, laufen, flanke, kontra, slalom, trick };
+  const STEP = { spiel, rival: stand, ende: stand, halbzeit: stand, scan, pass, fly, run, shot, after, takt, dribbel, frei, merken, laufen, flanke, kontra, slalom, trick };
   function step(rt) {
     if (G.phase === 'aus' || !B) return;
     if (G.freeze > 0) { G.freeze -= rt; camera(rt * 0.2); return; } /* kurzer Stillstand beim Treffer */
@@ -704,7 +739,7 @@ const MATCH = { on: true };
   function camera(rt) {
     const c = B.camera, p = G.phase, h = G.hero, b = B.ball.position; let hf = 26, k = 5;
     if (p === 'rival') { const s = calm ? 0.12 : Math.sin(B.time.value * 0.4) * 0.16; cp.set(Math.sin(s) * 4.1, 1.55, 14 + Math.cos(s) * 4.1); cl.set(0.05, 0.92, 14); hf = 25; k = 50; }
-    else if (p === 'ende') { const s = calm ? 0 : Math.sin(G.t * 0.4) * 0.3; cp.set(Math.sin(s) * 8.5, 1.8, 15.4 + Math.cos(s) * 8.5); cl.set(0, 1, 15.4); hf = 28; k = 50; }
+    else if (p === 'ende' || p === 'halbzeit') { const s = calm ? 0 : Math.sin(G.t * 0.4) * 0.3; cp.set(Math.sin(s) * 8.5, 1.8, 15.4 + Math.cos(s) * 8.5); cl.set(0, 1, 15.4); hf = 28; k = 50; }
     else if (p === 'scan') { const dx = Math.sin(G.look), dz = -Math.cos(G.look); cp.set(h.pos.x - dx * 3.3 - dz * 0.62, 2.5, h.pos.z - dz * 3.3 + dx * 0.62); cl.set(h.pos.x + dx * 9, 0.9, h.pos.z + dz * 9); hf = 30; k = 22; }
     else if (p === 'pass') { cp.set(us[3].pos.x * 0.6, 5.3, us[3].pos.z + 5.4); cl.set(0, 0.2, us[3].pos.z - 7); hf = 35; k = 5; }
     else if (p === 'spiel') { const z = Math.max(5.5, lerp(h.pos.z, b.z, 0.5)), x = lerp(h.pos.x, b.x, 0.5); cp.set(x * 0.86, 7.4, z + 7.2); cl.set(x * 0.72, 0, z - 4.6); hf = 40; k = 5; }
@@ -725,7 +760,7 @@ const MATCH = { on: true };
     const f = 1 - Math.exp(-rt * k); c.position.lerp(cp, f); curL.lerp(cl, f); c.lookAt(curL);
     if (p === 'after' && (G.result === 'goal' || G.result === 'concede') && G.t < 0.5 && !calm) { const a = (0.5 - G.t) * 0.06; c.rotateX(Math.sin(G.t * 70) * a); c.rotateY(Math.cos(G.t * 57) * a); }
     curF += (vfov(hf) - curF) * f; c.fov = curF; c.updateProjectionMatrix(); c.updateMatrixWorld();
-    const q = p === 'pass' ? { x: 0, z: us[3].pos.z - 6 } : p === 'run' || p === 'shot' ? { x: h.pos.x * 0.5, z: 7 } : p === 'scan' ? { x: h.pos.x + Math.sin(G.look) * 7, z: h.pos.z - 6 } : p === 'after' && G.result === 'goal' ? h.pos : p === 'takt' || p === 'dribbel' || p === 'slalom' || p === 'trick' ? { x: 0, z: me().pos.z - 4 } : p === 'frei' ? { x: G.free.x * 0.5, z: G.free.z - 7 } : p === 'merken' || p === 'laufen' ? { x: 0, z: 8 } : G.own ? { x: 0, z: 9 } : p === 'rival' || p === 'ende' ? { x: 0, z: 14 } : { x: b.x, z: b.z };
+    const q = p === 'pass' ? { x: 0, z: us[3].pos.z - 6 } : p === 'run' || p === 'shot' ? { x: h.pos.x * 0.5, z: 7 } : p === 'scan' ? { x: h.pos.x + Math.sin(G.look) * 7, z: h.pos.z - 6 } : p === 'after' && G.result === 'goal' ? h.pos : p === 'takt' || p === 'dribbel' || p === 'slalom' || p === 'trick' ? { x: 0, z: me().pos.z - 4 } : p === 'frei' ? { x: G.free.x * 0.5, z: G.free.z - 7 } : p === 'merken' || p === 'laufen' ? { x: 0, z: 8 } : G.own ? { x: 0, z: 9 } : p === 'rival' || p === 'ende' || p === 'halbzeit' ? { x: 0, z: 14 } : { x: b.x, z: b.z };
     G.lx = G.lx == null || k > 100 ? q.x : lerp(G.lx, q.x, f); G.lz = G.lz == null || k > 100 ? q.z : lerp(G.lz, q.z, f); B.light(G.lx, G.lz);
   }
   function hideMarks() { if (!B) return; for (let i = 0; i < 3; i++) B.lane(i, null); B.cross.visible = false; B.arc(null); if (G.phase !== 'scan') tagsOff(); num(-1); }
@@ -788,10 +823,16 @@ const MATCH = { on: true };
   function freeSetup(solo) {
     const own = us[OWN]; own.place(0, 29, Math.PI); [[-6.2, 23], [0.6, 20], [6.2, 23]].forEach(([x, z], i) => us[i].place(x, z, 0));
     const s = rnd() < 0.5 ? -1 : 1; [[-2.6 * s, 21.5], [3.4 * s, 18], [-1.5 * s, 13], [6 * s, 34]].forEach(([x, z], i) => opp[i].place(x, z, i === 3 ? Math.PI : 0)); oppGoal();
+    if (!solo && opts.mix) { /* Startlage: Mitte, Flügel oder nach einer Parade der schnelle Gegenstoß gegen zwei Verteidiger */
+      const w = rnd(), tief = lage() > 0 ? 2 : 0; G.stoss = G.last === 'save' && w < 0.7;
+      if (G.stoss) { own.place(0, 31, Math.PI); [[-6.5, 25], [0.8, 23], [6.5, 25]].forEach(([x, z], i) => us[i].place(x, z, Math.PI)); [[-2.4 * s, 17], [2.8 * s, 12.5], [-5 * s, 35], [4 * s, 36.5]].forEach(([x, z], i) => opp[i].place(x, z, i > 1 ? Math.PI : 0)); }
+      else if (w < 0.55) { own.place(9 * s, 26, Math.PI); [[-4.5 * s, 20], [1.5 * s, 18.5], [7.5 * s, 16.5]].sort((a, b) => a[0] - b[0]).forEach(([x, z], i) => us[i].place(x, z, 0)); [[6 * s, 19.5 - tief], [1 * s, 15 - tief], [-2.5 * s, 14.5 - tief], [2 * s, 31]].forEach(([x, z], i) => opp[i].place(x, z, i === 3 ? Math.PI : 0)); }
+      else if (tief) [0, 1, 2].forEach((i) => opp[i].place(opp[i].pos.x, opp[i].pos.z - tief, 0));
+    }
     const n = lv.q > 0.85 ? 4 : 3; if (solo) { [0, 1, 2].forEach((i) => us[i].place((i - 1) * 5, 37, Math.PI)); opp.forEach((o, k) => o.place(k < n ? (rnd() - 0.5) * 3 : 0, k < n ? 23 - k * (n === 4 ? 4.6 : 5.6) : 40, k < n ? 0 : Math.PI)); }
     G.hero = own; own.ring.visible = true; for (const m of us) m.vx = m.vz = 0;
     G.sta = 1; G.fp = { solo: !!solo, n, zone: opp.map((o) => o.pos.z), vx: 0, vz: 0, dx: 0, dz: -1, pick: null, ball: null, re: 0, rest: 0.6, seed: rnd() * 6.28, lane: [], role: [], def: opp.map(() => ({ st: 0, t: 0, cd: 1.2 })) };
-    B.ball.position.set(0, BALL_R, 28.3); charge(0.34); phase('spiel');
+    B.ball.position.set(own.pos.x, BALL_R, own.pos.z - 0.7); charge(0.34); phase('spiel');
   }
   /* Nach Ecke und Doppelpass: das letzte Stück zum Tor läufst du selbst. Einer setzt nach, die anderen rücken nach außen */
   function freeFinish(chase) {
@@ -967,11 +1008,11 @@ const MATCH = { on: true };
   }
 
   function pause(on) {
-    if (on === G.paused || ['aus', 'rival', 'ende'].includes(G.phase)) return; G.paused = on; G.drag = null; padOff(); ui3.pause.hidden = !on; ui3.info.hidden = on || !G.info; ui3.btn.hidden = on; ui3.replay.hidden = on || G.phase !== 'replay';
+    if (on === G.paused || ['aus', 'rival', 'ende'].includes(G.phase)) return; G.paused = on; G.drag = null; padOff(); ui3.pause.hidden = !on; ui3.info.hidden = on || !G.info; ui3.halb.hidden = on || G.phase !== 'halbzeit'; ui3.btn.hidden = on; ui3.replay.hidden = on || G.phase !== 'replay';
     if (on) { renderFx(); audio.crowdStop(); $('#m-resume').focus({ preventScroll: true }); } else { audio.unlock(); sound(); }
   }
   $('#m-fx').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setFx(b.dataset.v === '1'); });
-  $('#m-go').addEventListener('click', kickoff); $('#m-back').addEventListener('click', () => done(true)); $('#m-resume').addEventListener('click', () => pause(false)); $('#m-quit').addEventListener('click', () => { G.paused = false; ui3.btn.hidden = false; done(true); });
+  $('#m-go').addEventListener('click', kickoff); $('#m-h-go').addEventListener('click', weiter); $('#m-back').addEventListener('click', () => done(true)); $('#m-resume').addEventListener('click', () => pause(false)); $('#m-quit').addEventListener('click', () => { G.paused = false; ui3.btn.hidden = false; done(true); });
   ui3.btn.addEventListener('click', () => pause(true));
   window.addEventListener('resize', size); if (window.ResizeObserver) new ResizeObserver(size).observe(box);
 
@@ -983,7 +1024,7 @@ const MATCH = { on: true };
     active: () => G.phase !== 'aus', pause, close() { G.phase = 'aus'; G.paused = false; drop(); },
     back() { if (G.phase === 'rival') done(true); else pause(!G.paused); },
     frame(dt, ms) { if (!B) return; if (!G.paused) { if (!G.info) step(dt); else if (G.snap) step(1 / 60); } if (B) { B.render(); if (ms > 0 && ms < 250) B.watch(ms); } },
-    step, kickoff, me, judge, blocker, keeperX, doPass, doShot, doDive, doDodge, doChip, startTrick, can, tapSpot, scene, freePass, freeHold, freeKick, cutter, pad, HD, hitSpot, spots: SPOTS
+    step, kickoff, weiter, mische, me, judge, blocker, keeperX, doPass, doShot, doDive, doDodge, doChip, startTrick, can, tapSpot, scene, freePass, freeHold, freeKick, cutter, pad, HD, hitSpot, spots: SPOTS
   });
   /* Einblick für die Tests */
   Object.defineProperties(MATCH, { B: { get: () => B }, us: { get: () => us }, opp: { get: () => opp }, keeper: { get: () => keeper }, lv: { get: () => lv } });

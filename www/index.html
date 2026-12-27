@@ -595,6 +595,7 @@ button.pro-badge { border: 0; cursor: pointer; }
   .m-sheet { top: 0; right: auto; width: min(46%, 460px); padding: 16px 28px 16px max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; background: linear-gradient(90deg, rgba(20, 22, 46, 0.94) 72%, transparent); }
   .m-sheet > * { width: 100%; margin-inline: 0; flex: none; } .m-sheet > :first-child { margin-top: auto; } .m-sheet > :last-child { margin-bottom: auto; }
   .m-sheet h2 { font-size: 44px; } #m-task b, #m-task i, #m-bar { max-width: 300px; }
+  .m-shout.small { font-size: 44px; top: 40%; }
   #m-task::before { right: 45%; background: radial-gradient(ellipse 100% 100% at 0 0, rgba(20, 22, 46, 0.72) 45%, transparent 100%); }
 }
 .big-row.solo { display: block; text-align: center; }
@@ -902,6 +903,13 @@ button.pro-badge { border: 0; cursor: pointer; }
         <ul id="m-i-ex" class="m-steps"></ul>
         <button id="m-i-go" class="btn-main" type="button">Los</button>
         <button id="m-i-off" class="btn-ghost" type="button">Infos nicht mehr zeigen</button>
+      </div>
+      <div id="m-halb" class="m-sheet" role="dialog" aria-labelledby="m-h-t" hidden>
+        <p id="m-h-t" class="m-day">Halbzeit</p>
+        <h2 id="m-h-score"></h2>
+        <p id="m-h-txt" class="m-line"></p>
+        <p id="m-h-stat"></p>
+        <button id="m-h-go" class="btn-main" type="button">2. Halbzeit</button>
       </div>
       <div id="m-pause" class="m-sheet" role="dialog" aria-label="Pause" hidden>
         <h2>Pause</h2>

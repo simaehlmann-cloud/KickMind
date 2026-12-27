@@ -208,7 +208,7 @@ function openMatch(opts) {
   if (G.event && G.event.kind === 'stoppage') G.event = null; // die Nachspielzeit ergibt sich im Match von selbst
   G.from = !ui.start.hidden && !$('#panel').hidden; ui.game.classList.remove('ev-rain'); G.state = 'match'; G.m3 = null; ui.over.hidden = true; ui.pause.hidden = true;
   showScreen('match');
-  MATCH.open({ st: opts.st, m: opts.m, derby: !!G.event && G.event.kind === 'derby', rain: !!G.event && G.event.kind === 'rain', cup: STAGES[opts.st].matches[opts.m].pokal, onDone: matchDone, onFail: () => { G.state = 'menu'; startRun(opts); } });
+  MATCH.open({ st: opts.st, m: opts.m, derby: !!G.event && G.event.kind === 'derby', rain: !!G.event && G.event.kind === 'rain', cup: STAGES[opts.st].matches[opts.m].pokal, mix: true, fest: !opts.st && !opts.m && !S.career.s0m0, lang: opts.m >= LANG_AB, onDone: matchDone, onFail: () => { G.state = 'menu'; startRun(opts); } });
 }
 /* ---------- Highlight in 3D: dieselbe Bühne, eigene Szenen ---------- */
 function openHighlight(opts) {
@@ -226,7 +226,7 @@ function matchDone(r) {
   G.m3 = r; G.hits = r.hits; G.tries = r.tries; G.cleared = 0; G.tricks = r.tricks || 0;
   for (const x of r.log) { const k = skillResult(x.gi, G.match.lvl, x.ok, 0, 0.6, false); G.log.push(Object.assign({ gi: x.gi, ok: x.ok }, k)); if (x.ok) award('g' + x.gi); if (Math.floor(k.after) + 1 >= 5) award('k_' + k.k); }
   G.state = r.won ? 'won' : 'over';
-  const crit = [r.won, r.won && !r.away, r.won && r.home - r.away >= 2], cup = r.won && G.match.pokal;
+  const crit = [r.won, r.won && r.away <= (r.lang ? 1 : 0), r.won && r.home - r.away >= 2], cup = r.won && G.match.pokal;
   const res = settle({ won: r.won, stars: crit.filter(Boolean).length, crit, reason: r.quit ? 'Match beendet' : '' });
   gameStage.setVenue(G.venue); showScreen('game'); gameStage.reset(); if (r.won) { gameStage.celebrate(figureOf(null).cheer.kind); audio.tone(523, 1046, 0.35, 0.14); }
   fillOver(res);
@@ -473,7 +473,7 @@ function fillOver(res) {
     const r = G.m3;
     $('#t-over').textContent = res.won ? 'Spieltag gewonnen' : r.home === r.away && !r.quit ? 'Unentschieden' : r.quit ? 'Match beendet' : r.so ? 'Im Elfmeterschießen verloren' : r.away - r.home === 1 ? 'Knapp verloren' : 'Spieltag verloren';
     $('#over-reason').textContent = `${STAGES[G.venue].short} · Spieltag ${G.match.m + 1} · ` + _t('gegen {n}', { n: r.rival.name });
-    crit.innerHTML = [['Spiel gewonnen', res.crit[0]], ['Kein Gegentor', res.crit[1]], ['Mindestens 2 Tore Vorsprung', res.crit[2]]].map(([t, ok]) => `<li class="${ok ? 'ok' : ''}">${ok ? '★' : '☆'} ${esc(_t(t))}</li>`).join('');
+    crit.innerHTML = [['Spiel gewonnen', res.crit[0]], [r.lang ? 'Höchstens ein Gegentor' : 'Kein Gegentor', res.crit[1]], ['Mindestens 2 Tore Vorsprung', res.crit[2]]].map(([t, ok]) => `<li class="${ok ? 'ok' : ''}">${ok ? '★' : '☆'} ${esc(_t(t))}</li>`).join('');
     crit.hidden = false;
   } else if (match) {
     const q = G.match.quote, quote = G.tries ? G.hits / G.tries : 0;
@@ -616,7 +616,7 @@ const COACH = [
   { icon: '🕹', title: 'Steuerknopf und Knöpfe', text: 'Links läufst, zielst und lenkst du mit dem Steuerknopf. Rechts sind Pass, Schuss und Sprint, im Tor „Hechten“. Vor jeder Aufgabe steht, was zu tun ist. In den Einstellungen kannst du auf Wischen umschalten.' },
   { icon: '👆', title: 'Wischen und tippen', text: 'Wische zum freien Mitspieler, um zu passen. Zieh in Richtung Tor, um zu zielen, und lass los, um zu schießen. Im Tor wischst du in die Ecke, in die der Schuss geht. Du kannst überall auf dem Bildschirm wischen.' },
   { icon: '⏱', title: 'Zeitlupe', text: 'Gute Aktionen füllen den Ring unten rechts. Tippe darauf, dann läuft alles langsamer. Grün zeigt dir, was klappt, Rot, was schiefgeht.' },
-  { icon: '★', title: 'Sterne, Münzen und Tricks', text: 'Sterne gibt es für den Sieg, ohne Gegentor und für 2 Tore Vorsprung. Dreimal „Perfekt“ in einem Doppelpass, und dein Spieler zeigt seinen Trick. Mit den Münzen kaufst du in der Kabine Tricks, Schuhe, Bälle und mehr.' },
+  { icon: '★', title: 'Sterne, Münzen und Tricks', text: 'Sterne gibt es für den Sieg, ohne Gegentor und für 2 Tore Vorsprung. In Spielen mit zwei Halbzeiten ist ein Gegentor erlaubt. Dreimal „Perfekt“ in einem Doppelpass, und dein Spieler zeigt seinen Trick. Mit den Münzen kaufst du in der Kabine Tricks, Schuhe, Bälle und mehr.' },
   { icon: '🧠', title: 'Kopftraining und Profil', text: 'Das Kopftraining übt jeden Tag in drei Minuten deine schwächsten Fähigkeiten mit kurzen Mini-Spielen. Jedes hat drei Versuche und wird mit dir schwerer. Steigst du auf, wird dein Spieler im Match besser und lernt neue Spielzüge. Im Kopf-Profil siehst du deine Stufen.' },
   { icon: '⚔️', title: 'Liga, Duell und Jonglieren', text: 'In der Liga spielst du sieben Spieltage um den Aufstieg. Im Familien-Duell spielen zwei nacheinander dieselben Szenen, und mit einem Code forderst du Freunde auf ihrem Handy heraus. Beim Jonglieren tippst du Fuß, Knie oder Kopf an, wenn der Ball genau dort ist.' },
   { icon: '🏆', title: 'Tages-Challenge und Trophäen', text: 'Jeden Tag wartet eine neue Tages-Challenge mit Extra-Münzen. Im Trophäenschrank (bei „Dein Spieler“) siehst du, was du schon geschafft hast. Manche Trophäen bringen Sachen, die man nicht kaufen kann.' }
