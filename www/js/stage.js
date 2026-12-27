@@ -1,9 +1,24 @@
 /* KickMind – Bühne: Jonglier-Ablauf, Silhouette (2D) und 3D-Figur (three.js) */
 'use strict';
 
-const zeroW = () => ({ foot: 0, thigh: 0, knee: 0, shoulder: 0, head: 0 });
+/* foot2, thigh2, knee2: dasselbe mit dem anderen Bein */
+const zeroW = () => ({ foot: 0, thigh: 0, knee: 0, foot2: 0, thigh2: 0, knee2: 0, shoulder: 0, head: 0 });
 function blendW(prev, next, s) { const w = zeroW(); w[prev] += 1 - smooth(0, 0.38, s); w[next] += smooth(0.45, 0.93, s); for (const k in w) w[k] = clamp(w[k], 0, 1); return w; }
-function demoPart() { const r = Math.random(); return r < 0.35 ? 'foot' : r < 0.55 ? 'thigh' : r < 0.72 ? 'knee' : r < 0.84 ? 'shoulder' : 'head'; }
+/* Vorführung (Startseite, Kabine, Gestalten): ein bis drei Kontakte abwechselnd links und rechts, dann eine
+   Einlage. Die Einlagen kommen aus einem gemischten Stapel, so ist jede dran, bevor sich eine wiederholt. */
+const DEMO_EXTRAS = [['knee', 'knee'], ['head'], ['thigh', 'thigh'], ['head', 'head'], ['knee']];
+class DemoPlan {
+  constructor() { this.list = []; this.bag = []; this.second = false; }
+  leg(part) { this.second = !this.second; return this.second ? part + '2' : part; }
+  next() {
+    if (!this.list.length) {
+      if (!this.bag.length) { this.bag = DEMO_EXTRAS.slice(); for (let i = this.bag.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [this.bag[i], this.bag[k]] = [this.bag[k], this.bag[i]]; } }
+      for (let n = 1 + Math.floor(Math.random() * 3); n > 0; n--) this.list.push('foot');
+      this.list.push(...this.bag.pop());
+    }
+    const p = this.list.shift(); return p === 'head' ? p : this.leg(p);
+  }
+}
 
 /* Tricks: Dauer und Höhe des Bogens */
 const TRICK_ARC = { around: { dur: 1.0, H: 0.5 }, rainbow: { dur: 1.15, H: 1.55 }, neck: { dur: 1.7, H: 0.9 }, spin: { dur: 1.35, H: 1.75 } };
@@ -30,10 +45,10 @@ class Springs {
 
 /* shared juggling timeline: arcs between body-part contacts */
 class Juggle {
-  constructor(demo) { this.demo = demo; this.queue = []; this.mode = 'juggle'; this.sad = 0; this.t = 0; this.fall = null; this.start('foot'); }
+  constructor(demo) { this.demo = demo; this.plan = demo ? new DemoPlan() : null; this.queue = []; this.mode = 'juggle'; this.sad = 0; this.t = 0; this.fall = null; this.start('foot'); }
   start(from) {
     let next = this.queue.shift();
-    if (!next) next = this.demo ? { part: demoPart(), q: 0.55, idle: true } : { part: 'foot', q: 0, idle: true };
+    if (!next) next = this.demo ? { part: this.plan.next(), q: 0.55, idle: true } : { part: 'foot', q: 0, idle: true };
     if (next.trick) { /* Trick: eigener, längerer Bogen; die Renderer formen Weg und Pose */
       const T = TRICK_ARC[next.trick] || TRICK_ARC.around;
       this.arc = { from, next, t: 0, dur: T.dur, H: T.H, trick: next.trick }; return;
@@ -72,7 +87,7 @@ class SilRenderer {
     this.fig = document.createElement('canvas'); this.tint = document.createElement('canvas'); this.bg = document.createElement('canvas');
     this.w = 0; this.h = 0; this.dpr = 1; this.trail = []; this.sparks = []; this.rings = [];
     this.J = new Juggle(demo);
-    this.sp = new Springs({ a1: [520, 0.7], a2: [420, 0.62], lean: [150, 0.55], shUp: [180, 0.6], tilt: [120, 0.5], armL: [95, 0.42], armR: [95, 0.42], elL: [110, 0.45], elR: [110, 0.45], knee: [260, 0.6], bob: [240, 0.5], hair: [60, 0.3] });
+    this.sp = new Springs({ a1: [520, 0.7], a2: [420, 0.62], b1: [520, 0.7], b2: [420, 0.62], lean: [150, 0.55], shUp: [180, 0.6], tilt: [120, 0.5], armL: [95, 0.42], armR: [95, 0.42], elL: [110, 0.45], elR: [110, 0.45], knee: [260, 0.6], bob: [240, 0.5], hair: [60, 0.3] });
     this.BALL = 7.4; this.HEAD = 9;
   }
   resize(w, h, dpr) {
@@ -182,13 +197,14 @@ class SilRenderer {
   }
   /* pose targets in degrees / u-units */
   target(w, sad, ball) {
-    const t = this.J.t, act = w.foot + w.thigh + w.knee;
+    const t = this.J.t, act1 = w.foot + w.thigh + w.knee, act2 = w.foot2 + w.thigh2 + w.knee2, act = act1 + act2;
     let look = 0;
     if (ball) { const hy = this.gy - 92 * this.u; look = clamp((hy - ball.y) / (70 * this.u), -0.6, 1) * 0.28; }
     const o = {
       a1: w.foot * 36 + w.thigh * 82 + w.knee * 100,
       a2: w.foot * 14 + w.knee * 4 - w.thigh * 8,
-      lean: -w.head * 7 + w.shoulder * 5 + act * 3 + sad * 16 + Math.sin(t * 1.7) * 1.2,
+      b1: w.foot2 * 36 + w.thigh2 * 82 + w.knee2 * 100, b2: w.foot2 * 14 + w.knee2 * 4 - w.thigh2 * 8, /* anderes Bein */
+      lean: -w.head * 7 + w.shoulder * 5 + (act1 - act2) * 3 + sad * 16 + Math.sin(t * 1.7) * 1.2,
       shUp: w.shoulder * 5,
       tilt: (-w.head * 0.3 + w.shoulder * 0.25 + sad * 0.5 - look * (1 - sad)) * 57,
       armL: lerp(30, 10, sad) + (w.head + w.shoulder) * 24 + act * 16 + Math.sin(t * 2.3) * 3,
@@ -246,6 +262,12 @@ class SilRenderer {
     const mx = j.lHip.x + dx / 2, my = j.lHip.y + dy / 2, off = Math.sqrt(Math.max(0, (22 * u) ** 2 - (d / 2) ** 2));
     const nx = -dy / (Math.hypot(dx, dy) || 1), ny = dx / (Math.hypot(dx, dy) || 1);
     j.lKnee = { x: mx - nx * off, y: my - ny * off };
+    /* angehoben: spiegelbildlich zum rechten Bein, sonst bleibt es Standbein */
+    const b1 = sp.get('b1') * DEG, b2 = sp.get('b2') * DEG, up = smooth(0, 14 * DEG, b1);
+    if (up > 0) {
+      const kn = { x: j.lHip.x - Math.sin(b1) * 22 * u, y: j.lHip.y + Math.cos(b1) * 22 * u }, an = { x: kn.x - Math.sin(b2) * 22 * u, y: kn.y + Math.cos(b2) * 22 * u };
+      j.lKnee = { x: lerp(j.lKnee.x, kn.x, up), y: lerp(j.lKnee.y, kn.y, up) }; j.lAnkle = { x: lerp(j.lAnkle.x, an.x, up), y: lerp(j.lAnkle.y, an.y, up) };
+    }
     j.armL = sp.get('armL') * DEG; j.armR = sp.get('armR') * DEG; j.elL = sp.get('elL') * DEG; j.elR = sp.get('elR') * DEG;
     return j;
   }
@@ -259,6 +281,9 @@ class SilRenderer {
     if (part === 'foot') s = { x: j.rAnkle.x + 4.5 * u, y: j.rAnkle.y - 3 * u };
     else if (part === 'thigh') s = { x: lerp(j.rHip.x, j.rKnee.x, 0.55), y: lerp(j.rHip.y, j.rKnee.y, 0.55) - 4 * u };
     else if (part === 'knee') s = { x: j.rKnee.x, y: j.rKnee.y - 3.6 * u };
+    else if (part === 'foot2') s = { x: j.lAnkle.x - 4.5 * u, y: j.lAnkle.y - 3 * u };
+    else if (part === 'thigh2') s = { x: lerp(j.lHip.x, j.lKnee.x, 0.55), y: lerp(j.lHip.y, j.lKnee.y, 0.55) - 4 * u };
+    else if (part === 'knee2') s = { x: j.lKnee.x, y: j.lKnee.y - 3.6 * u };
     else if (part === 'shoulder') s = { x: j.rSh.x + 1.5 * u, y: j.rSh.y - 3.4 * u };
     else if (part === 'neck') { const p = j.rot(-5, -36); s = { x: p.x, y: p.y - 1 * u }; }
     else { const extra = { afro: 6, iro: 6, dutt: 3, locken: 2 }[this.F.hair] || 1; s = { x: j.head.x, y: j.head.y - (this.HEAD + extra) * u }; }
@@ -555,7 +580,7 @@ class ThreeRenderer {
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.outputEncoding = T.sRGBEncoding; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
     this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(35, 1.5, 0.1, 100);
     this.J = new Juggle(demo); this.BALL_R = 0.15; this.yaw = 0.15; this.w = 0;
-    this.sp = new Springs({ kHip: [520, 0.7], kKnee: [420, 0.62], kAnk: [300, 0.6], sHip: [260, 0.6], sKnee: [260, 0.6], hipsY: [240, 0.5], spX: [150, 0.55], spZ: [150, 0.55], hdX: [120, 0.5], hdZ: [120, 0.5], lSh: [95, 0.42], rSh: [95, 0.42], lEl: [110, 0.45], rEl: [110, 0.45], lShX: [95, 0.45], rShX: [95, 0.45], hair: [60, 0.3] });
+    this.sp = new Springs({ kHip: [520, 0.7], kKnee: [420, 0.62], kAnk: [300, 0.6], sHip: [520, 0.7], sKnee: [420, 0.62], sAnk: [300, 0.6], hipsY: [240, 0.5], spX: [150, 0.55], spZ: [150, 0.55], hdX: [120, 0.5], hdZ: [120, 0.5], lSh: [95, 0.42], rSh: [95, 0.42], lEl: [110, 0.45], rEl: [110, 0.45], lShX: [95, 0.45], rShX: [95, 0.45], hair: [60, 0.3] });
     this.fanT = { value: 0 }; this.fanH = { value: 0.2 }; this.mood = new FanMood(); /* Publikum, siehe zuschauer.js */
     this.buildWorld(); this.rebuild();
     let drag = null;
@@ -920,7 +945,7 @@ class ThreeRenderer {
       const hl = new T.Mesh(o.geometry, hull); hl.scale.set(kx, ky, kx); o.add(hl);
     }
     const mark = (parent, p) => { const o = new T.Object3D(); o.position.set(p[0], p[1], p[2]); parent.add(o); return o; };
-    const M = { foot: mark(Lg.ank, [0, 0.045, 0.09]), thigh: mark(Lg.hip, [0, -0.2, 0.06]), knee: mark(Lg.knee, [0, 0.01, 0.05]), shoulder: mark(La.sh, [0, 0.065, 0]), head: mark(head, [0, hair.top, 0]) };
+    const M = { foot: mark(Lg.ank, [0, 0.045, 0.09]), thigh: mark(Lg.hip, [0, -0.2, 0.06]), knee: mark(Lg.knee, [0, 0.01, 0.05]), foot2: mark(Rg.ank, [0, 0.045, 0.09]), thigh2: mark(Rg.hip, [0, -0.2, 0.06]), knee2: mark(Rg.knee, [0, 0.01, 0.05]), shoulder: mark(La.sh, [0, 0.065, 0]), head: mark(head, [0, hair.top, 0]) };
     this.ch = { root, J, Lg, Rg, La, Ra, head, face, hair, M, contacts: {} };
     this.extra = null;
     for (const p of PARTS) {
@@ -935,17 +960,19 @@ class ThreeRenderer {
     this.sp.snap(this.target(zeroW(), 0, null, true)); this.setFace('focus');
   }
   target(w, sad, ball, raw) {
-    const t = this.J.t, act = w.foot + w.thigh + w.knee;
+    const t = this.J.t, act1 = w.foot + w.thigh + w.knee, act2 = w.foot2 + w.thigh2 + w.knee2, act = act1 + act2, st = 1 - Math.min(1, act2);
     let look = 0; if (ball) look = clamp((ball.y - 1.6) / 0.8, -0.5, 1) * 0.3;
     const o = {
-      kHip: -(w.foot * 0.62 + w.thigh * 1.45 + w.knee * 1.72), kKnee: w.foot * 0.35 + w.thigh * 1.45 + w.knee * 1.9 + 0.05, kAnk: -w.foot * 0.45 + w.knee * 0.3,
-      sHip: -0.12 * act - 0.08 - sad * 0.05, sKnee: 0.2 * act + 0.14 + sad * 0.1, hipsY: -0.014 * act - sad * 0.03 - 0.006,
-      spX: -0.14 * w.head + 0.12 * (w.thigh + w.knee) + sad * 0.4 + Math.sin(t * 1.7) * 0.015, spZ: 0.24 * w.shoulder,
+      kHip: -(w.foot * 0.62 + w.thigh * 1.45 + w.knee * 1.72) - 0.12 * act2, kKnee: w.foot * 0.35 + w.thigh * 1.45 + w.knee * 1.9 + 0.2 * act2 + 0.05, kAnk: -w.foot * 0.45 + w.knee * 0.3 - 0.08 * act2,
+      sHip: -(w.foot2 * 0.62 + w.thigh2 * 1.45 + w.knee2 * 1.72) - 0.12 * act1 - 0.08 * st - sad * 0.05, sKnee: w.foot2 * 0.35 + w.thigh2 * 1.45 + w.knee2 * 1.9 + 0.2 * act1 + 0.05 + 0.09 * st + sad * 0.1, sAnk: 0, hipsY: -0.014 * act - sad * 0.03 - 0.006,
+      spX: -0.14 * w.head + 0.12 * (w.thigh + w.knee + w.thigh2 + w.knee2) + sad * 0.4 + Math.sin(t * 1.7) * 0.015, spZ: 0.24 * w.shoulder,
       hdX: -0.5 * w.head + 0.15 * act + sad * 0.45 - look * (1 - sad), hdZ: -0.3 * w.shoulder,
       lSh: 0.3 + (1 - sad) * (0.3 * act + 0.5 * (w.head + w.shoulder)) + 0.25 * w.shoulder - sad * 0.2 + Math.sin(t * 2.3) * 0.04,
       rSh: -(0.3 + (1 - sad) * (0.3 * act + 0.5 * w.head)) + 0.06 + Math.cos(t * 2.1) * 0.04,
-      lEl: -0.35 - 0.3 * act, rEl: -0.4 - 0.25 * w.head, lShX: -0.15, rShX: -0.15, hair: Math.sin(t * 6) * 0.12
+      lEl: -0.35 - 0.3 * act1, rEl: -0.4 - 0.25 * w.head - 0.3 * act2, lShX: -0.15, rShX: -0.15, hair: Math.sin(t * 6) * 0.12
     };
+    /* Standbein: Sohle bleibt flach (applyPose). Angehoben: Fußhaltung wie beim ersten Bein */
+    o.sAnk = (1 - st) * (o.sHip + o.sKnee) - w.foot2 * 0.45 + w.knee2 * 0.3;
     return raw ? o : this.overlay(o);
   }
   /* Trick- und Jubel-Posen; liefert zusätzlich Drehung und Versatz der ganzen Figur */
@@ -976,7 +1003,7 @@ class ThreeRenderer {
   applyPose(t) {
     const { J, Lg, Rg, La, Ra } = this.ch, g = (k) => this.sp.get(k);
     Lg.hip.rotation.set(g('kHip'), 0, 0.04); Lg.knee.rotation.x = g('kKnee'); Lg.ank.rotation.x = g('kAnk');
-    Rg.hip.rotation.set(g('sHip'), 0, -0.03); Rg.knee.rotation.x = g('sKnee'); Rg.ank.rotation.x = -g('sKnee') - g('sHip');
+    Rg.hip.rotation.set(g('sHip'), 0, -0.03); Rg.knee.rotation.x = g('sKnee'); Rg.ank.rotation.x = g('sAnk') - g('sKnee') - g('sHip');
     J.hips.position.y = 0.8 + g('hipsY');
     J.spine.rotation.set(g('spX'), 0, g('spZ')); J.head.rotation.set(g('hdX'), 0, g('hdZ'));
     La.sh.rotation.set(g('lShX'), 0, g('lSh')); Ra.sh.rotation.set(g('rShX'), 0, g('rSh'));

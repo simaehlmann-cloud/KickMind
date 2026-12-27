@@ -11,7 +11,7 @@ const HAIRSTYLES = [['kurz', 'Kurz'], ['buzz', 'Buzzcut'], ['locken', 'Locken'],
 /* Fähigkeiten fürs Kopf-Profil: jedes Mini-Spiel übt genau eine (GAMES[i].skill) */
 const SKILLS = [['reaktion', 'Reaktion'], ['augehand', 'Auge-Hand'], ['timing', 'Timing'], ['gedaechtnis', 'Gedächtnis'], ['konzentration', 'Konzentration'], ['denken', 'Denken']];
 const SKILL_MAX = 15;
-const PARTS = ['foot', 'thigh', 'knee', 'shoulder', 'head'];
+const PARTS = ['foot', 'thigh', 'knee', 'foot2', 'thigh2', 'knee2', 'shoulder', 'head']; /* …2: das andere Bein */
 const PART_LABEL = { foot: 'Fuß', thigh: 'Oberschenkel', knee: 'Knie', shoulder: 'Schulter', head: 'Kopf' };
 
 /* ================= Kulissen =================
