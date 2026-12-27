@@ -533,6 +533,8 @@ class Buehne {
      Kreise, Flugbahn, Ballspur und Konfetti erst beim ersten Auftritt, und das Bild hakt */
   warm() {
     for (let i = 0; i < 3; i++) this.spot(i, 0, 0, 1, '#ffffff'); this.arc((u, v) => v.set(0, 1, 0), 1, '#ffffff');
+    /* Alle Schatten mit derselben Seite zeichnen: sonst hängt es von der Kamera ab, welches Schattenprogramm zuerst dran ist */
+    this.scene.traverse((o) => { if (o.castShadow && o.material && o.material.side === THREE.DoubleSide) o.material.shadowSide = THREE.BackSide; });
     const grob = new Set(this.figs.flatMap((f) => f.shade)), weg = [], cull = [];
     this.scene.traverse((o) => { if (grob.has(o)) return; if (!o.visible) { weg.push(o); o.visible = true; } if (o.frustumCulled) { cull.push(o); o.frustumCulled = false; } });
     try { this.render(); } finally { for (const o of weg) o.visible = false; for (const o of cull) o.frustumCulled = true; this.clearSpots(); this.arc(null); }

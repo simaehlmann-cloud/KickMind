@@ -166,7 +166,7 @@ const sandbox = {
 sandbox.window = sandbox;
 vm.createContext(sandbox);
 for (const f of ["core", "klang", "i18n", "data", "state", "minigames"]) vm.runInContext(R(`www/js/${f}.js`), sandbox, { filename: f + ".js" });
-const K = vm.runInContext("({ EN, _t, tr: typeof tr === 'function' ? tr : null, LOOKS, HAIRSTYLES, SKILLS, SKILL_MAX, PART_LABEL, STAGES, HIGHLIGHTS, MD_TEMPLATES, RIVALS, LIGA_TEAMS, MOVES, MATCH_PLAN, SCENE_GAME, SCENE_NAME, SCENE_INFO_STICK, HL_STICK, TIERS, SHOP_CATS, SHOP, ITEM, TROPHIES, DEFAULT_EQUIP, GAMES, GAME_COUNT, ARROWS, KICK_TIERS, defaultSave, sanitize, exportCode, importCode, getS: () => S, setLang: (l) => { LANG = l; } })", sandbox);
+const K = vm.runInContext("({ EN, _t, tr: typeof tr === 'function' ? tr : null, LOOKS, HAIRSTYLES, SKILLS, SKILL_MAX, PART_LABEL, STAGES, HIGHLIGHTS, MD_TEMPLATES, RIVALS, LIGA_TEAMS, MOVES, MATCH_PLAN, LANG_AB, SCENE_GAME, SCENE_NAME, SCENE_INFO_STICK, HL_STICK, TIERS, SHOP_CATS, SHOP, ITEM, TROPHIES, DEFAULT_EQUIP, GAMES, GAME_COUNT, ARROWS, KICK_TIERS, defaultSave, sanitize, exportCode, importCode, getS: () => S, setLang: (l) => { LANG = l; } })", sandbox);
 
 /* ---------- Spieldaten ---------- */
 ok(K.GAMES.length === 23 && K.GAME_COUNT === K.GAMES.length, `23 Mini-Spiele (GAME_COUNT ${K.GAME_COUNT}, GAMES ${K.GAMES.length})`);
@@ -190,6 +190,7 @@ ok(used.size === K.GAMES.length, "Jedes Mini-Spiel kommt in der Karriere vor");
 ok(K.MD_TEMPLATES[K.MD_TEMPLATES.length - 1].pokal, "Letzter Spieltag ist das Pokalspiel");
 for (const R of K.RIVALS) ok(R.lines.length === K.MD_TEMPLATES.length && R.titles.length === K.MD_TEMPLATES.length, `Rivale ${R.name}: ein Spruch und ein Titel je Spieltag`);
 ok(K.MATCH_PLAN.length === K.STAGES.length && K.RIVALS.length === K.STAGES.length && K.MATCH_PLAN.every(v => v.length === K.MD_TEMPLATES.length) && K.MATCH_PLAN.flat().every(p => /^[ADETXF]+$/.test(p) && p.replace(/T/g, "").length >= 3), "Match-Plan: jeder Spieltag hat gültige Szenen und mindestens 3 eigene Torchancen");
+ok(K.MATCH_PLAN.every(v => v.every((p, m) => m < K.LANG_AB ? p.length <= 7 : p.length >= 10 && p.length <= 12 && p.length % 2 === 0)), "Match-Plan: Halbfinale und Pokalspiel haben zwei gleich lange Halbzeiten mit zusammen 10 bis 12 Szenen");
 for (const [k, g] of Object.entries(K.SCENE_GAME)) ok(K.GAMES[g] && K.SCENE_NAME[k], `Match-Szene ${k} hat Namen und Mini-Spiel`);
 const ids = new Set(); let dup = false;
 for (const it of K.SHOP) { if (ids.has(it.id)) dup = true; ids.add(it.id); }

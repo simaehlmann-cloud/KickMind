@@ -92,14 +92,18 @@ const LIGA_TEAMS = [
   { name: 'Nora Nacht', team: 'Die Nachteulen', num: 6, feint: 1.2, amp: 1.05, gender: 'f', look: { hair: 'zoepfe', skin: '#8d5a35', hairCol: '#1f1613', acc: { kind: 'band', c: '#b49bff' } }, kit: '#5b4bb0', style: 'Wird mit jeder Minute wacher.', lines: ['Bei Flutlicht spielen wir am besten.', 'Müde? Ich doch nicht.', 'Eulen sehen jeden Fehlpass.'] }
 ];
 /* Szenenfolge je Spieltag und Kulisse: A Angriff, D Doppelpass, E Ecke, T Tor halten,
-   X Dribbling, F Freistoß. Ab dem Waldrand kommt je Kulisse etwas dazu. */
+   X Dribbling, F Freistoß. Ab dem Waldrand kommt je Kulisse etwas dazu. Die Reihenfolge wird
+   vor jedem Match neu gemischt (match.js, mische). Halbfinale und Pokalspiel haben zwei
+   gleich lange Halbzeiten und werden je Halbzeit gemischt. */
 const MATCH_PLAN = [
-  ['ATDA', 'DTAEA', 'AETDA', 'DATATE', 'ATXTAD', 'EATDXA', 'ADTEATX', 'ATDETXA'],
-  ['XTAD', 'AXTEA', 'DTXAT', 'XATEX', 'ATXDTA', 'EXTADX', 'XTAETDA', 'AXTDTEX'],
-  ['FTAX', 'AFTDX', 'XTFEA', 'DAFTX', 'FTXATE', 'ADTFXA', 'XFTDTAE', 'AFTXDTF'],
-  ['TAXFT', 'DTFTA', 'XTATFE', 'TFDTXA', 'ATXTFD', 'FTETAX', 'TXTAFDE', 'TAXTFTD'],
-  ['AXTFD', 'FTXAE', 'DTXTFA', 'XFTATE', 'ATFXTD', 'FXTDTAE', 'XTFATXE', 'AXTFDTXF']
+  ['ATDA', 'DTAEA', 'AETDA', 'DATATE', 'ATXTAD', 'EATDXA', 'ADTEATXATD', 'ATDEXATXAETD'],
+  ['XTAD', 'AXTEA', 'DTXAT', 'XATEX', 'ATXDTA', 'EXTADX', 'XTAEDTXATD', 'AXTDTEXATEXD'],
+  ['FTAX', 'AFTDX', 'XTFEA', 'DAFTX', 'FTXATE', 'ADTFXA', 'XFTDATEFTX', 'AFTXDTFEATXF'],
+  ['TAXFT', 'DTFTA', 'XTATFE', 'TFDTXA', 'ATXTFD', 'FTETAX', 'TXAFTDEXTA', 'TAXTFDTEXAFT'],
+  ['AXTFD', 'FTXAE', 'DTXTFA', 'XFTATE', 'ATFXTD', 'FXTDTAE', 'XTFADTXEFT', 'AXTFDTXFETAT']
 ];
+/* Spieltage mit zwei Halbzeiten: Halbfinale und Pokalspiel */
+const LANG_AB = 6;
 /* Kurze Info vor jeder Aufgabe im Match */
 const SCENE_INFO = {
   A: [['👀', 'Wische nach links und rechts, bis du einen freien Mitspieler siehst.'], ['👉', 'Wische zu ihm, sobald kein Gegner im Weg steht.'], ['⚽', 'Vor dem Tor: Ziehen zum Zielen, loslassen zum Schießen.']],

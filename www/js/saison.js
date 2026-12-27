@@ -92,7 +92,7 @@ const POKAL = (() => {
     if (!offen()) return; if (!MATCH.fits(0)) { toast(_t('Der Pokal braucht die 3D-Ansicht.'), 'warn'); return; }
     if (breakDue() && $('#break').hidden) { openBreak(play); return; }
     const r = P().res.length, div = S.liga.div, R = LIGA.teams()[gegner() - 1], frei = STAGES.map((s, i) => i).filter(stageUnlocked), st = r === 2 ? frei[frei.length - 1] : frei[(P().seed + r) % frei.length];
-    openExtra({ st, m: r, rv: R, lv: [Math.min(4, div * 2 + (r === 2 ? 1 : 0)), 2 + r * 2], cup: true, plan: MATCH_PLAN[Math.min(4, div * 2 + (r === 2 ? 1 : 0))][(P().seed + r) % 6], day: _t('Pokal, {r}', { r: _t(RUNDE[r]) }), line: R.lines[(P().seed + r) % R.lines.length], zaehlt: true }, done);
+    openExtra({ st, m: r, rv: R, lv: [Math.min(4, div * 2 + (r === 2 ? 1 : 0)), 2 + r * 2], cup: true, mix: true, lang: r === 2, plan: MATCH_PLAN[Math.min(4, div * 2 + (r === 2 ? 1 : 0))][r === 2 ? 7 : (P().seed + r) % 6], day: _t('Pokal, {r}', { r: _t(RUNDE[r]) }), line: R.lines[(P().seed + r) % R.lines.length], zaehlt: true }, done);
   }
   function done(m) {
     if (m.quit && !m.log.length) { back('mehr'); return; }

@@ -28,7 +28,7 @@ const LIGA = (() => {
   function play() {
     const L = S.liga, r = L.res.length, st = venue(r), R = teams()[foe(r)]; if (!MATCH.fits(0)) { toast(_t('Die Liga braucht die 3D-Ansicht.'), 'warn'); return; }
     if (breakDue() && $('#break').hidden) { openBreak(play); return; }
-    openExtra({ st, m: r, rv: R, lv: [L.div * 2, r], tie: true, plan: MATCH_PLAN[Math.min(4, L.div * 2 + (r > 3 ? 1 : 0))][r % 6], day: _t('{l}, Spieltag {n}', { l: _t(DIV[L.div]), n: r + 1 }), line: (R.lines[r % R.lines.length]), zaehlt: true }, done);
+    openExtra({ st, m: r, rv: R, lv: [L.div * 2, r], tie: true, mix: true, plan: MATCH_PLAN[Math.min(4, L.div * 2 + (r > 3 ? 1 : 0))][r % 6], day: _t('{l}, Spieltag {n}', { l: _t(DIV[L.div]), n: r + 1 }), line: (R.lines[r % R.lines.length]), zaehlt: true }, done);
   }
   function done(r) {
     const L = S.liga, p0 = perkSnap(); if (r.quit && !r.log.length) { back('mehr'); return; }
