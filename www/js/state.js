@@ -24,7 +24,7 @@ function defaultSave() {
     pokal: { seed: 1, res: [], frei: false, siege: 0 },    // Pokal: Startwert, eigene Ergebnisse [Tore, Gegentore, gewonnen], alle Runden offen, Pokalsiege
     woche: { id: '', z: [], c: {}, ok: [0, 0, 0], n: 0 },  // Wochenziele: Montag der Woche, Ziele, Zähler, geschafft, Summe aller Wochen
     duell: { n: 0, w: 0, id: 0, fr: [], open: [], done: [] }, jong: { best: 0, tasks: 0 },
-    settings: { sound: true, music: true, info: true, stick: true, lang: 'auto', webFull: true, noBuy: false, twoHand: false, pauseMin: 20 },
+    settings: { sound: true, music: true, fx: true, info: true, stick: true, lang: 'auto', webFull: true, noBuy: false, twoHand: false, pauseMin: 20 },
     tutorialDone: false,
     practiced: false,                             // Übungsmatch gespielt oder abgelehnt
     probed: false,                                // Gratis-Probespiel im Stadion gespielt
@@ -73,7 +73,7 @@ function sanitize(raw) {
   const rc = obj(raw.career);
   for (const id of Object.keys(rc)) if (CAREER_IDS.has(id)) { const n = toInt(rc[id], 0, 3, 0); if (n) d.career[id] = n; }
   const rs2 = obj(raw.settings);
-  d.settings.sound = rs2.sound !== false; d.settings.music = rs2.music !== false; d.settings.info = rs2.info !== false; d.settings.stick = rs2.stick !== false;
+  d.settings.sound = rs2.sound !== false; d.settings.music = rs2.music !== false; d.settings.fx = rs2.fx !== false; d.settings.info = rs2.info !== false; d.settings.stick = rs2.stick !== false;
   d.settings.lang = ['de', 'en'].includes(rs2.lang) ? rs2.lang : 'auto';
   d.settings.webFull = rs2.webFull !== false;
   d.settings.noBuy = rs2.noBuy === true;
@@ -177,8 +177,8 @@ function persist() {
   if (typeof safe !== 'undefined') safe.touch();
   return ok;
 }
-function applySave(ns) { S = ns; player = S.player; stats = S.stats; audio.musicOn = S.settings.music; audio.setOn(S.settings.sound); persist(); }
-audio.on = S.settings.sound; audio.musicOn = S.settings.music;
+function applySave(ns) { S = ns; player = S.player; stats = S.stats; audio.musicOn = S.settings.music; audio.fxOn = S.settings.fx; audio.setOn(S.settings.sound); persist(); }
+audio.on = S.settings.sound; audio.musicOn = S.settings.music; audio.fxOn = S.settings.fx;
 persist(); saveProfiles();
 
 /* Ein anderes Profil lesen, ohne es zu laden */

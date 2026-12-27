@@ -6,7 +6,7 @@
 const audio = (() => {
   const RATE = 32000, TAU = Math.PI * 2;
   let ctx = null, out = null, wet = null, fxBus = null, musBus = null, hall = '';
-  const bank = {}, A = { on: true, musicOn: true, ctx: null };
+  const bank = {}, A = { on: true, musicOn: true, fxOn: true, ctx: null };
   const rnd = seeded(77), noise = () => rnd() * 2 - 1;
   const safe = (fn) => { try { return fn(); } catch (e) { return null; } /* Ton ist Beiwerk */ };
 
@@ -111,7 +111,7 @@ const audio = (() => {
     const work = () => { const t = performance.now(); while (todo.length && performance.now() - t < 6) if (safe(() => advance(todo[0])) !== false) todo.shift(); if (todo.length) setTimeout(work, 24); else busy = false; }; setTimeout(work, 200);
   }
   function room(sec, col) { const key = sec + '/' + col; if (hall === key) return; hall = key; const n = Math.ceil(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let l = 0; for (let i = 0; i < n; i++) { l = l * col + noise() * (1 - col); d[i] = l * Math.pow(1 - i / n, 2.4); } } wet.buffer = b; }
-  const live = () => A.on && ctx && ctx.state !== 'closed';
+  const live = () => A.on && A.fxOn && ctx && ctx.state !== 'closed';
   /* Einen Klang abspielen; at: Verzögerung in s, pan: -1 links bis 1 rechts */
   function play(k, vol, o) {
     if (!live()) return null; o = o || {};
@@ -223,12 +223,16 @@ const audio = (() => {
     song(k).then((r) => { if (want !== k || (now && now.k === k) || !A.on || !A.musicOn) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = r.b; s.loop = !!r.loop; g.gain.value = 0; s.connect(g); g.connect(musBus); s.start(); now = { s, g, k }; ramp(g.gain, SONGS[k].vol || (r.loop ? 0.34 : 0.5), r.loop ? 0.8 : 0.02); if (!r.loop) { want = null; s.onended = () => { if (now && now.s === s) now = null; }; } }).catch(() => { /* ohne Musik weiter */ });
   }
 
+  /* Aus heißt sofort still: auch schon geplante Gesänge verstummen */
+  function mute() { const an = A.on && A.fxOn; if (!an) A.crowdStop(); if (ctx) ramp(fxBus.gain, an ? 1 : 0, 0.08); }
   Object.assign(A, {
     unlock() {
       if (!A.on) return;
       safe(() => { if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = A.ctx = new AC(); setup(); sync(); } if (ctx.state !== 'running' && !document.hidden) ctx.resume(); });
     },
-    setOn(on) { A.on = on; if (on) { A.unlock(); sync(); } else { A.crowdStop(); silence(0.1); } },
+    setOn(on) { A.on = on; if (on) { A.unlock(); sync(); } else silence(0.1); mute(); },
+    /* Geräusche: alles außer der Musik */
+    setFx(on) { A.fxOn = on; if (on) A.unlock(); mute(); },
     setMusic(on) { A.musicOn = on; sync(); },
     /* 'titel', 'denken', 'einlauf' und 'pokal' laufen als Schleife, 'sieg' und 'aus' einmal, null: Stille */
     music(k) { want = k; sync(); },

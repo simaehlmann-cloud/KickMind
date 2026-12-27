@@ -94,7 +94,7 @@ const MATCH = { on: true };
   $('#m-i-go').addEventListener('click', () => { if (G.info && !G.paused) infoOff(); });
   $('#m-i-off').addEventListener('click', () => { if (!G.info || G.paused) return; S.settings.info = false; persist(); infoOff(); toast(_t('Infos sind aus. Du findest sie in der Pause, einschalten kannst du sie in den Einstellungen.')); });
   function clear() {
-    G.t = 0; G.clock = 0; G.look = 0; G.lookV = 0; G.seen = [false, false, false]; G.dwell = [0, 0, 0]; setSlow(false); G.rec = []; G.drag = null; G.shot = null; G.pass = null; G.free3 = null; G.result = null; G.lostTo = null; G.own = null; G.free = null; G.drib = null; G.chip = false; G.rush = false; G.kz = 0.9; G.slal = null; G.fp = null; padOff(); G.cur = G.mv = null; G.inS = -1; G.sta = 1; G.puste = false; B.gates(null); B.wand(false); if (B.arc) B.arc(null); ui3.chip.hidden = true;
+    G.t = 0; G.clock = 0; G.look = 0; G.lookV = 0; G.seen = [false, false, false]; G.dwell = [0, 0, 0]; setSlow(false); G.rec = []; G.drag = null; G.shot = null; G.pass = null; G.free3 = null; G.result = null; G.lostTo = null; G.own = null; G.free = null; G.drib = null; G.chip = false; G.rush = false; G.kz = 0.9; G.slal = null; G.fp = null; padOff(); G.cur = G.mv = null; G.inS = -1; G.auto = null; G.sta = 1; G.puste = false; B.gates(null); B.wand(false); if (B.arc) B.arc(null); ui3.chip.hidden = true;
     const k = us.findIndex((u) => u === G.mine); if (G.mine && k !== OWN) { [us[k], us[OWN]] = [us[OWN], us[k]]; } G.mine = us[OWN];
     for (const f of everyone()) { f.ring.visible = false; f.root.visible = true; } keeper.act = 'lauf'; B.net.visible = true;
     B.trPos.length = 0; B.ct = 0.01; B.stepConf(0.02); B.netHit = { x: 0, y: 0, t: 9 }; B.stepNet(0); B.clearSpots(); B.stepDust(9); B.mood.clear(); hideMarks(); ui3.shout.hidden = true;
@@ -255,7 +255,7 @@ const MATCH = { on: true };
   /* Dieselben Aufgaben mit Steuerknopf und Knöpfen */
   const TASK_STICK = {
     takt: ['Doppelpass', 'Der Ball fliegt hin und her. Drück „Pass“, wenn der Kreis grün wird.'],
-    laufen: ['Jetzt du: Kreis {n} von {m}', 'Lauf in derselben Reihenfolge in die Kreise und bleib kurz drin stehen.'], slalom: ['Slalom', 'Lenke mit dem Steuerknopf. Die gelben Stangen sind das nächste Tor.'],
+    laufen: ['Jetzt du: Kreis {n} von {m}', 'Tippe die Kreise in derselben Reihenfolge an oder lauf hinein und bleib kurz stehen.'], slalom: ['Slalom', 'Lenke mit dem Steuerknopf. Die gelben Stangen sind das nächste Tor.'],
     frei: ['Freistoß', 'Schieb das Zielkreuz mit dem Steuerknopf. „Schuss“ halten und zur Seite lenken: Effet um die Mauer.'], kontra: ['Du bist im Tor', 'Steuerknopf zur Ecke, in die der Schuss geht, dann „Hechten“. Vorsicht, Finten!']
   };
   const FINISH = ['Abschluss', 'Lauf zum Tor, halte „Schuss“, ziel mit dem Steuerknopf und lass los.'];
@@ -589,21 +589,22 @@ const MATCH = { on: true };
     SPOTS.forEach(([x, z], i) => { const lit = on && G.path[n] === i; B.spot(i, x, z, lit ? 0.95 : 0.68, lit ? '#ffd23f' : '#ffffff', lit ? 1 : 0.55); });
     num(on ? G.path[n] : -1, n + 1);
     if (t >= 0 && n !== G.noted && n < G.path.length) { G.noted = n; audio.tone(440 + G.path[n] * 110, 440 + G.path[n] * 110, 0.22, 0.1); }
-    if (t > G.path.length * per + 0.15) { G.noted = null; G.target = null; phase('laufen'); }
+    if (t > G.path.length * per + 0.15) { G.noted = null; G.target = G.auto = null; phase('laufen'); }
   }
   function laufen(dt) {
     const st = S.settings.stick, T = opts.calm ? Infinity : (2.6 + G.path.length * (st ? 2.1 : 1.25)) * PW.gedaechtnis, h = me(); crowdBox(dt); bar(1 - G.t / T);
     if (st) { laufStick(dt); if (G.phase !== 'laufen') return; }
-    const left = st ? 0 : G.target ? h.runTo(G.target[0], G.target[1], 8.5, dt) : 0; if (!G.target && !st) h.runTo(h.pos.x, h.pos.z, 0, dt, Math.PI);
+    const left = st ? (G.auto ? h.runTo(G.auto[0], G.auto[1], 8.5, dt) : 0) : G.target ? h.runTo(G.target[0], G.target[1], 8.5, dt) : 0; if (!G.target && !st) h.runTo(h.pos.x, h.pos.z, 0, dt, Math.PI);
     SPOTS.forEach(([x, z], i) => { const hit = G.step > 0 && G.path[G.step - 1] === i, tip = !G.step && (G.learn || G.again || can('gedaechtnis')) && G.path[0] === i; if (st && G.inS === i) { B.spot(i, x, z, 0.95 - G.inT * 0.8, '#ffd23f', 1); return; } B.spot(i, x, z, hit ? 0.85 : 0.68 + (tip ? 0.12 * Math.abs(Math.sin(G.t * 5)) : 0), hit ? '#4fe08a' : tip ? '#ffd23f' : '#ffffff', hit || tip ? 1 : 0.75); });
     num(G.step ? G.path[G.step - 1] : -1, G.step);
     if (G.step >= G.path.length && left < 0.2) {
       const p = SPOTS[G.path[G.path.length - 1]]; B.clearSpots(); charge(0.34); G.cross = { t: 0, T: 0.85, from: B.ball.position.clone(), to: { x: p[0], z: p[1] - 0.6 } }; us[2].shoot(); audio.kick(0.9); audio.crowdSwell(0.5, 1.4); phase('flanke'); return;
     }
-    if (G.t > T) { B.clearSpots(); count(false); G.free3 = V(-9, 5, 6); lose('Zu langsam'); }
+    if (G.t > T && G.step < G.path.length) { B.clearSpots(); count(false); G.free3 = V(-9, 5, 6); lose('Zu langsam'); }
   }
   function tapSpot(x, y) {
-    let n = 74, s = -1; SPOTS.forEach(([a, z], i) => { const p = B.toScreen(a, 0, z), w = Math.hypot(p.x - x, p.y - y); if (w < n) { n = w; s = i; } }); hitSpot(s);
+    let n = 74, s = -1; SPOTS.forEach(([a, z], i) => { const p = B.toScreen(a, 0, z), w = Math.hypot(p.x - x, p.y - y); if (w < n) { n = w; s = i; } }); const k = G.step; hitSpot(s);
+    if (G.step > k) G.auto = SPOTS[s]; /* mit Steuerknopf: angetippt läuft der Spieler von selbst hin */
   }
   function hitSpot(s) {
     if (s < 0 || G.step >= G.path.length || (G.step && s === G.path[G.step - 1])) return; /* Doppeltippen zählt nicht */
@@ -828,7 +829,8 @@ const MATCH = { on: true };
   function runUi() { const c = Math.round(G.sta * 100); if (c === runUi.c && G.puste === runUi.p) return; runUi.c = c; runUi.p = G.puste; ui3.runRing.setAttribute('stroke-dasharray', c + ' 100'); ui3.runRing.setAttribute('stroke', G.puste ? '#ff4d5e' : '#7fd0ff'); }
   /* Ecke: selbst in die Kreise laufen. Es zählt erst, wer kurz drin bleibt, Durchlaufen ist erlaubt */
   function laufStick(dt) {
-    const h = me(), m = G.mv || (G.mv = { vx: 0, vz: 0 }), [sx, sy, sl] = padState(), v = RUN_V * PW.reaktion * (sprint(dt, sl) ? 1.38 : 1), k = 1 - Math.exp(-dt * 10); m.vx += (sx * v - m.vx) * k; m.vz += (sy * v - m.vz) * k;
+    const h = me(), m = G.mv || (G.mv = { vx: 0, vz: 0 }), [sx, sy, sl] = padState(); if (sl > 0.2) G.auto = null; if (G.auto) { m.vx = m.vz = 0; G.inS = -1; return; } /* der Steuerknopf hat Vorrang */
+    const v = RUN_V * PW.reaktion * (sprint(dt, sl) ? 1.38 : 1), k = 1 - Math.exp(-dt * 10); m.vx += (sx * v - m.vx) * k; m.vz += (sy * v - m.vz) * k;
     h.pos.x = clamp(h.pos.x + m.vx * dt, -8, 8); h.pos.z = clamp(h.pos.z + m.vz * dt, 3, 16.5); h.speed = Math.hypot(m.vx, m.vz); if (h.speed > 0.5) h.yawT = Math.atan2(m.vx, m.vz); runUi();
     let s = -1; SPOTS.forEach(([x, z], i) => { if (Math.hypot(h.pos.x - x, h.pos.z - z) < 0.85 && !(G.step && G.path[G.step - 1] === i)) s = i; }); if (s !== G.inS) { G.inS = s; G.inT = 0; } if (s >= 0 && (G.inT += dt) > 0.32) { G.inS = -1; hitSpot(s); }
   }
@@ -949,11 +951,13 @@ const MATCH = { on: true };
   function padDraw() { ui3.knob.style.transform = `translate(${(pad.x * 38).toFixed(1)}px,${(pad.y * 38).toFixed(1)}px)`; }
   function padOff() { pad.x = pad.y = 0; pad.id = null; pad.keys = {}; pad.run = false; ui3.run.classList.remove('an'); ui3.base.style.transform = ''; ui3.stick.classList.remove('an'); padDraw(); kickOff2(); }
   { /* Eingabe: Steuerknopf und Knöpfe haben je einen eigenen Finger */
-    let ox = 0, oy = 0; const move = (e) => { const p = at(e), dx = (p.x - ox) / 46, dy = (p.y - oy) / 46, l = Math.hypot(dx, dy), f = l < 0.16 ? 0 : 1 / Math.max(1, l); pad.x = dx * f; pad.y = dy * f; padDraw(); }, grab = (el2, e) => { e.preventDefault(); try { el2.setPointerCapture(e.pointerId); } catch (x) { /* künstliche Zeiger */ } };
-    ui3.stick.addEventListener('pointerdown', (e) => { if (pad.id != null || G.paused) return; grab(ui3.stick, e); pad.id = e.pointerId; const r = ui3.stick.getBoundingClientRect(), p = at(e), q = box.getBoundingClientRect(); ox = clamp(p.x, 60, r.right - q.left); oy = clamp(p.y, r.top - q.top, r.bottom - q.top - 56); /* der Knopf rückt unter den Daumen */
+    let ox = 0, oy = 0, tip = null; const move = (e) => { const p = at(e), dx = (p.x - ox) / 46, dy = (p.y - oy) / 46, l = Math.hypot(dx, dy), f = l < 0.16 ? 0 : 1 / Math.max(1, l); pad.x = dx * f; pad.y = dy * f; padDraw(); }, grab = (el2, e) => { e.preventDefault(); try { el2.setPointerCapture(e.pointerId); } catch (x) { /* künstliche Zeiger */ } };
+    ui3.stick.addEventListener('pointerdown', (e) => { if (pad.id != null || G.paused) return; grab(ui3.stick, e); pad.id = e.pointerId; const r = ui3.stick.getBoundingClientRect(), p = at(e), q = box.getBoundingClientRect(); tip = { x: p.x, y: p.y, t: performance.now() }; ox = clamp(p.x, 60, r.right - q.left); oy = clamp(p.y, r.top - q.top, r.bottom - q.top - 56); /* der Knopf rückt unter den Daumen */
       const c = { x: r.left - q.left + ui3.base.offsetLeft + ui3.base.offsetWidth / 2, y: r.top - q.top + ui3.base.offsetTop + ui3.base.offsetHeight / 2 }; ui3.base.style.transform = `translate(${ox - c.x}px,${oy - c.y}px)`; ui3.stick.classList.add('an'); move(e); });
-    ui3.stick.addEventListener('pointermove', (e) => { if (e.pointerId === pad.id) move(e); });
-    const off = (e) => { if (e.pointerId !== pad.id) return; pad.id = null; pad.x = pad.y = 0; ui3.base.style.transform = ''; ui3.stick.classList.remove('an'); padDraw(); }; for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) ui3.stick.addEventListener(n, off);
+    ui3.stick.addEventListener('pointermove', (e) => { if (e.pointerId !== pad.id) return; const p = at(e); if (tip && Math.hypot(p.x - tip.x, p.y - tip.y) > 14) tip = null; move(e); });
+    const off = (e) => { if (e.pointerId !== pad.id) return; pad.id = null; pad.x = pad.y = 0; ui3.base.style.transform = ''; ui3.stick.classList.remove('an'); padDraw();
+      /* Die Fläche des Steuerknopfs liegt je nach Bildschirm über dem linken Kreis der Ecke: kurzes Tippen gilt dem Kreis */
+      const p = tip; tip = null; if (p && e.type === 'pointerup' && G.phase === 'laufen' && !G.paused && !G.info && performance.now() - p.t < 500) tapSpot(p.x, p.y); }; for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) ui3.stick.addEventListener(n, off);
     ui3.pass.addEventListener('pointerdown', (e) => { e.preventDefault(); padTap(); }); ui3.pass.addEventListener('click', (e) => { if (e.detail === 0) padTap(); });
     const lauf = (on) => { pad.run = on; ui3.run.classList.toggle('an', on); }; ui3.run.addEventListener('pointerdown', (e) => { grab(ui3.run, e); if (!G.paused) lauf(true); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) ui3.run.addEventListener(n, () => lauf(false));
     ui3.kick.addEventListener('pointerdown', (e) => { grab(ui3.kick, e); freeHold(); }); ui3.kick.addEventListener('pointerup', freeKick); ui3.kick.addEventListener('pointercancel', kickOff2);
@@ -964,8 +968,9 @@ const MATCH = { on: true };
 
   function pause(on) {
     if (on === G.paused || ['aus', 'rival', 'ende'].includes(G.phase)) return; G.paused = on; G.drag = null; padOff(); ui3.pause.hidden = !on; ui3.info.hidden = on || !G.info; ui3.btn.hidden = on; ui3.replay.hidden = on || G.phase !== 'replay';
-    if (on) { audio.crowdStop(); $('#m-resume').focus({ preventScroll: true }); } else { audio.unlock(); sound(); }
+    if (on) { renderFx(); audio.crowdStop(); $('#m-resume').focus({ preventScroll: true }); } else { audio.unlock(); sound(); }
   }
+  $('#m-fx').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setFx(b.dataset.v === '1'); });
   $('#m-go').addEventListener('click', kickoff); $('#m-back').addEventListener('click', () => done(true)); $('#m-resume').addEventListener('click', () => pause(false)); $('#m-quit').addEventListener('click', () => { G.paused = false; ui3.btn.hidden = false; done(true); });
   ui3.btn.addEventListener('click', () => pause(true));
   window.addEventListener('resize', size); if (window.ResizeObserver) new ResizeObserver(size).observe(box);

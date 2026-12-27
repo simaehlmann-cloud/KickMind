@@ -859,10 +859,13 @@ $('#pf-add').addEventListener('click', () => {
 });
 function setMusic(on) { audio.setMusic(on); S.settings.music = on; persist(); renderSettingsSound(); }
 function setSound(on) { audio.setOn(on); S.settings.sound = on; persist(); renderCreator(); renderSettingsSound(); }
+/* Geräusche: in den Einstellungen und in der Pause des Matches. Einschalten hebt „Ton aus“ auf, sonst bliebe es still */
+function setFx(on) { if (on && !audio.on) setSound(true); audio.setFx(on); S.settings.fx = on; persist(); renderSettingsSound(); }
+function renderFx() { for (const id of ['#set-fx', '#m-fx']) $(id).innerHTML = segHtml([['1', _t('An')], ['0', _t('Aus')]], audio.on && audio.fxOn ? '1' : '0'); }
 
 /* ================= Einstellungen ================= */
 function setMsg(text, kind) { const m = $('#set-msg'); m.textContent = text; m.className = 'msg ' + (kind || ''); }
-function renderSettingsSound() { $('#set-sound').innerHTML = [['1', 'An'], ['0', 'Aus']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${audio.on === (v === '1')}">${l}</button>`).join(''); $('#set-music').innerHTML = segHtml([['1', _t('An')], ['0', _t('Aus')]], audio.musicOn ? '1' : '0'); $('#set-info').innerHTML = segHtml([['1', _t('An')], ['0', _t('Aus')]], S.settings.info ? '1' : '0'); $('#set-stick').innerHTML = segHtml([['1', _t('Steuerknopf')], ['0', _t('Wischen')]], S.settings.stick ? '1' : '0'); }
+function renderSettingsSound() { renderFx(); $('#set-sound').innerHTML = [['1', 'An'], ['0', 'Aus']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${audio.on === (v === '1')}">${l}</button>`).join(''); $('#set-music').innerHTML = segHtml([['1', _t('An')], ['0', _t('Aus')]], audio.musicOn ? '1' : '0'); $('#set-info').innerHTML = segHtml([['1', _t('An')], ['0', _t('Aus')]], S.settings.info ? '1' : '0'); $('#set-stick').innerHTML = segHtml([['1', _t('Steuerknopf')], ['0', _t('Wischen')]], S.settings.stick ? '1' : '0'); }
 const APP_VERSION = '1.0.0'; // = version in config.xml (validate.js prüft das)
 function segHtml(items, cur) { return items.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${cur === v}">${esc(l)}</button>`).join(''); }
 function renderSettingsExtra() {
@@ -893,6 +896,7 @@ $('#set-close').addEventListener('click', closeSettings);
 $('#set-twohand').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.settings.twoHand = b.dataset.v === '1'; persist(); renderSettingsExtra(); });
 $('#set-info').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { S.settings.info = b.dataset.v === '1'; persist(); renderSettingsSound(); } });
 $('#set-stick').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { S.settings.stick = b.dataset.v === '1'; persist(); renderSettingsSound(); } });
+$('#set-fx').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setFx(b.dataset.v === '1'); });
 $('#set-music').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { audio.unlock(); setMusic(b.dataset.v === '1'); } });
 document.addEventListener('pointerdown', () => audio.unlock(), { capture: true, passive: true });
 $('#set-sound').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setSound(b.dataset.v === '1'); });
