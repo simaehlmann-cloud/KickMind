@@ -361,51 +361,76 @@ function drawShirt(g, x, y, d, col) {
 const mgBall = (g, x, y, r) => drawBall(g, x, y, r, 0); // Farben aus der Kabine, siehe highlights.js
 const rivalColor = () => { const mine = LOOKS.jersey.colors[player.jersey]; return mine === '#e63946' ? '#1f6fd6' : '#e63946'; };
 
-/* 7) Pass in die Lücke: Abwehrkette wandert, tippen, wenn die Lücke vor dem Mitspieler ist */
+/* 7) Pass in die Lücke: Abwehrkette wandert, tippen, wenn die Lücke vor dem Mitspieler ist.
+   Gewertet wird beim Tippen. Danach steht die Kette in Zeitlupe fast still, damit der Ball genau durch die Lücke rollt, die man gesehen hat. */
 function PassGame(area, lvl, api) {
   const need = Math.min(5 + Math.floor(lvl / 2), 10), dur = 20 + Math.min(lvl, 8) * 0.5;
   const C = mgCanvas(area), status = el('div', 'status-line'); status.textContent = _t('Tippe, wenn die Lücke vor dem Ball steht'); area.appendChild(status);
   const help = lvl < 3; // erste Stufen: Passlinie leuchtet grün, solange der Pass gelingt
-  let t = 0, got = 0, done = false, gx = 0.2, v = 0, lane = 0.5, fly = null, flash = 0, flashOk = true, lock = 0;
+  let t = 0, got = 0, done = false, gx = 0.2, v = 0, lane = 0.5, fly = null, flash = 0, flashOk = true;
+  const PASS_T = 0.75, CUT_T = 0.45, HOLD_T = 0.35; // Flug zum Mitspieler, Flug bis zum Abwehrspieler, kurzer Halt danach
+  /* Ball startet schnell, rollt an der Kette langsam und wird danach wieder schnell */
+  const slowMid = (k) => k - 0.6 * Math.sin(Math.PI * 2 * (k - 0.5)) / (Math.PI * 2);
   const speed = () => 0.32 + Math.min(lvl, 10) * 0.035 + got * 0.012;
   const geo = () => { const { w, h } = C.size(), d = clamp(Math.min(w, h) * 0.13, 30, 72), gap = d * Math.max(1.55, 2.3 - lvl * 0.06) * VENUE_MOD.tap; return { w, h, d, gap, ok: gap / 2 - d * 0.28 * 0.6 }; };
   function newLane() { lane = rand(0.22, 0.78); const s = speed(); v = Math.random() < 0.5 ? -s : s; gx = clamp(lane + (v > 0 ? -0.35 : 0.35), 0.1, 0.9); }
   newLane();
+  /* Mitte des n-ten Trikots links (side -1) oder rechts (side 1) der Lücke */
+  const shirtX = (gxp, side, n, d, gap) => gxp + side * (gap / 2 + d / 2 + n * d * 1.05);
+  /* Abwehrspieler, der dem Ball am nächsten steht: er fängt den Fehlpass ab */
+  function nearest(gxp, lx, d, gap) {
+    const side = lx < gxp ? -1 : 1, n = Math.max(0, Math.round((Math.abs(lx - gxp) - gap / 2 - d / 2) / (d * 1.05)));
+    return { side, n };
+  }
+  /* Ende des Passes: erst jetzt zählen Fehler und Rundenende, vorher soll man den Ball ankommen sehen */
+  function land(ok) {
+    fly = null;
+    if (ok) { if (got >= need) { api.complete(); return; } } else if (!api.error(_t('Pass abgefangen'))) return;
+    if (!done) newLane();
+  }
   return {
     update(dt) {
       if (done) return;
-      t += dt; if (t >= dur) { api.timeout(); return; }
-      const { w, h, d, gap } = geo(), g = C.g;
-      const m = (gap / 2) / w; gx += v * dt * (1 + 0.25 * Math.sin(t * 1.7)); if (gx < m) { gx = m; v = Math.abs(v); } if (gx > 1 - m) { gx = 1 - m; v = -Math.abs(v); }
-      if (VENUE_MOD.wind) gx = clamp(gx + VENUE_MOD.wind * Math.sin(t * 0.9) * dt / w * 0.4, m, 1 - m);
-      if (lock > 0) lock -= dt;
+      if (!fly) { t += dt; if (t >= dur) { api.timeout(); return; } } // in der Zeitlupe steht die Uhr
+      const { w, h, d, gap, ok } = geo(), g = C.g;
+      const m = (gap / 2) / w;
+      if (fly) { fly.t += dt; gx += (fly.gx - gx) * (1 - Math.exp(-dt * 14)); }
+      else {
+        gx += v * dt * (1 + 0.25 * Math.sin(t * 1.7)); if (gx < m) { gx = m; v = Math.abs(v); } if (gx > 1 - m) { gx = 1 - m; v = -Math.abs(v); }
+        if (VENUE_MOD.wind) gx = clamp(gx + VENUE_MOD.wind * Math.sin(t * 0.9) * dt / w * 0.4, m, 1 - m);
+      }
       g.clearRect(0, 0, w, h);
       const ly = h * 0.5, mateY = h * 0.16, ballY = h * 0.84, lx = lane * w;
-      const open = help && !fly && lock <= 0 && Math.abs(gx - lane) * w < geo().ok;
+      const open = fly ? fly.ok : help && Math.abs(gx - lane) * w < ok;
       g.strokeStyle = open ? 'rgba(63,209,106,0.95)' : 'rgba(255,255,255,0.12)'; g.setLineDash([6, 8]); g.lineWidth = open ? 4 : 2; g.beginPath(); g.moveTo(lx, ballY); g.lineTo(lx, mateY); g.stroke(); g.setLineDash([]);
       drawShirt(g, lx, mateY, d * 1.15, LOOKS.jersey.colors[player.jersey]);
-      const rc = rivalColor(), gxp = gx * w, step = d * 1.05;
-      for (let x = gxp - gap / 2 - d / 2; x > -d; x -= step) drawShirt(g, x, ly, d, rc);
-      for (let x = gxp + gap / 2 + d / 2; x < w + d; x += step) drawShirt(g, x, ly, d, rc);
+      const rc = rivalColor(), gxp = gx * w, cut = fly && fly.cut; let cutX = 0;
+      for (const side of [-1, 1]) for (let n = 0, x; (x = shirtX(gxp, side, n, d, gap)) > -d && x < w + d; n++) {
+        if (cut && cut.side === side && cut.n === n) cutX = x; else drawShirt(g, x, ly, d, rc);
+      }
+      if (cut) { const k = clamp(fly.t / CUT_T, 0, 1); drawShirt(g, lerp(cutX, lx, k * k * (3 - 2 * k)), ly, d, rc); } // macht den Schritt zum Ball
       if (fly) {
-        fly.t += dt; const k = Math.min(1, fly.t / 0.35), y = lerp(ballY, fly.ok ? mateY : ly, k);
-        mgBall(g, lx, y, d * 0.28);
-        if (k >= 1) { fly = null; if (!done) newLane(); }
+        const at = (s) => (fly.ok ? lerp(ballY, mateY, slowMid(clamp(s / PASS_T, 0, 1))) : lerp(ballY, ly + d * 0.42, clamp(s / CUT_T, 0, 1)));
+        if (fly.ok || fly.t < CUT_T) for (let i = 3; i > 0; i--) { g.fillStyle = `rgba(255,255,255,${0.3 - i * 0.07})`; g.beginPath(); g.arc(lx, at(fly.t - i * 0.035), d * 0.28 * (1 - i * 0.13), 0, Math.PI * 2); g.fill(); } // Schweif
+        mgBall(g, lx, at(fly.t), d * 0.28);
+        if (!fly.ok && !fly.thud && fly.t >= CUT_T) { fly.thud = true; flash = 0.6; flashOk = false; audio.thud(0.5, 95); }
       } else mgBall(g, lx, ballY, d * 0.28);
       if (flash > 0) { flash -= dt; g.fillStyle = flashOk ? `rgba(63,209,106,${flash})` : `rgba(230,57,70,${flash})`; g.fillRect(0, 0, w, 4); }
+      if (fly && fly.t >= (fly.ok ? PASS_T : CUT_T + HOLD_T)) land(fly.ok);
     },
     onDown() {
-      if (done || fly || lock > 0) return;
+      if (done || fly) return;
       /* zählt, sobald der Ball sichtbar durch die Lücke passt (Lückenrand minus halber Ball) */
-      const { w, ok: tol } = geo(), dx = Math.abs(gx * w - lane * w);
-      const ok = dx < tol;
-      fly = { t: 0, ok }; flash = 0.6; flashOk = ok;
-      if (ok) { got++; api.hit(clamp(1 - dx / tol, 0, 1) * 0.75 + 0.25); if (!done && got >= need) api.complete(); }
-      else { lock = 0.5; if (!api.error(_t('Pass abgefangen'))) return; }
+      const { w, d, gap, ok: tol } = geo(), off = (gx - lane) * w, dx = Math.abs(off), ok = dx < tol;
+      /* Bremsweg der Kette. Beim guten Pass endet er so, dass der Ball kein Trikot berührt (auch ganz am Rand der Lücke) */
+      const free = Math.max(0, gap / 2 - d * 0.3), roll = off + v * w * 0.03;
+      fly = { t: 0, ok, gx: ok ? lane + clamp(roll, -free, free) / w : gx, cut: ok ? null : nearest(gx * w, lane * w, d, gap) };
+      audio.tone(420, 160, 0.4, 0.06);
+      if (ok) { flash = 0.6; flashOk = true; got++; api.hit(clamp(1 - dx / tol, 0, 1) * 0.75 + 0.25); }
     },
     timer: () => ({ left: dur - t, total: dur }),
     progress: () => `${got} / ${need}`,
-    probe: () => ({ dx: Math.abs(gx - lane) * geo().w, ok: geo().ok, fly: !!fly, lock }),
+    probe: () => ({ dx: Math.abs(gx - lane) * geo().w, ok: geo().ok, fly: !!fly }),
     destroy() { done = true; area.innerHTML = ''; }
   };
 }
