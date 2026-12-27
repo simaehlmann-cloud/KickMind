@@ -49,7 +49,7 @@ function renderBest() {
   ui.best.textContent = Math.max(stats.best, G.streak); ui.best.classList.toggle('beaten', G.streak > stats.best && stats.best > 0);
 }
 /* Trick-Kombo: 5 „Perfekt“ in Folge lösen den ausgerüsteten Trick aus */
-const TRICK_COINS = 10;
+const TRICK_COINS = 10, TRICK_MAX = 5; /* im Match gibt es für höchstens fünf Tricks Münzen, sonst lohnt sich nichts anderes */
 function doTrick() {
   G.combo = 0; G.tricks++;
   const T = figureOf(null).trick;
@@ -351,7 +351,7 @@ function settle(res) {
     if (G.hits) lines.push(['Gute Aktionen', G.hits * 2]);
     if (r.goals) lines.push([r.goals === 1 ? 'Tor' : 'Tore', r.goals * 10]);
     if (r.saves) lines.push([r.saves === 1 ? 'Parade' : 'Paraden', r.saves * 8]);
-    if (G.tricks) lines.push([G.tricks === 1 ? 'Trick' : `${G.tricks} Tricks`, G.tricks * TRICK_COINS]);
+    { const n = Math.min(G.tricks, TRICK_MAX); if (n) lines.push([n === 1 ? 'Trick' : `${n} Tricks`, n * TRICK_COINS]); }
     if (r.won) lines.push(['Sieg', 25]);
   } else if (G.mode !== 'highlight') {
     stats.games++; stats.hits += G.hits; stats.tries += G.tries;
@@ -613,10 +613,10 @@ document.addEventListener('deviceready', () => {
 /* ================= Anleitung ================= */
 const COACH = [
   { icon: '⚽', title: 'Dein Match', text: 'Jeder Spieltag ist ein Match gegen einen Rivalen. Szene für Szene greifst du an, spielst Doppelpass, dribbelst, läufst Ecken und stehst selbst im Tor. Vor jeder neuen Aufgabe erklärt eine Karte, was zu tun ist.' },
-  { icon: '🕹', title: 'Steuerknopf und Knöpfe', text: 'Links läufst, zielst und lenkst du mit dem Steuerknopf. Rechts sind Pass, Schuss und Sprint, im Tor „Hechten“. Vor jeder Aufgabe steht, was zu tun ist. In den Einstellungen kannst du auf Wischen umschalten.' },
+  { icon: '🕹', title: 'Steuerknopf und Knöpfe', text: 'Links läufst, zielst und lenkst du mit dem Steuerknopf. Rechts sind Pass, Schuss, Sprint und Trick, im Tor „Hechten“. Vor jeder Aufgabe steht, was zu tun ist. In den Einstellungen kannst du auf Wischen umschalten.' },
   { icon: '👆', title: 'Wischen und tippen', text: 'Wische zum freien Mitspieler, um zu passen. Zieh in Richtung Tor, um zu zielen, und lass los, um zu schießen. Im Tor wischst du in die Ecke, in die der Schuss geht. Du kannst überall auf dem Bildschirm wischen.' },
   { icon: '⏱', title: 'Zeitlupe', text: 'Gute Aktionen füllen den Ring unten rechts. Tippe darauf, dann läuft alles langsamer. Grün zeigt dir, was klappt, Rot, was schiefgeht.' },
-  { icon: '★', title: 'Sterne, Münzen und Tricks', text: 'Sterne gibt es für den Sieg, ohne Gegentor und für 2 Tore Vorsprung. In Spielen mit zwei Halbzeiten ist ein Gegentor erlaubt. Dreimal „Perfekt“ in einem Doppelpass, und dein Spieler zeigt seinen Trick. Mit den Münzen kaufst du in der Kabine Tricks, Schuhe, Bälle und mehr.' },
+  { icon: '★', title: 'Sterne, Münzen und Tricks', text: 'Sterne gibt es für den Sieg, ohne Gegentor und für 2 Tore Vorsprung. In Spielen mit zwei Halbzeiten ist ein Gegentor erlaubt. Dreimal „Perfekt“ in einem Doppelpass, und dein Spieler zeigt seinen Trick. Auch jeder Gegner, den du mit „Trick“ stehen lässt, zählt. Mit den Münzen kaufst du in der Kabine Tricks, Schuhe, Bälle und mehr.' },
   { icon: '🧠', title: 'Kopftraining und Profil', text: 'Das Kopftraining übt jeden Tag in drei Minuten deine schwächsten Fähigkeiten mit kurzen Mini-Spielen. Jedes hat drei Versuche und wird mit dir schwerer. Steigst du auf, wird dein Spieler im Match besser und lernt neue Spielzüge. Im Kopf-Profil siehst du deine Stufen.' },
   { icon: '⚔️', title: 'Liga, Duell und Jonglieren', text: 'In der Liga spielst du sieben Spieltage um den Aufstieg. Im Familien-Duell spielen zwei nacheinander dieselben Szenen, und mit einem Code forderst du Freunde auf ihrem Handy heraus. Beim Jonglieren tippst du Fuß, Knie oder Kopf an, wenn der Ball genau dort ist.' },
   { icon: '🏆', title: 'Tages-Challenge und Trophäen', text: 'Jeden Tag wartet eine neue Tages-Challenge mit Extra-Münzen. Im Trophäenschrank (bei „Dein Spieler“) siehst du, was du schon geschafft hast. Manche Trophäen bringen Sachen, die man nicht kaufen kann.' }
@@ -666,7 +666,7 @@ function renderStart() {
   $('#st-stars').textContent = totalStars();
   $('#st-rate').textContent = stats.tries ? Math.round((stats.hits / stats.tries) * 100) + ' %' : '–';
   renderCareer(); renderDaily(); renderTrainCard(); renderPlayerCard(); renderHome();
-  $('#btn-ueben').disabled = !MATCH.fits(0);
+  $('#btn-ueben').disabled = $('#btn-schule').disabled = !MATCH.fits(0);
   $('#btn-trophies').setAttribute('aria-label', _t('Trophäen: {a} von {b}', { a: TROPHIES.filter((x) => S.trophies[x.id]).length, b: TROPHIES.length }));
 }
 function renderCareer() {
@@ -721,6 +721,7 @@ function anpfiff(r) {
 $('#erst-ja').addEventListener('click', () => { $('#erst').hidden = true; mitHinweis(playPractice); });
 $('#erst-nein').addEventListener('click', () => { $('#erst').hidden = true; S.practiced = true; persist(); if (erstRun) mitRun(erstRun); });
 $('#btn-ueben').addEventListener('click', () => mitHinweis(playPractice));
+$('#btn-schule').addEventListener('click', () => mitHinweis(playSchool));
 $('#stage-pro').addEventListener('click', openPaywall);
 $('#btn-probe').addEventListener('click', () => mitHinweis(playProbe));
 $('#btn-free').addEventListener('click', () => startRun({ mode: 'free', st: stageUnlocked(S.uiStage) ? S.uiStage : 0 }));

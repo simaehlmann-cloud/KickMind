@@ -117,8 +117,8 @@ const SCENE_INFO = {
 };
 /* Mit Steuerknopf wird der Angriff frei gespielt */
 const SCENE_INFO_STICK = {
-  A: [['🕹️', 'Links läufst du mit dem Steuerknopf. Roter Kreis am Boden? Dort grätscht der Gegner hin, lauf drum herum.'], ['👉', '„Pass“ spielt zum Mitspieler, auf den der Pfeil zeigt.'], ['⚡', '„Sprint“ halten macht dich schneller, solange der Ring voll ist.'], ['⚽', '„Schuss“ halten für mehr Höhe, mit dem Steuerknopf zielen, loslassen.']],
-  X: [['🕹️', 'Lauf mit dem Steuerknopf an allen Gegnern vorbei.'], ['🔴', 'Der rote Kreis zeigt, wohin der Gegner grätscht. Lauf drum herum.'], ['⚽', 'Freie Bahn? „Schuss“ halten, zielen, loslassen.']],
+  A: [['🕹️', 'Links läufst du mit dem Steuerknopf. Roter Kreis am Boden? Dort grätscht der Gegner hin, lauf drum herum.'], ['👉', '„Pass“ spielt zum Mitspieler, auf den der Pfeil zeigt.'], ['⚡', '„Sprint“ halten macht dich schneller, solange der Ring voll ist.'], ['⚽', '„Schuss“ halten für mehr Höhe, mit dem Steuerknopf zielen, loslassen.'], ['✨', '„Trick“ halten und Steuerknopf zur Seite, sobald der rote Kreis erscheint: Der Gegner fällt darauf herein.']],
+  X: [['🕹️', 'Lauf mit dem Steuerknopf an allen Gegnern vorbei.'], ['🔴', 'Der rote Kreis zeigt, wohin der Gegner grätscht. Lauf drum herum.'], ['✨', 'Oder trickse ihn dann aus: „Trick“ halten und Steuerknopf zur Seite oder zurück. Zeigt der Knopf „Tunnel“, tipp ihn beim Vorlaufen kurz an.'], ['⚽', 'Freie Bahn? „Schuss“ halten, zielen, loslassen.']],
   D: [['🔁', 'Der Ball fliegt zwischen dir und deinem Mitspieler hin und her.'], ['🟢', 'Der Kreis am Fuß wird grün? Dann drück sofort „Pass“.'], ['⏳', 'Solange er gelb ist, ist es noch zu früh.'], ['🕹️', 'Danach läufst du mit dem Steuerknopf zum Tor und schießt.']],
   E: [['👀', 'Kreise auf dem Feld leuchten nacheinander auf: 1, 2, 3.'], ['🕹️', 'Tippe sie in derselben Reihenfolge an oder lauf hinein und bleib in jedem kurz stehen. Durchlaufen zählt nicht.'], ['⚽', 'Stimmt alles, kommt die Flanke. Dann läufst du zum Tor und schießt.']],
   T: [['🧤', 'Du stehst im Tor, ein Gegner schießt.'], ['🕹️', 'Halte den Steuerknopf in die Ecke, in die der Ball fliegt, und drück „Hechten“.'], ['⚠️', 'Manche täuschen einen Schuss nur an. Warte, bis der Ball fliegt.']],
@@ -127,7 +127,11 @@ const SCENE_INFO_STICK = {
   Q: [['🧤', 'Jetzt schießt der Gegner, du hältst.'], ['🕹️', 'Halte den Steuerknopf in die Ecke, in die der Ball fliegt, und drück „Hechten“.']],
   W: [['🕹️', 'Schieb das Zielkreuz mit dem Steuerknopf zu einem der beiden Löcher.'], ['🎯', 'Das Kreuz schwankt. Drück „Schuss“, wenn es im Loch ist.'], ['⏱️', 'In der Zeitlupe schwankt es weniger, und Grün heißt Treffer.']],
   L: [['🕹️', 'Schieb das Zielkreuz mit dem Steuerknopf zur Latte.'], ['🎯', 'Das Kreuz schwankt. Drück „Schuss“, wenn es genau auf der Latte ist.'], ['⏱️', 'In der Zeitlupe schwankt es weniger, und Grün heißt Treffer.']],
-  S: [['🕹️', 'Lenke mit dem Steuerknopf nach links und rechts. Dein Spieler läuft von selbst.'], ['🟡', 'Gelbe Stangen sind das nächste Tor. Führ den Ball genau dazwischen durch.'], ['💥', 'Triffst du eine Stange, wirst du kurz langsamer.']]
+  S: [['🕹️', 'Lenke mit dem Steuerknopf nach links und rechts. Dein Spieler läuft von selbst.'], ['🟡', 'Gelbe Stangen sind das nächste Tor. Führ den Ball genau dazwischen durch.'], ['💥', 'Triffst du eine Stange, wirst du kurz langsamer.']],
+  /* Trickschule */
+  1: [['👟', 'Lauf auf den Gegner zu, bis er ausholt.'], ['🟢', 'Der rote Kreis erscheint und „Trick“ leuchtet grün: Das ist der richtige Moment.'], ['🕹️', 'Halte „Trick“ und drück den Steuerknopf nach links oder rechts. Der Gegner springt zur falschen Seite.']],
+  2: [['👟', 'Lauf auf den Gegner zu, bis er ausholt.'], ['🕹️', 'Leuchtet „Trick“ grün, halte ihn und zieh den Steuerknopf nach unten.'], ['💨', 'Du ziehst den Ball mit der Sohle zurück, der Gegner grätscht ins Leere.']],
+  3: [['👟', 'Lauf gerade auf den Gegner zu.'], ['⏳', 'Beim Tunnel ist der Moment kürzer: Erst wenn der Gegner die Beine aufmacht, wird der Knopf gelb und zeigt „Tunnel“.'], ['👆', 'Tipp den Knopf dann kurz an und lauf weiter nach vorn. Der Ball geht durch seine Beine.']]
 };
 /* Kurze Anleitung der Highlights mit Steuerknopf */
 const HL_STICK = {
@@ -142,7 +146,8 @@ Object.assign(SCENE_INFO, { /* Highlights */
   L: [['👆', 'Halte den Finger auf dem Feld und zieh in Richtung Tor. Ein Kreuz zeigt, wohin der Ball fliegt.'], ['🎯', 'Das Kreuz schwankt. Lass los, wenn es genau auf der Latte ist.'], ['⏱️', 'In der Zeitlupe schwankt es weniger, und Grün heißt Treffer.']],
   S: [['👆', 'Leg den Finger aufs Feld und schieb ihn nach links oder rechts. Dein Spieler läuft mit.'], ['🟡', 'Gelbe Stangen sind das nächste Tor. Führ den Ball genau dazwischen durch.'], ['💥', 'Triffst du eine Stange, wirst du kurz langsamer.']]
 });
-const SCENE_NAME = { A: 'Angriff', D: 'Doppelpass', E: 'Ecke', T: 'Tor halten', X: 'Dribbling', F: 'Freistoß', P: 'Elfmeter', Q: 'Elfmeter halten', W: 'Torwandschießen', L: 'Lattenschießen', S: 'Slalomlauf' };
+for (const k of [1, 2, 3]) SCENE_INFO[k] = SCENE_INFO_STICK[k]; /* die Trickschule gibt es nur mit Steuerknopf */
+const SCENE_NAME = { A: 'Angriff', D: 'Doppelpass', E: 'Ecke', T: 'Tor halten', X: 'Dribbling', F: 'Freistoß', P: 'Elfmeter', Q: 'Elfmeter halten', W: 'Torwandschießen', L: 'Lattenschießen', S: 'Slalomlauf', 1: 'Übersteiger', 2: 'Sohlenzieher', 3: 'Tunnel' };
 /* Mini-Spiel, das hinter einer Szene steckt (für Kopf-Profil, Album und Erklärung beim ersten Mal) */
 const SCENE_GAME = { A: 6, D: 20, E: 1, T: 17, X: 22, F: 19, P: 19, Q: 17 };
 /* Spielzüge, die das Kopftraining freischaltet: je Fähigkeit einer ab Stufe 5 */
@@ -265,7 +270,7 @@ const TROPHIES = [
   { id: 'streak50', g: 'Serie', name: 'Klebefuß', desc: '50 Kontakte in Serie' },
   { id: 'rec100', g: 'Serie', name: 'Hundert!', desc: '100 Kontakte in Serie', reward: 's_gold' },
   { id: 'head10', g: 'Serie', name: 'Kopfballstark', desc: '10 Kopfbälle in einem Lauf' },
-  { id: 'trick1', g: 'Tricks', name: 'Erster Trick', desc: 'Einen Trick zeigen: 3-mal Perfekt im Doppelpass oder 5-mal in Folge in Mini-Spielen' },
+  { id: 'trick1', g: 'Tricks', name: 'Erster Trick', desc: 'Einen Trick zeigen: am Gegner, mit 3-mal Perfekt im Doppelpass oder 5-mal in Folge in Mini-Spielen' },
   { id: 'tricks25', g: 'Tricks', name: 'Trickkiste', desc: '25 Tricks insgesamt' },
   { id: 'tricks100', g: 'Tricks', name: 'Zauberfuß', desc: '100 Tricks insgesamt' },
   { id: 'md1', g: 'Karriere', name: 'Erster Sieg', desc: 'Einen Spieltag gewinnen' },
