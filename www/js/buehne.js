@@ -12,7 +12,7 @@ function borrow(scene, fig) {
   const o = Object.create(ThreeRenderer.prototype);
   return Object.assign(o, {
     T: THREE, scene, demo: false, figFn: () => fig, BALL_R, lost: false, ballId: fig ? fig.ball.id : '', J: { t: 0, mode: 'steht' },
-    sp: new Springs(Object.fromEntries(['kHip', 'kKnee', 'kAnk', 'sHip', 'sKnee', 'hipsY', 'spX', 'spZ', 'hdX', 'hdZ', 'lSh', 'rSh', 'lEl', 'rEl', 'lShX', 'rShX', 'hair'].map((k) => [k, [100, 0.6]])))
+    sp: new Springs(Object.fromEntries(['kHip', 'kKnee', 'kAnk', 'sHip', 'sKnee', 'sAnk', 'hipsY', 'spX', 'spZ', 'hdX', 'hdZ', 'lSh', 'rSh', 'lEl', 'rEl', 'lShX', 'rShX', 'hair'].map((k) => [k, [100, 0.6]])))
   });
 }
 
