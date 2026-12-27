@@ -1,10 +1,11 @@
 /* KickMind – Zuschauer im Match, auf der Startseite und beim Jonglieren: Figuren mit Gesicht, Frisuren, Armen und Beinen.
    Gebaut aus einfachen Formen und je Gruppe als ein Zeichenaufruf (InstancedMesh); Arme, Klatschen
-   und Hüpfen rechnet die Grafikkarte. Drei Stufen, damit auch ein volles Stadion auf dem Handy läuft:
-   nah am Tor mit Gesicht und Umriss, dahinter vereinfacht, ganz hinten rund 60 Dreiecke je Figur. */
+   und Hüpfen rechnet die Grafikkarte. Vier Stufen, damit auch ein volles Stadion auf dem Handy läuft:
+   nah am Tor mit Gesicht und Umriss, dahinter vereinfacht, weiter hinten rund 60 Dreiecke je Figur
+   und in den obersten Rängen nur noch rund 20. */
 'use strict';
 
-const FAN_NAH = 28, FAN_MITTE = 110;
+const FAN_NAH = 28, FAN_MITTE = 110, FAN_FERN = 260;
 /* Farbfächer der Teile; aP.x sagt der Grafikkarte, welche Farbe ein Punkt bekommt */
 const FAN_FARBE = { haut: 0, shirt: 1, haar: 2, hose: 3, dunkel: 4, schal: 5, weiss: 6 };
 /* aP.y: -1/1 linker/rechter Arm, FAN_NUR_SCHAL ist bei Zuschauern ohne Schal unsichtbar */
@@ -73,6 +74,15 @@ function fanFern(sitzt) {
   const g = fanMerge(L); for (const [x] of L) x.dispose(); return [g, null];
 }
 
+/* Oberste Ränge, wenige Pixel groß: gleiche Umrisse aus so wenig Dreiecken wie möglich. Kopf und Haare sind
+   flache Kuppen, die Arme Streifen: diese Fans schauen immer zum Platz, von hinten sieht man sie nie */
+function fanWinzig(sitzt) {
+  const kuppe = (r, tief) => { const g = new THREE.CircleGeometry(r, 7, Math.PI / 14); g.attributes.position.setZ(0, tief); g.computeVertexNormals(); return g; };
+  const h = fanHip(sitzt), K = h + 0.62, L = [[new THREE.CylinderGeometry(0.13, 0.18, sitzt ? 0.4 : 0.62, 3, 1, true).translate(0, h + (sitzt ? 0.22 : 0.11), 0), FAN_FARBE.shirt], [kuppe(0.205, 0.16).translate(0, K - 0.015, 0), FAN_FARBE.haut], [kuppe(0.235, 0.05).translate(0, K + 0.05, -0.05), FAN_FARBE.haar]];
+  for (const k of [-1, 1]) L.push([new THREE.PlaneGeometry(0.1, 0.34).translate(k * 0.135, h + 0.2, 0), FAN_FARBE.haut, k]);
+  const g = fanMerge(L); for (const [x] of L) x.dispose(); return [g, null];
+}
+
 /* iM: x Zufall, y Art (0 ruhig, 1 klatscht, 2 jubelt ab und zu, 3 hält eine Fahne), z Sprunghöhe, w Schal. iS.w: 1 Heimfan, 0 Gast.
    Bei guter Stimmung (uH) reißen die Heimfans nach und nach die Arme hoch. uR sind die Reaktionen aus FanMood:
    x Tor für Heim, y Tor für die Gäste, z knapp vorbei. Wer sich freut, springt auf, die andere Seite lässt den Kopf hängen. */
@@ -136,7 +146,7 @@ class FanMood {
 
 /* Menge bauen. seats: [Ort, Blickrichtung, Heimfan, sitzt]
    o: parent, time und hype (Uniforms), mood (FanMood), col und gast (Trikotfarben), rim, glimm (Eigenleuchten bei Nacht),
-   nah und mitte (Anzahl je Stufe), rang(Ort): kleiner heißt näher an der Blickmitte. Liefert die Umrisslinien. */
+   nah, mitte und fern (Anzahl je Stufe, der Rest ist winzig), rang(Ort): kleiner heißt näher an der Blickmitte. Liefert die Umrisslinien. */
 function fanCrowd(o, seats, rnd) {
   const T = THREE, S = o.parent, m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), c = new T.Color(), pick = (L) => L[(rnd() * L.length) | 0];
   const farben = (x, bunt) => { const b = new T.Color(x); return [b, b, b.clone().multiplyScalar(0.55), '#f4f1e6', b.clone().lerp(new T.Color('#ffffff'), 0.4), bunt]; }, homeC = farben(o.col, '#ffd23f'), gastC = farben(o.gast, '#3a3f55');
@@ -145,14 +155,14 @@ function fanCrowd(o, seats, rnd) {
   /* Eine Gruppe je Stufe, Frisur und Tribüne: was hinter der Kamera liegt, fällt als Ganzes weg */
   const G = new Map(), flags = []; let nf = 0;
   seats.forEach(([p, yaw, home, sitzt], i) => {
-    const st = rang[i] < o.nah ? 0 : rang[i] < o.nah + o.mitte ? 1 : 2, fr = st === 0 ? pick(['kurz', 'zopf', 'muetze', 'locken', 'lang']) : st === 1 ? pick(['kurz', 'muetze', 'lang']) : '';
+    const st = rang[i] < o.nah ? 0 : rang[i] < o.nah + o.mitte ? 1 : rang[i] < o.nah + o.mitte + o.fern ? 2 : 3, fr = st === 0 ? pick(['kurz', 'zopf', 'muetze', 'locken', 'lang']) : st === 1 ? pick(['kurz', 'muetze', 'lang']) : '';
     const k = [st, fr, !!sitzt, st === 0 ? p.x < 0 : Math.round(yaw / 0.8) + (Math.abs(p.x) > 14 && p.z > 27 ? 'b' : 'a')].join('|');
     const fahne = home && nf < 70 && rnd() < 0.09; if (fahne) nf++;
     if (!G.has(k)) G.set(k, { st, fr, sitzt: !!sitzt, L: [] }); G.get(k).L.push([p, yaw, home, fahne]);
   });
   const umriss = [];
   for (const { st, fr, sitzt, L } of G.values()) {
-    const [geo, hull] = st === 2 ? fanFern(sitzt) : fanFigur(sitzt, fr, st === 0), n = L.length, hip = fanHip(sitzt), A = { iS: new Float32Array(n * 4), iT: new Float32Array(n * 3), iH: new Float32Array(n * 3), iP: new Float32Array(n * 3), iM: new Float32Array(n * 4) };
+    const [geo, hull] = st === 3 ? fanWinzig(sitzt) : st === 2 ? fanFern(sitzt) : fanFigur(sitzt, fr, st === 0), n = L.length, hip = fanHip(sitzt), A = { iS: new Float32Array(n * 4), iT: new Float32Array(n * 3), iH: new Float32Array(n * 3), iP: new Float32Array(n * 3), iM: new Float32Array(n * 4) };
     const im = new T.InstancedMesh(geo, fanMat(o, sitzt, false), n);
     L.forEach(([p, yaw, home, fahne], i) => {
       const s = 1 + rnd() * 0.22; m4.compose(p, q.setFromAxisAngle(up, yaw + (rnd() - 0.5) * 0.5), v.set(s, s, s)); im.setMatrixAt(i, m4);
@@ -170,7 +180,7 @@ function fanCrowd(o, seats, rnd) {
 Buehne.prototype.fansAt = function (seats, rnd) {
   this.mood = new FanMood(); this.fans = seats.length;
   /* Rang nach Abstand zum Tor: dort schaut die Kamera hin */
-  this.fanRand = fanCrowd({ parent: this.scene, time: this.time, hype: this.hype, mood: this.mood, col: this.col, gast: this.gast, rim: this.th.rim, nah: FAN_NAH, mitte: FAN_MITTE, rang: (p) => Math.hypot(p.x * 0.8, p.z + 4) + p.y * 1.5 }, seats, rnd);
+  this.fanRand = fanCrowd({ parent: this.scene, time: this.time, hype: this.hype, mood: this.mood, col: this.col, gast: this.gast, rim: this.th.rim, nah: FAN_NAH, mitte: FAN_MITTE, fern: FAN_FERN, rang: (p) => Math.hypot(p.x * 0.8, p.z + 4) + p.y * 1.5 }, seats, rnd);
 };
 /* Fahnen in deiner Trikotfarbe, die Stange steckt in der erhobenen Hand */
 function fanFlags(o, flags, homeC) {

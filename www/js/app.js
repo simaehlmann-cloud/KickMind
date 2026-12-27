@@ -959,10 +959,10 @@ function frame(now) {
   const ms = now - lastT, dt = Math.min(0.05, Math.max(0, ms / 1000)); lastT = now;
   try {
     if (!ui.match.hidden) { if (MATCH.active() && !MATCH.G.paused) tickPlayClock(dt); MATCH.frame(dt, ms); }
-    else if (JONG.active()) { tickPlayClock(dt); JONG.step(dt); }
-    else if (!ui.start.hidden) { if ($('#panel').hidden) { startStage.update(dt); startStage.draw(); } }
-    else if (!ui.shop.hidden) { if (shopStage) { shopStage.update(dt); shopStage.draw(); } }
-    else if (!ui.creator.hidden) { if (creatorStage) { creatorStage.update(dt); creatorStage.draw(); } }
+    else if (JONG.active()) { tickPlayClock(dt); JONG.step(dt); if (JONG.stage) JONG.stage.watch(ms); }
+    else if (!ui.start.hidden) { if ($('#panel').hidden) { startStage.update(dt); startStage.draw(); startStage.watch(ms); } }
+    else if (!ui.shop.hidden) { if (shopStage) { shopStage.update(dt); shopStage.draw(); shopStage.watch(ms); } }
+    else if (!ui.creator.hidden) { if (creatorStage) { creatorStage.update(dt); creatorStage.draw(); creatorStage.watch(ms); } }
     else {
       if (G.state !== 'paused') {
         G.clock += dt; tickPlayClock(dt);
@@ -973,7 +973,7 @@ function frame(now) {
         }
         gameStage.update(dt);
       }
-      gameStage.draw();
+      gameStage.draw(); gameStage.watch(ms);
       if (G.state === 'play' && G.mg) {
         const tm = G.mg.timer(), f = clamp(tm.left / tm.total, 0, 1);
         ui.fill.style.transform = `scaleX(${f})`;
