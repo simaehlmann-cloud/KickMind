@@ -42,7 +42,7 @@ zum Testen** alles frei (nur im Browser sichtbar).
 | `config.xml` | Cordova: Kennung, Version, Plugins, Icons, iOS-/Android-Einstellungen |
 | `hooks/ios-orientation.js` | iPhone nur hochkant, iPad alle Ausrichtungen |
 | `res/` | App-Symbole und Startbild (erzeugt von `make-icons.py`) |
-| `docs/` | GitHub-Pages-Seite: Support, Datenschutz, Impressum (DE/EN) |
+| `docs/` | Quelle der Seiten für Support, Datenschutz, Impressum (DE/EN), online im Repo `simaehlmann-cloud.github.io`, Ordner `KickMind/` |
 | `store-assets/` | Store-Bilder, Vorstellungsgrafik, Prüfungs-Screenshot |
 | `STORE-TEXTE.md` | Alle Texte und Angaben für App Store und Play Console |
 | `.github/workflows/` | `android.yml` und `ios.yml`: Prüfen, Bauen, Hochladen |

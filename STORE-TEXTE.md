@@ -163,7 +163,7 @@ Play the daily brain training, the street pitch and the forest edge with all mat
 
 | Feld | Wert |
 |---|---|
-| Support-URL / Website | `https://simaehlmann-cloud.github.io/KickMind/` (nach dem Einrichten von GitHub Pages, siehe VEROEFFENTLICHEN.md) |
+| Support-URL / Website | `https://simaehlmann-cloud.github.io/KickMind/` (liegt im Repo `simaehlmann-cloud.github.io`, siehe VEROEFFENTLICHEN.md) |
 | Datenschutz-URL (DE) | `https://simaehlmann-cloud.github.io/KickMind/datenschutz.html` |
 | Datenschutz-URL (EN) | `https://simaehlmann-cloud.github.io/KickMind/datenschutz-en.html` |
 | Kontakt-E-Mail | `smaehlmann.appdev@gmail.com` |
