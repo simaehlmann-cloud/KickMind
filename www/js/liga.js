@@ -191,20 +191,22 @@ function playProbe() {
 /* Freundschaftsspiel: ein freies Spiel (spiel.js) ohne Folgen für Karriere und Liga, so oft man will.
    Gratis gegen den ersten Rivalen auf Leicht, mit der Vollversion gegen alle auf drei Stufen */
 const FREUND = (() => {
-  const zu = (st, lv) => !isFull() && (st > 0 || lv > 0), wahl = () => (zu(S.freund.st, S.freund.lv) ? { st: 0, lv: 0 } : { st: S.freund.st, lv: S.freund.lv });
-  const kachel = () => { const w = wahl(); return _t('gegen {n}', { n: RIVALS[w.st].name }) + ', ' + _t(FREUND_STUFEN[w.lv]); };
+  const zu = (st, lv, ort) => !isFull() && (st > 0 || lv > 0 || !!ORTE[ort || 0].pro), wahl = () => { const { st, lv, ort } = S.freund, z = zu(st, lv); return { st: z ? 0 : st, lv: z ? 0 : lv, ort: zu(0, 0, ort) ? 0 : ort }; };
+  const ORT_INFO = ['Großes Feld, vier gegen vier plus Torwart.', 'Bolzplatzkäfig: drei gegen drei plus Torwart, der Ball prallt von der Bande ab.', 'Halle: drei gegen drei plus Torwart, Bande rundum und ein schneller Ball.'];
+  const kachel = () => { const w = wahl(); return _t('gegen {n}', { n: RIVALS[w.st].name }) + ', ' + _t(FREUND_STUFEN[w.lv]) + (w.ort ? ', ' + _t(ORTE[w.ort].name) : ''); };
   function render() {
     const w = wahl(), schloss = (z) => (z ? `<span class="fs-zu">🔒 ${esc(_t('Vollversion'))}</span>` : '');
-    $('#fs-gegner').innerHTML = RIVALS.map((R, i) => `<li><button type="button" class="fs-g" data-st="${i}" aria-pressed="${w.st === i}"><span><b>${esc(R.name)}</b><small>${esc(STAGES[i].name)}</small></span>${schloss(zu(i, 0))}</button></li>`).join('');
+    $('#fs-ort').innerHTML = ORTE.map((o, i) => `<button type="button" data-ort="${i}" aria-pressed="${w.ort === i}">${zu(0, 0, i) ? '🔒 ' : ''}${esc(_t(o.name))}</button>`).join(''); $('#fs-ort-info').textContent = _t(ORT_INFO[w.ort]);
+    $('#fs-gegner').innerHTML = RIVALS.map((R, i) => `<li><button type="button" class="fs-g" data-st="${i}" aria-pressed="${w.st === i}"><span><b>${esc(R.name)}</b><small>${esc(w.ort ? R.team : STAGES[i].name)}</small></span>${schloss(zu(i, 0))}</button></li>`).join('');
     $('#fs-stufe').innerHTML = FREUND_STUFEN.map((n, i) => `<button type="button" data-lv="${i}" aria-pressed="${w.lv === i}">${zu(0, i) ? '🔒 ' : ''}${esc(_t(n))}</button>`).join('');
     $('#fs-info').textContent = _t(RIVALS[w.st].style) + ' ' + _t('Ein Sieg bringt {n} Münzen.', { n: FREUND_COINS[w.lv] }) + (S.freund.n ? ' ' + _t('Bisher {w} Siege in {n} Spielen.', S.freund) : '');
     $('#btn-freund').disabled = !MATCH.fits(0);
   }
-  function waehle(neu) { const w = Object.assign(wahl(), neu); if (zu(w.st, w.lv)) { openPaywall(); return; } Object.assign(S.freund, w); persist(); render(); }
+  function waehle(neu) { const w = Object.assign(wahl(), neu); if (zu(w.st, w.lv, w.ort)) { openPaywall(); return; } Object.assign(S.freund, w); persist(); render(); }
   function play() {
     if (!MATCH.fits(0)) { toast(_t('Das Freundschaftsspiel braucht die 3D-Ansicht.'), 'warn'); return; }
     if (breakDue() && $('#break').hidden) { openBreak(play); return; }
-    const w = wahl(), L = RIVALS[w.st].lines; openExtra({ frei: true, st: w.st, stufe: w.lv, day: _t('Freundschaftsspiel') + ' · ' + _t(FREUND_STUFEN[w.lv]), line: L[S.freund.n % L.length] }, (r) => done(r, w));
+    const w = wahl(), L = RIVALS[w.st].lines; openExtra({ frei: true, st: w.st, ort: w.ort, stufe: w.lv, day: _t(w.ort ? ORTE[w.ort].name : 'Freundschaftsspiel') + ' · ' + _t(FREUND_STUFEN[w.lv]), line: L[S.freund.n % L.length] }, (r) => done(r, w));
   }
   function done(r, w) {
     if (r.quit) { back('freund'); return; }
@@ -213,6 +215,7 @@ const FREUND = (() => {
     const gain = perkGain(p0); fin({ title: _t(r.won ? 'Sieg' : r.home === r.away ? 'Unentschieden' : 'Niederlage'), sub: [r.rival.name + ': ' + quote(r.won ? r.rival.lost : r.rival.won), coins ? _t('+{n} Münzen', { n: coins }) : '', gain ? gain + '.' : ''].filter(Boolean).join(' '),
       us: player.name, them: r.rival.name.split(' ')[0], cu: look('jersey'), ct: r.kit, score: r.home + ':' + r.away, body: '', go: _t('Nochmal spielen'), onGo: play });
   }
+  $('#fs-ort').addEventListener('click', (e) => { const n = e.target.closest('button'); if (n) waehle({ ort: +n.dataset.ort }); });
   $('#fs-gegner').addEventListener('click', (e) => { const n = e.target.closest('button'); if (n) waehle({ st: +n.dataset.st }); });
   $('#fs-stufe').addEventListener('click', (e) => { const n = e.target.closest('button'); if (n) waehle({ lv: +n.dataset.lv }); });
   $('#btn-freund').addEventListener('click', () => mitHinweis(play, true));

@@ -998,7 +998,12 @@ Object.assign(EN, {
   "<b>Am Ball:</b> Pass, Schuss (halten für fest) und Sprint. Der Knopf links gibt die Richtung vor.": "<b>On the ball:</b> Pass, Shoot (hold for power) and Sprint. The stick on the left sets the direction.",
   "<b>Trick</b> halten und Knopf zur Seite: Übersteiger. Zurück: Sohlenzieher. Kurz antippen: Tunnel.": "Hold <b>Trick</b> and push the stick sideways: step-over. Back: drag-back. Quick tap: nutmeg.",
   "<b>Außen</b> wird Pass zur Flanke. Dann <b>Schuss</b>: Fallrückzieher. Mit Knopf nach oben: Kopfball.": "<b>Out wide</b>, Pass becomes a cross. Then <b>Shoot</b>: bicycle kick. With the stick up: header.",
-  "<b>Ohne Ball:</b> Lauf den Gegner an und remple ihn weg, oder nimm die Grätsche.": "<b>Without the ball:</b> run at the opponent and shoulder them off it, or slide in.",
+  "<b>Ohne Ball:</b> Lauf den Gegner an und remple ihn weg, oder nimm die Grätsche. Sprint hilft beim Einholen.": "<b>Without the ball:</b> run at the opponent and shoulder them off it, or slide in. Sprint helps you catch up.",
+  "<b>Bande:</b> Der Ball ist nie im Aus. Ziel mit dem Knopf zur Wand, dann geht dein Pass über die Bande.": "<b>Walls:</b> the ball never goes out. Point the stick at the wall and your pass goes off the boards.",
+  "Rasen": "Grass", "Käfig": "Cage", "Halle": "Indoor", "Ort": "Venue", "Tippen zum Überspringen": "Tap to skip",
+  "Großes Feld, vier gegen vier plus Torwart.": "Big pitch, four against four plus keepers.",
+  "Bolzplatzkäfig: drei gegen drei plus Torwart, der Ball prallt von der Bande ab.": "Street cage: three against three plus keepers, the ball bounces off the walls.",
+  "Halle: drei gegen drei plus Torwart, Bande rundum und ein schneller Ball.": "Indoor hall: three against three plus keepers, walls all around and a fast ball.",
   "Gleich!": "Get ready!",
   "Jetzt Schuss!": "Shoot now!",
   "Grätsche": "Tackle",
@@ -1013,7 +1018,7 @@ Object.assign(EN, {
   "Höchstens {n} Gegentore": "Concede {n} goals at most",
   "Freies Spiel mit zwei Halbzeiten": "Open match with two halves",
   "Such dir einen Gegner aus": "Pick your opponent",
-  "Ein Spiel am Stück, vier gegen vier plus Torwart, zwei kurze Halbzeiten. So oft du willst.": "One non-stop match, four against four plus keepers, two short halves. As often as you like."
+  "Ein Spiel am Stück mit zwei kurzen Halbzeiten. So oft du willst.": "One non-stop match with two short halves. As often as you like."
 });
 
 /* ---------- Übersetzen ---------- */

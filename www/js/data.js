@@ -106,6 +106,13 @@ const MATCH_PLAN = [
 const LANG_AB = 6;
 /* Freies Spiel: Stärke der Gegner je Kulisse (0 Leicht, 1 Mittel, 2 Schwer) und erlaubte Gegentore für den zweiten Stern */
 const freiStufe = (st, m) => Math.min(2, st * 0.42 + (m - LANG_AB) * 0.2), FREI_GEGEN = 2;
+/* Orte für Freundschaftsspiele. 0: Rasen, die Kulisse des Rivalen. Käfig und Halle haben rundum eine Bande (spiel.js, orte.js).
+   W: halbe Breite, L: Länge in m, prall: Tempo nach dem Aufprall, rollen: Bremse des Balls, ton: Tonhöhe der Bande in Hz, tw: Torhüter schneller, weil aus kürzerer Entfernung geschossen wird, crowd und st: Publikum (klang.js) */
+const ORTE = [
+  { name: 'Rasen' },
+  { name: 'Käfig', scene: 5, W: 8.5, L: 28, prall: 0.78, rollen: 3, ton: 520, tw: 1.3, crowd: 0.3, st: 0 },
+  { name: 'Halle', scene: 6, W: 9.5, L: 32, prall: 0.84, rollen: 2.2, ton: 300, tw: 1.2, crowd: 0.45, st: 2, pro: true }
+];
 /* Freundschaftsspiel: Stufen und Münzen je Sieg. Wenige, damit sich die Karriere mehr lohnt */
 const FREUND_STUFEN = ['Leicht', 'Mittel', 'Schwer'], FREUND_COINS = [5, 10, 15];
 /* Kurze Info vor jeder Aufgabe im Match */

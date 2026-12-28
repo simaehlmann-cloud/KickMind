@@ -273,18 +273,18 @@ class Buehne {
     const warm = new T.DirectionalLight(...H.back); warm.position.set(-20, 8, -30); S.add(warm);
     const fill = new T.DirectionalLight('#ffffff', 0.4); fill.position.set(2, 2, 30); S.add(fill);
     /* Rasen mit Mähstreifen (5 m) */
-    const rnd = seeded(7), gt = this.tex(512, 512, (g, w, h) => { if (bolz) { this.sand(g, w, h, rnd); return; } g.fillStyle = H.grass[0]; g.fillRect(0, 0, w, h); g.fillStyle = H.grass[1]; g.fillRect(0, 0, w, h / 2); for (let i = 0; i < 9000; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(120,200,90,0.13)' : 'rgba(6,46,24,0.2)'; g.fillRect(rnd() * w, rnd() * h, 1.5, 4 + rnd() * 6); } });
+    const rnd = seeded(7), gt = this.tex(512, 512, (g, w, h) => { if (bolz) { this.sand(g, w, h, rnd); return; } if (H.boden) { this[H.boden](g, w, h, rnd); return; } /* orte.js */ g.fillStyle = H.grass[0]; g.fillRect(0, 0, w, h); g.fillStyle = H.grass[1]; g.fillRect(0, 0, w, h / 2); for (let i = 0; i < 9000; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(120,200,90,0.13)' : 'rgba(6,46,24,0.2)'; g.fillRect(rnd() * w, rnd() * h, 1.5, 4 + rnd() * 6); } });
     gt.wrapS = gt.wrapT = T.RepeatWrapping; gt.repeat.set(12, 14); gt.anisotropy = 8;
     const ground = new T.Mesh(new T.PlaneGeometry(120, 140), std('#ffffff', { map: gt, roughness: H.wet ? 0.7 : 0.95, metalness: 0 })); ground.rotation.x = -Math.PI / 2; ground.position.z = 30; ground.receiveShadow = true; S.add(ground);
     /* Linien */
-    const chalk = new T.MeshBasicMaterial({ color: '#f2f6ee', transparent: true, opacity: H.chalk, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const chalk = new T.MeshBasicMaterial({ color: H.linie || '#f2f6ee', transparent: true, opacity: H.chalk, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const line = (x, z, w, d) => { const m = new T.Mesh(new T.PlaneGeometry(w, d), chalk); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.012, z); S.add(m); };
     line(0, 0, 44, 0.12); line(-22, 30, 0.12, 60); line(22, 30, 0.12, 60); line(0, 60, 44, 0.12); line(0, 32, 44, 0.12);
     line(0, 16.5, 28, 0.12); line(-14, 8.25, 0.12, 16.5); line(14, 8.25, 0.12, 16.5); line(0, 5.5, 14, 0.12); line(-7, 2.75, 0.12, 5.5); line(7, 2.75, 0.12, 5.5);
     const arc = (z, r, a, l) => { const m = new T.Mesh(new T.RingGeometry(r - 0.06, r + 0.06, 48, 1, a, l), chalk); m.rotation.x = -Math.PI / 2; m.position.set(0, 0.012, z); S.add(m); };
     arc(11, 9.15, Math.PI + 0.64, Math.PI - 1.28); arc(32, 9.15, 0, Math.PI * 2);
     const spot = new T.Mesh(new T.CircleGeometry(0.14, 16), chalk); spot.rotation.x = -Math.PI / 2; spot.position.set(0, 0.012, 11); S.add(spot);
-    this.goal(); if (bolz) this.yard(); else if (H.build === 'wald') this.wald(); else { this.stands(); this.boards(); }
+    this.goal(); if (bolz) this.yard(); else if (H.build !== 'stands') this[H.build](); else { this.stands(); this.boards(); }
     if (H.fall) this.fall(H.fall); if (H.beams) this.beams(); if (H.screens) this.screens(); this.blobs();
   }
   goal() {
