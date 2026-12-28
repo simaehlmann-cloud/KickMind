@@ -602,6 +602,32 @@ button.pro-badge { border: 0; cursor: pointer; }
   .m-shout.small { font-size: 44px; top: 40%; }
   #m-task::before { right: 45%; background: radial-gradient(ellipse 100% 100% at 0 0, rgba(20, 22, 46, 0.72) 45%, transparent 100%); }
 }
+/* Freies Spiel (spiel.js) */
+#s-box { position: fixed; inset: 0; z-index: 45; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: #18275f; color: var(--chalk); --m-t: env(safe-area-inset-top, 0px); --m-b: env(safe-area-inset-bottom, 0px); }
+#s-box > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#s-box [hidden] { display: none !important; }
+#s-min { font-size: 19px; color: var(--gold); }
+#s-stick { position: absolute; left: 0; bottom: 0; width: 50%; max-width: 420px; height: min(48%, 380px); touch-action: none; }
+#s-base { position: absolute; left: max(18px, env(safe-area-inset-left, 0px)); bottom: calc(26px + var(--m-b)); width: 124px; height: 124px; border-radius: 50%; background: rgba(20, 22, 46, 0.5); border: 4px solid rgba(255, 255, 255, 0.55); display: grid; place-items: center; pointer-events: none; }
+.an > #s-base { border-color: var(--gold); }
+#s-knob { width: 60px; height: 60px; border-radius: 50%; background: var(--gold); border: 4px solid #14162e; }
+#s-a { right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(26px + var(--m-b)); width: 92px; height: 92px; color: var(--gold); font-size: 18px; }
+#s-b { right: calc(116px + env(safe-area-inset-right, 0px)); bottom: calc(22px + var(--m-b)); width: 72px; height: 72px; border: 5px solid #3b3e63; font-size: 16px; }
+#s-trick { right: calc(26px + env(safe-area-inset-right, 0px)); bottom: calc(130px + var(--m-b)); width: 72px; height: 72px; border: 5px solid #3b3e63; font-size: 16px; } #s-trick.ready { border-color: #4fe08a; background: #4fe08a; color: #0c2417; }
+#s-run { right: calc(112px + env(safe-area-inset-right, 0px)); bottom: calc(106px + var(--m-b)); width: 72px; height: 72px; font-size: 16px; } #s-run.an { background: #2b2e55; }
+#s-a.jetzt { background: #4fe08a; color: #0c2417; } #s-a.jetzt svg { opacity: 0; } #s-b.flanke { border-color: var(--gold); }
+#s-wechsel { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; font-weight: 700; } #s-box .m-sheet #s-wechsel button { width: auto; height: auto; margin: 0; }
+#s-a.wehr { color: #ff9a8f; } #s-a.wehr svg { opacity: 0; }
+#s-map { position: absolute; z-index: 1; top: calc(66px + var(--m-t)); right: max(12px, env(safe-area-inset-right, 0px)); width: 62px; height: 104px; border-radius: 8px; pointer-events: none; }
+#s-box .m-steps { padding-left: 0; margin-block: 0 14px; } #s-box .m-steps li { display: list-item; list-style: none; padding: 0; margin-bottom: 8px; } #s-box .m-steps li::before { content: none; } #s-box .m-steps b { font-size: inherit; color: var(--gold); }
+#s-hud.tor > button:not(#s-pause), #s-hud.tor > #s-stick { visibility: hidden; }
+@media (max-height: 700px) { #s-box .m-sheet { padding-top: 40px; padding-bottom: calc(12px + var(--m-b)); } #s-box .m-sheet h2 { font-size: 42px; } #s-box .m-sheet .m-line { font-size: 19px; margin-bottom: 8px; } #s-box .m-steps { gap: 4px; margin-bottom: 8px; } #s-box .m-steps li { font-size: 14px; line-height: 1.3; margin-bottom: 2px; padding: 0; } #s-box .m-sheet .btn-main { height: 54px; } }
+@media (orientation: landscape) and (max-height: 560px) { #s-map { top: calc(12px + var(--m-t)); right: calc(66px + env(safe-area-inset-right, 0px)); } #s-box .m-steps li { font-size: 13px; line-height: 1.22; margin-bottom: 0; } #s-box .m-steps { margin-bottom: 4px; } #s-box .m-sheet h2 { font-size: 34px; margin-bottom: 4px; } #s-box .m-sheet .m-line { font-size: 18px; margin-bottom: 6px; } #s-box .m-sheet { padding-block: 8px; width: min(60%, 560px); } #s-box .m-sheet.hilfe .m-line, #s-box .m-sheet.hilfe .m-day { display: none; } #s-wechsel .seg { flex-wrap: nowrap; } #s-box #s-wechsel button { min-height: 34px; padding: 4px 12px; white-space: nowrap; } #s-box .m-sheet button { height: 44px; margin-top: 6px; } }
+@media (max-width: 350px) { #s-base { width: 104px; height: 104px; left: 12px; } #s-b { right: 112px; width: 66px; height: 66px; } }
+#s-perk { margin-bottom: 10px; font-size: 14px; } #s-wechsel .seg { flex-wrap: nowrap; }
+@media (max-height: 600px) and (orientation: portrait) { #s-box .m-sheet { padding-top: 28px; } #s-box .m-sheet.hilfe .m-line { display: none; } #s-perk { font-size: 13px; margin-bottom: 6px; } }
+@media (orientation: landscape) and (max-height: 560px) { #s-perk { font-size: 13px; line-height: 1.25; margin-bottom: 4px; } #s-kn { display: flex; gap: 10px; } #s-box .m-fxrow button { min-height: 34px; height: 34px; margin: 0; padding: 4px 12px; } }
+@media (max-width: 350px) { #s-wechsel { gap: 6px; font-size: 14px; } #s-box #s-wechsel button { padding-inline: 8px; font-size: 13px; white-space: nowrap; } #panel-title { font-size: 25px; } }
 .big-row.solo { display: block; text-align: center; }
 @media (max-width: 350px) { #m-base { width: 104px; height: 104px; left: 12px; } #m-pass { right: 112px; width: 68px; height: 68px; } .m-board { font-size: 20px; } .m-board span { padding: 0 7px; } .m-board #m-min { font-size: 16px; } }
 @media (max-height: 700px) { #m-task b { font-size: 29px; } #m-task i { font-size: 15px; } #m-task { top: calc(62px + var(--m-t)); } .m-sheet p { margin-bottom: 8px; } }
@@ -643,7 +669,11 @@ button.pro-badge { border: 0; cursor: pointer; }
 /* Duell */
 .duell-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; } .duell-row label { display: flex; flex-direction: column; gap: 5px; min-width: 0; font-size: 12px; font-weight: 700; color: var(--chalk-dim); } .duell-row select { min-width: 0; height: 46px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--night); color: var(--chalk); font: 600 16px var(--body); }
 .duell-code { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); } .code-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 10px 0 6px; } .code-row .btn-ghost { min-width: 84px; } .code-row input { min-width: 0; height: 50px; border-radius: 14px; border: 1px solid var(--line); background: var(--night); color: var(--chalk); text-align: center; font: 800 21px var(--display); letter-spacing: 2px; text-transform: uppercase; -webkit-user-select: text; user-select: text; }
+.tile.zwei { grid-template-columns: auto 1fr !important; border-color: var(--gold); }
+.fs-list { list-style: none; margin: 10px 0 12px; padding: 0; display: grid; gap: 8px; } .fs-g { width: 100%; min-height: 56px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 2px solid var(--line); border-radius: 14px; background: var(--night); color: inherit; text-align: left; } .fs-g[aria-pressed="true"] { border-color: var(--gold); } .fs-g b { display: block; font: 800 20px/1.1 var(--display); } .fs-g small { color: var(--chalk-dim); font-size: 13px; } .fs-zu { flex: none; font-size: 13px; font-weight: 700; color: var(--gold); } #fs-info { margin-block: 10px 12px; }
 .tile.wide { grid-column: 1 / 3; grid-template-columns: auto 1fr minmax(90px, 34%); min-height: 54px; } .wbar { grid-area: 1 / 3 / 3 / 4; display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; } .wbar i { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; } .tile .wbar i { grid-row: auto; } .wbar u { display: block; height: 100%; border-radius: 4px; background: var(--grass); }
+@media (max-height: 700px) { .fs-g { min-height: 46px; padding-block: 4px; } .fs-list { margin-block: 4px 8px; gap: 6px; } }
+@media (min-aspect-ratio: 1/1) and (max-height: 420px) { .tile.wide { grid-column: auto; grid-template-columns: auto 1fr; } .tile .wbar { display: none; } } /* quer am Handy: alle Kacheln gleich groß, damit nichts unten herausfällt */
 .wz-list, .wz-lohn { list-style: none; margin: 10px 0; padding: 0; display: flex; flex-direction: column; gap: 14px; } .wz-t { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } .wz-t b { font-size: 16px; } .wz-t small { flex: none; font-variant-numeric: tabular-nums; color: var(--chalk-dim); font-size: 14px; } .wz-list .ok small, .wz-lohn .ok small { color: var(--flood); } .wz-bar { display: block; height: 10px; margin-top: 7px; border-radius: 5px; background: var(--line); overflow: hidden; } .wz-bar i { display: block; height: 100%; border-radius: 5px; background: var(--grass); }
 .wz-lohn li { display: flex; align-items: center; gap: 12px; } .wz-lohn small { display: block; margin-top: 2px; font-size: 14px; color: var(--chalk-dim); } .wz-sw { flex: none; width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--line); }
 .pk-tree { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0 8px; } .pk-tree > div { display: flex; flex-direction: column; gap: 6px; } .pk-tree > div > div { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 8px; } .pk-tree h4 { margin: 0; font-size: 12px; font-weight: 700; color: var(--chalk-dim); text-align: center; } .pk-tree p { margin: 0; padding: 5px 7px; border: 1px solid var(--line); border-radius: 9px; font-size: 12px; } .pk-tree p.me { border-color: var(--flood); } .pk-tree span { display: flex; justify-content: space-between; gap: 5px; line-height: 1.5; color: var(--chalk-dim); } .pk-tree em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pk-tree b { min-width: 1ch; font-variant-numeric: tabular-nums; } .pk-tree .w { color: inherit; font-weight: 700; } .pk-tree .w em { color: #fff; } .pk-cup { display: grid; place-items: center; } .pk-cup .cup-svg { width: 92px; }
@@ -701,6 +731,7 @@ button.pro-badge { border: 0; cursor: pointer; }
       </div>
       <button id="btn-start" class="btn-main" type="button">Anpfiff</button>
       <nav class="tiles" aria-label="Bereiche">
+        <button type="button" class="tile wide zwei" data-panel="freund"><i aria-hidden="true">⚽</i><b>Freundschaftsspiel</b><small id="tile-freund"></small></button>
         <button type="button" class="tile" data-panel="karriere"><i aria-hidden="true">🏟️</i><b>Karriere</b><small id="tile-karriere"></small></button>
         <button type="button" class="tile" data-panel="training"><i aria-hidden="true">🧠</i><b>Kopftraining</b><small id="tile-training"></small></button>
         <button type="button" class="tile" data-panel="mehr"><i aria-hidden="true">⚔️</i><b>Liga und Duell</b><small id="tile-mehr"></small></button>
@@ -739,6 +770,16 @@ button.pro-badge { border: 0; cursor: pointer; }
         <div class="stat"><b id="st-stars">0</b><span>Sterne</span></div>
         <div class="stat"><b id="st-rate">–</b><span>Trefferquote</span></div>
       </div>
+      </div>
+      <div class="panel-page" data-page="freund">
+      <section class="card" aria-labelledby="t-freund">
+        <h2 id="t-freund" class="section-title">Such dir einen Gegner aus</h2>
+        <p class="note">Ein Spiel am Stück, vier gegen vier plus Torwart, zwei kurze Halbzeiten. So oft du willst.</p>
+        <ul id="fs-gegner" class="fs-list"></ul>
+        <div id="fs-stufe" class="seg" role="group" aria-label="Schwierigkeit"></div>
+        <p id="fs-info" class="note"></p>
+        <button id="btn-freund" class="btn-main" type="button">Anpfiff</button>
+      </section>
       </div>
       <div class="panel-page" data-page="training">
       <section id="train-card" class="card daily train" aria-labelledby="t-train">
@@ -1276,11 +1317,12 @@ button.pro-badge { border: 0; cursor: pointer; }
     <p id="pw-state" class="pw-ok" hidden>✓ Vollversion ist freigeschaltet</p>
     <ul class="pw-list">
       <li><b>Stadion, Nationalstadion und Final-Arena</b> mit 24 Spieltagen</li>
+      <li><b>Freundschaftsspiele</b> gegen alle fünf Gegner auf drei Stufen</li>
       <li><b>Drei Highlights:</b> Slalom, Elfmeter schießen und Elfmeter halten</li>
       <li><b>Tages-Challenge</b> mit Münzen jeden Tag</li>
       <li><b>Liga, Duell und Jonglieren</b> in allen Kulissen</li>
     </ul>
-    <p class="note">Gratis bleiben das tägliche Kopftraining, Bolzplatz und Waldrand mit allen Spieltagen, Highlights, der Kabine und vielen Trophäen. Münzen gibt es nur durchs Spielen.</p>
+    <p class="note">Gratis bleiben das tägliche Kopftraining, Bolzplatz und Waldrand mit allen Spieltagen, Freundschaftsspiele gegen Toni Turbo, Highlights, der Kabine und vielen Trophäen. Münzen gibt es nur durchs Spielen.</p>
     <button id="pw-probe" class="btn-ghost" type="button" hidden>Erst gratis probieren</button>
     <button id="pw-buy" class="btn-main" type="button">Kaufen für 0,99 €</button>
     <button id="pw-restore" class="btn-ghost" type="button">Kauf wiederherstellen</button>
@@ -1314,6 +1356,7 @@ button.pro-badge { border: 0; cursor: pointer; }
 <script src="js/buehne.js"></script>
 <script src="js/zuschauer.js"></script>
 <script src="js/match.js"></script>
+<script src="js/spiel.js"></script>
 <script src="js/minigames.js"></script>
 <script src="js/highlights.js"></script>
 <script src="js/shop.js"></script>

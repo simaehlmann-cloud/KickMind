@@ -2,6 +2,7 @@
    Vorher im Repo-Ordner: python3 -m http.server 8765
    Dann:                  node smoketest.js
    Nur das 3D-Match:      NUR_MATCH=1 node smoketest.js
+   Nur das freie Spiel:   NUR_SPIEL=1 node smoketest.js
    In vier Teilen:        TEILE=4 TEIL=0 node smoketest.js (dann TEIL=1, 2, 3)
    Prüft Start (Deutsch und Englisch), Anleitung, das Match in 3D, alle Mini-Spiele und
    Highlights, Spieltag gewinnen und verlieren, Tages-Challenge, Trophäen,
@@ -92,7 +93,7 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
   }, [m, how, st]);
 
   /* ---------- Match in 3D am Bolzplatz ---------- */
-  if (dran()) {
+  if (!process.env.NUR_SPIEL && dran()) {
     const { ctx, page } = await open();
     await page.waitForFunction(() => KM_MODELS.ready);
     await page.evaluate(() => { S.created = true; S.coins = 500; S.owned.push("b_street"); persist(); showScreen("start"); });
@@ -202,6 +203,58 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
     await ctx.close();
   }
   if (process.env.NUR_MATCH) { ok(errors.length === 0, "Keine Fehler in der Konsole " + errors.join(" | ")); await browser.close(); process.exit(fehler ? 1 : 0); }
+
+  /* Freies Spiel (spiel.js): Freundschaftsspiel, Karriere ab Spieltag 7, Pokalfinale */
+  if (dran()) {
+    const career = {}; for (let st = 0; st < 5; st++) for (let m = 0; m < 8; m++) career[`s${st}m${m}`] = 2; delete career.s0m7;
+    const { ctx, page } = await open({ app: true, stick: true, save: { v: 2, created: true, tutorialDone: true, career, player: { name: "Tester", look: "3d" }, stats: { games: 9 } } });
+    await page.evaluate(() => {
+      window.eng = 0; const echt = rollEvent; rollEvent = () => window.ereignis || null; // Regen und Derby nur auf Wunsch
+      /* Endstand vorgeben: kurz vor dem Abpfiff jeder Halbzeit weiterlaufen lassen */
+      window.bisEnde = (h, a, tor) => {
+        const M = SPIEL, g = M.G, weg = []; let n = 0; $("#s-go").click(); g.stand = [0, 0];
+        while (M.active() && n++ < 20000) {
+          if (g.phase === "halb") { weg.push($("#s-day").textContent + " " + $("#s-h").textContent + " " + ($("#s-back").hidden ? "" : $("#s-back").textContent)); $("#s-go").click(); continue; }
+          if (g.phase === "ende") { weg.push($("#s-day").textContent + " " + $("#s-h").textContent); $("#s-go").click(); break; }
+          if (g.phase === "spiel" && g.half < 3) { g.stand[0] = g.half > 1 ? h : 0; g.stand[1] = g.half > 1 ? a : 0; g.uhr = 200; }
+          if (g.phase === "spiel" && g.half === 3) { g.ruh = null; const b = M.b, z = tor ? M.L + 0.1 : -0.1; b.own = b.zu = b.schuss = null; b.hand = false; b.last = M.team[tor][3]; Object.assign(b, { x: 0, y: 0.3, z, vx: 0, vz: tor ? 9 : -9 }); }
+          M.step(1 / 30);
+        }
+        return weg.join("|");
+      };
+    });
+    /* Gratis: ein Gegner auf Leicht, alles andere führt zur Vollversion */
+    await page.evaluate(() => { S.freund = { st: 3, lv: 2, n: 0, w: 0 }; renderStart(); });
+    await page.click('.tile[data-panel="freund"]');
+    const fr = await page.evaluate(() => { const r = [isFull(), document.querySelectorAll("#fs-gegner .fs-zu").length, $("#fs-gegner [aria-pressed=true] b").textContent, $("#fs-stufe [aria-pressed=true]").textContent, $("#tile-freund").textContent]; $("#fs-gegner [data-st='2']").click(); r.push(!$("#paywall").hidden); closePaywall(); $("#fs-stufe [data-lv='2']").click(); r.push(!$("#paywall").hidden); closePaywall(); return r; });
+    ok(fr.join() === "false,4,Toni Turbo,Leicht,gegen Toni Turbo, Leicht,true,true", "Freundschaftsspiel gratis: Toni Turbo auf Leicht, der Rest mit Schloss (" + fr + ")");
+    await page.click("#btn-freund"); await page.waitForFunction(() => SPIEL.active() && $("#load").hidden, null, { timeout: 30000 });
+    const f1 = await page.evaluate(() => { const c = S.coins, r = [$("#s-h").textContent, SPIEL.B.sceneId === STAGES[0].scene, S.freund.st]; r.push(bisEnde(3, 1)); r.push(S.coins - c, S.freund.n, S.freund.w, !$("#fin").hidden, $("#fin-score").textContent, !$("#panel").hidden, G.state, Object.keys(S.career).length); return r; });
+    ok(f1.join() === "Toni Turbo,true,3,Halbzeit 0:0 Spiel beenden|Sieg! 3:1,5,1,1,true,3:1,true,menu,39", "Freundschaftsspiel: Sieg bringt 5 Münzen, Karriere bleibt unberührt (" + f1 + ")");
+    const f2 = await page.evaluate(() => { const c = S.coins, r = []; $("#fin").hidden = true; FREUND.play(); r.push(bisEnde(2, 2)); r.push($("#fin-title").textContent, S.coins - c, S.freund.n); $("#fin").hidden = true; FREUND.play(); goBack(); r.push(SPIEL.active(), !$("#panel").hidden, S.freund.n); FREUND.play(); $("#s-go").click(); for (let i = 0; i < 30; i++) SPIEL.step(1 / 30); onBackButton(); r.push(SPIEL.G.paused, !!$("#s-fx button")); onBackButton(); r.push(SPIEL.G.paused); window.dispatchEvent(new Event("blur")); r.push(SPIEL.G.paused); $("#s-wechsel [data-v='0']").click(); r.push(S.settings.wechsel); $("#s-wechsel [data-v='1']").click(); $("#s-back").click(); r.push(SPIEL.active(), !!$("#s-box"), S.freund.n, G.state); return r; });
+    ok(f2.join() === "Halbzeit 0:0 Spiel beenden|Unentschieden 2:2,Unentschieden,0,2,false,true,2,true,true,false,true,false,false,false,2,menu", "Freundschaftsspiel: Remis, Zurück-Taste, Pause, Abbruch zählt nicht (" + f2 + ")");
+    const f3 = await page.evaluate(() => { S.full = true; const r = [], c = S.coins; for (let st = 0; st < 5; st++) { FREUND.waehle({ st, lv: st % 3 }); $("#fin").hidden = true; FREUND.play(); r.push($("#s-h").textContent === RIVALS[st].name && SPIEL.B.sceneId === STAGES[st].scene); if (st === 4) { r.push(!$("#s-box").hidden); bisEnde(1, 0); } else SPIEL.back(); } r.push(document.querySelectorAll(".fs-zu").length === 0, S.coins - c === 10); $("#fin").hidden = true; return r; });
+    ok(f3.every(Boolean), "Freundschaftsspiel mit Vollversion: alle fünf Rivalen in ihrer Kulisse (" + f3 + ")");
+    /* Karriere: Spieltag 7 und 8 am Stück, davor Szenen */
+    const k = await page.evaluate(() => { const r = []; startRun({ mode: "match", st: 0, m: 5 }); r.push(MATCH.active(), SPIEL.active()); G.state = "menu"; delete S.career.s0m6; startRun({ mode: "match", st: 0, m: 6 }); r.push(MATCH.active(), SPIEL.active(), $("#s-day").textContent); r.push(bisEnde(2, 1)); r.push(starsOf("s0m6"), G.state, !ui.over.hidden, $("#over-streak").textContent, document.querySelectorAll("#over-crit .ok").length); return r; });
+    ok(k.join() === "true,false,false,true,Spieltag 7,Halbzeit 0:0 Spiel beenden|Sieg! 2:1,2,won,true,2:1,2", "Karriere: Halbfinale als freies Spiel mit zwei Sternen (" + k + ")");
+    const p = await page.evaluate(async () => { const r = []; startRun({ mode: "match", st: 0, m: 7 }); r.push(bisEnde(1, 1, 0)); r.push(starsOf("s0m7"), G.state, G.m3.late, !$("#cup-fx").hidden); await new Promise((z) => setTimeout(z, 3200)); hideCup(); window.ereignis = { kind: "derby" }; startRun({ mode: "match", st: 1, m: 7 }); r.push($("#s-perk").textContent.includes("Derby")); r.push(bisEnde(0, 0, 1)); r.push(G.state, $("#t-over").textContent); window.ereignis = null; return r; });
+    ok(p.join() === "Halbzeit 0:0 Spiel beenden|Verlängerung 1:1 Spiel beenden|Sieg! 2:1,2,won,true,true,true,Halbzeit 0:0 Spiel beenden|Verlängerung 0:0 Spiel beenden|Verloren 0:1,over,Knapp verloren", "Pokalspiel: Gleichstand geht in die Verlängerung, das nächste Tor entscheidet (" + p + ")");
+    const q = await page.evaluate(() => { const r = []; S.career.s0m6 = 2; startRun({ mode: "match", st: 0, m: 6 }); $("#s-back").click(); r.push(G.state, !ui.start.hidden); S.settings.stick = false; startRun({ mode: "match", st: 0, m: 6 }); r.push(MATCH.active(), SPIEL.active(), MATCH.G.plan.length); S.settings.stick = true; G.state = "menu"; showScreen("start"); return r; });
+    ok(q.join() === "menu,true,true,false,10", "Karriere: vor dem Anpfiff zurück ohne Ergebnis, beim Wischen bleiben die Szenen (" + q + ")");
+    /* Pokalfinale */
+    const c = await page.evaluate(() => { S.liga.res = Array(6).fill([1, 0]); POKAL.neu(); S.pokal.res = [[1, 0, 1], [1, 0, 1]]; openPanel("mehr"); const r = [$("#pokal-next").textContent.includes("nächste Tor")], c0 = S.coins; POKAL.play(); r.push(SPIEL.active(), $("#s-day").textContent); bisEnde(0, 0, 0); r.push(JSON.stringify(S.pokal.res[2]), S.pokal.siege, S.coins - c0 >= 150, $("#fin-title").textContent); $("#fin").hidden = true; POKAL.neu(); S.pokal.res = [[1, 0, 1], [1, 0, 1]]; POKAL.play(); SPIEL.back(); r.push(S.pokal.res.length); POKAL.play(); $("#s-go").click(); SPIEL.step(1 / 30); SPIEL.pause(); $("#s-back").click(); r.push(JSON.stringify(S.pokal.res[2])); $("#fin").hidden = true; return r; });
+    ok(c.join() === "true,true,Pokal, Finale,[1,0,1],1,true,Pokalsieger!,2,[0,3,0]", "Pokalfinale als freies Spiel: Sieg in der Verlängerung, Abbruch zählt als Niederlage (" + c + ")");
+    /* Ganzes Spiel ohne Eingabe: läuft durch, nichts bleibt hängen */
+    const g = await page.evaluate(() => { FREUND.play(); $("#s-go").click(); const g = SPIEL.G; let n = 0, nan = 0, steht = 0, lang = 0, x = 0, z = 0; while (g.phase !== "ende" && n++ < 12000) { if (g.phase === "halb") $("#s-go").click(); SPIEL.step(1 / 30); const b = SPIEL.b; if (!isFinite(b.x + b.y + b.z)) nan++; steht = g.phase === "spiel" && Math.hypot(b.x - x, b.z - z) < 0.02 ? steht + 1 : 0; lang = Math.max(lang, steht); x = b.x; z = b.z; } const r = [g.phase, nan, lang < 300, g.stand[1] > 0]; SPIEL.back(); $("#fin").hidden = true; return r; });
+    ok(g.join() === "ende,0,true,true", "Freies Spiel ohne Eingabe läuft bis zum Abpfiff durch (" + g + ")");
+    /* 3D fällt aus: die Karriere geht mit Mini-Spielen weiter */
+    const x = await page.evaluate(() => { startRun({ mode: "match", st: 0, m: 6 }); $("#s-box canvas").dispatchEvent(new Event("webglcontextlost")); const r = [SPIEL.active(), MATCH.on, G.state !== "menu", !ui.game.hidden]; MATCH.on = true; return r; });
+    ok(x.join() === "false,false,true,true", "3D-Ausfall im freien Spiel: weiter mit Mini-Spielen (" + x + ")");
+    await ctx.close();
+  }
+
+  if (process.env.NUR_SPIEL) { ok(errors.length === 0, "Keine Fehler in der Konsole " + errors.join(" | ")); await browser.close(); process.exit(fehler ? 1 : 0); }
 
   /* ---------- Liga, Familien-Duell, Jonglieren ---------- */
   if (dran()) {

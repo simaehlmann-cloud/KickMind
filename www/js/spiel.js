@@ -1,7 +1,9 @@
-/* KickMind – Probe: durchgehendes Spiel am Stück, vier gegen vier plus Torwart, zwei kurze Halbzeiten.
-   Läuft nur auf der Testseite und ist nicht Teil der App (siehe probe/README.md).
+/* KickMind – freies Spiel: ein durchgehendes Match, vier gegen vier plus Torwart, zwei kurze Halbzeiten.
+   Läuft im Freundschaftsspiel (liga.js), an Spieltag 7 und 8 der Karriere (app.js) und im Pokalfinale (saison.js).
    Nutzt Buehne und Kicker (buehne.js) und die Klänge der App, hat aber eigene Regeln, Bedienung und Oberfläche.
-   Maße in Metern. Wir greifen immer das Tor bei z = 0 an, der Gegner das Tor bei z = L. */
+   Maße in Metern. Wir greifen immer das Tor bei z = 0 an, der Gegner das Tor bei z = L.
+   Tasten am PC: Pfeile oder WASD, Leertaste (Schuss, Grätsche), X (Pass, Flanke, Wechsel), C (Trick), Umschalt (Sprint), Escape (Pause).
+   Tests ohne Bild: SPIEL.open({ st, stufe }), dann SPIEL.step(1 / 30) in einer Schleife. */
 'use strict';
 
 const SPIEL = (() => {
@@ -10,17 +12,23 @@ const SPIEL = (() => {
      druck = Ballverlust durch Bedrängen, tw/re = Tempo und Reaktion des Torwarts, sch = Schusslust, streu = Streuung, weich = Ausweichen vor deiner Grätsche, eng = Abstand beim Decken,
      rempel = Erfolg beim Anrempeln, trick = so oft fällt er auf deinen Trick herein, luft = gewinnt das Kopfballduell, artist = Kopfball oder Fallrückzieher nach seiner Flanke */
   const STUFEN = [
-    { lauf: 4.5, ball: 4.1, aus: 0.62, ruhe: 2.6, druck: 0.6, tw: 5.1, re: 0.24, sch: 0.7, streu: 1.3, denk: 0.45, weich: 0.22, eng: 3, rempel: 0.18, trick: 0.92, luft: 0.12, artist: 0.3 },
-    { lauf: 4.9, ball: 4.5, aus: 0.48, ruhe: 1.7, druck: 0.95, tw: 5.6, re: 0.2, sch: 0.66, streu: 1.05, denk: 0.3, weich: 0.38, eng: 2.5, rempel: 0.32, trick: 0.7, luft: 0.25, artist: 0.45 },
-    { lauf: 5.0, ball: 4.55, aus: 0.4, ruhe: 1.3, druck: 1.15, tw: 6.1, re: 0.175, sch: 0.68, streu: 0.85, denk: 0.22, weich: 0.45, eng: 2.1, rempel: 0.42, trick: 0.64, luft: 0.38, artist: 0.6 }
+    { lauf: 4.65, ball: 4.2, aus: 0.56, ruhe: 2.3, druck: 0.7, tw: 6, re: 0.2, sch: 0.7, streu: 1.3, denk: 0.45, weich: 0.22, eng: 3, rempel: 0.22, trick: 0.88, luft: 0.12, artist: 0.3 },
+    { lauf: 4.9, ball: 4.5, aus: 0.48, ruhe: 1.7, druck: 0.95, tw: 6.1, re: 0.185, sch: 0.66, streu: 1.05, denk: 0.3, weich: 0.38, eng: 2.5, rempel: 0.32, trick: 0.7, luft: 0.25, artist: 0.45 },
+    { lauf: 5.0, ball: 4.55, aus: 0.4, ruhe: 1.3, druck: 1.15, tw: 6.3, re: 0.17, sch: 0.68, streu: 0.85, denk: 0.22, weich: 0.45, eng: 2.1, rempel: 0.42, trick: 0.64, luft: 0.38, artist: 0.6 }
   ];
+  /* Zwischenstufen mischen, dazu die Eigenheiten des Rivalen (data.js) */
+  function staerke(s, R) {
+    const i = s < 1 ? 0 : 1, f = clamp(s, 0, 2) - i, q = Object.fromEntries(Object.keys(STUFEN[0]).map((k) => [k, lerp(STUFEN[i][k], STUFEN[i + 1][k], f)]));
+    q.tw *= Math.sqrt(R.keeper || 1); q.aus *= Math.sqrt(R.press || 1); q.weich = Math.min(0.6, q.weich * Math.sqrt(R.feint || 1)); q.wucht = 1 / Math.sqrt(R.fly || 1); return q;
+  }
   const UNS = { lauf: 4.9, tw: 5.3, re: 0.21, aus: 0.7, ruhe: 2.4, druck: 0.6, eng: 2.2, denk: 0.3, rempel: 0.2 };
-  const TRICK = { seite: { n: 'Übersteiger', dur: 0.55 }, zurueck: { n: 'Sohlenzieher', dur: 0.5 }, tunnel: { n: 'Tunnel', dur: 0.5 } }, AKRO = 0.32, OBEN = 1.95, MERK = 'kickmind.probe.wechsel';
-  const G = { phase: 'aus', paused: false, auto: LS.get(MERK) !== 'aus' }, pad = { x: 0, y: 0, id: null, run: false, keys: {} };
-  let box = null, U = null, B = null, opts = null, lv = STUFEN[1], alle = [], team = [[], []], b = null, ich = null, netze = [], raf = 0, last = 0, bahn = null;
+  const TRICK = { seite: { n: 'Übersteiger', dur: 0.55 }, zurueck: { n: 'Sohlenzieher', dur: 0.5 }, tunnel: { n: 'Tunnel', dur: 0.5 } }, AKRO = 0.32, OBEN = 1.95;
+  const G = { phase: 'aus', paused: false }, pad = { x: 0, y: 0, id: null, run: false, keys: {} };
+  let box = null, U = null, B = null, opts = null, lv = STUFEN[1], alle = [], team = [[], []], b = null, ich = null, netze = [], bahn = null, werte = {}, rollen = ROLL;
   const cp = new THREE.Vector3(), cl = new THREE.Vector3();
 
   /* ---------- Hilfen ---------- */
+  const auto = () => S.settings.wechsel, gegner = () => opts.rv || RIVALS[opts.st];
   const AUSWAERTS = ['#2f7fe8', '#ff8a3d', '#7a4fd4', '#e0394a']; /* wie in match.js, ohne Grün: das ginge auf dem kleinen Bild im Rasen unter */
   const vor = (t) => (t ? 1 : -1), torZ = (t) => (t ? L : 0), hoehe = (t, z) => (t ? z : L - z), zVon = (t, u) => (t ? u : L - u);
   const abst = (p, q) => Math.hypot(p.k.pos.x - q.x, p.k.pos.z - q.z), feld = (t) => team[t].slice(0, 4), gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
@@ -31,31 +39,8 @@ const SPIEL = (() => {
   function stick() { let { x, y } = pad; const k = pad.keys; if (k.ArrowLeft || k.ArrowRight || k.ArrowUp || k.ArrowDown) { x = (k.ArrowRight ? 1 : 0) - (k.ArrowLeft ? 1 : 0); y = (k.ArrowDown ? 1 : 0) - (k.ArrowUp ? 1 : 0); } const l = Math.hypot(x, y); return l > 1 ? [x / l, y / l, 1] : [x, y, l]; }
 
   /* ---------- Oberfläche ---------- */
-  const CSS = `
-#s-box { position: fixed; inset: 0; z-index: 60; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: #18275f; color: var(--chalk); --m-t: env(safe-area-inset-top, 0px); --m-b: env(safe-area-inset-bottom, 0px); }
-#s-box > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-#s-box [hidden] { display: none !important; }
-#s-min { font-size: 19px; color: var(--gold); }
-#s-stick { position: absolute; left: 0; bottom: 0; width: 50%; max-width: 420px; height: min(48%, 380px); touch-action: none; }
-#s-base { position: absolute; left: max(18px, env(safe-area-inset-left, 0px)); bottom: calc(26px + var(--m-b)); width: 124px; height: 124px; border-radius: 50%; background: rgba(20, 22, 46, 0.5); border: 4px solid rgba(255, 255, 255, 0.55); display: grid; place-items: center; pointer-events: none; }
-.an > #s-base { border-color: var(--gold); }
-#s-knob { width: 60px; height: 60px; border-radius: 50%; background: var(--gold); border: 4px solid #14162e; }
-#s-a { right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(26px + var(--m-b)); width: 92px; height: 92px; color: var(--gold); font-size: 18px; }
-#s-b { right: calc(116px + env(safe-area-inset-right, 0px)); bottom: calc(22px + var(--m-b)); width: 72px; height: 72px; border: 5px solid #3b3e63; font-size: 16px; }
-#s-trick { right: calc(26px + env(safe-area-inset-right, 0px)); bottom: calc(130px + var(--m-b)); width: 72px; height: 72px; border: 5px solid #3b3e63; font-size: 16px; } #s-trick.ready { border-color: #4fe08a; background: #4fe08a; color: #0c2417; }
-#s-run { right: calc(112px + env(safe-area-inset-right, 0px)); bottom: calc(106px + var(--m-b)); width: 72px; height: 72px; font-size: 16px; } #s-run.an { background: #2b2e55; }
-#s-a.jetzt { background: #4fe08a; color: #0c2417; } #s-a.jetzt svg { opacity: 0; } #s-b.flanke { border-color: var(--gold); }
-#s-wechsel { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; font-weight: 700; } #s-box .m-sheet #s-wechsel button { width: auto; height: auto; margin: 0; }
-#s-a.wehr { color: #ff9a8f; } #s-a.wehr svg { opacity: 0; }
-#s-map { position: absolute; z-index: 1; top: calc(66px + var(--m-t)); right: max(12px, env(safe-area-inset-right, 0px)); width: 62px; height: 104px; border-radius: 8px; pointer-events: none; }
-#s-box .m-steps { padding-left: 0; margin-block: 0 14px; } #s-box .m-steps li { display: list-item; list-style: none; padding: 0; margin-bottom: 8px; } #s-box .m-steps li::before { content: none; } #s-box .m-steps b { font-size: inherit; color: var(--gold); }
-#s-hud.tor > button:not(#s-pause), #s-hud.tor > #s-stick { visibility: hidden; }
-@media (max-height: 700px) { #s-box .m-sheet { padding-top: 40px; padding-bottom: calc(12px + var(--m-b)); } #s-box .m-sheet h2 { font-size: 42px; } #s-box .m-sheet .m-line { font-size: 19px; margin-bottom: 8px; } #s-box .m-steps { gap: 4px; margin-bottom: 8px; } #s-box .m-steps li { font-size: 14px; line-height: 1.3; margin-bottom: 2px; padding: 0; } #s-box .m-sheet .btn-main { height: 54px; } }
-@media (orientation: landscape) and (max-height: 560px) { #s-map { top: calc(12px + var(--m-t)); right: calc(66px + env(safe-area-inset-right, 0px)); } #s-box .m-steps li { font-size: 13px; line-height: 1.22; margin-bottom: 0; } #s-box .m-steps { margin-bottom: 4px; } #s-box .m-sheet h2 { font-size: 34px; margin-bottom: 4px; } #s-box .m-sheet .m-line { font-size: 18px; margin-bottom: 6px; } #s-box .m-sheet { padding-block: 8px; width: min(60%, 560px); } #s-box .m-sheet.hilfe .m-line, #s-box .m-sheet.hilfe .m-day { display: none; } #s-wechsel .seg { flex-wrap: nowrap; } #s-box #s-wechsel button { min-height: 34px; padding: 4px 12px; white-space: nowrap; } #s-box .m-sheet button { height: 44px; margin-top: 6px; } }
-@media (max-width: 350px) { #s-base { width: 104px; height: 104px; left: 12px; } #s-b { right: 112px; width: 66px; height: 66px; } }`;
   const RING = (id, col) => `<svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="41" fill="none" stroke="#3b3e63" stroke-width="7"/><circle id="${id}" cx="46" cy="46" r="41" fill="none" stroke="${col}" stroke-width="7" pathLength="100" stroke-dasharray="0 100"/></svg>`;
   function oberflaeche() {
-    if (!$('#s-css')) { const s = el('style', '', CSS); s.id = 's-css'; document.head.append(s); }
     box = el('div', '', `
       <div id="s-hud" hidden>
         <div class="m-board"><span id="s-home">${_t('Wir')}</span><span id="s-score">0:0</span><span id="s-away"></span><span id="s-min">1.</span></div>
@@ -71,19 +56,20 @@ const SPIEL = (() => {
       <div class="m-vig" aria-hidden="true"></div><div id="s-flash" class="m-flash" aria-hidden="true"></div>
       <div id="s-shout" class="m-shout" aria-live="assertive" hidden></div>
       <div id="s-sheet" class="m-sheet" role="dialog" aria-labelledby="s-h" hidden>
-        <p id="s-day" class="m-day"></p><h2 id="s-h"></h2><p id="s-line" class="m-line"></p><ul id="s-ex" class="m-steps"></ul><p id="s-stat"></p>
+        <p id="s-day" class="m-day"></p><h2 id="s-h"></h2><p id="s-line" class="m-line"></p><p id="s-perk" class="m-perk"></p><ul id="s-ex" class="m-steps"></ul><p id="s-stat"></p>
         <div id="s-wechsel"><span>${_t('Spielerwechsel')}</span><div class="seg" role="group" aria-label="${_t('Spielerwechsel')}"><button type="button" data-v="1">${_t('Automatisch')}</button><button type="button" data-v="0">${_t('Von Hand')}</button></div></div>
-        <button id="s-go" class="btn-main" type="button"></button><button id="s-back" class="btn-ghost" type="button"></button>
+        <div id="s-fxrow" class="m-fxrow"><span>${_t('Geräusche')}</span><div id="s-fx" class="seg" role="group" aria-label="${_t('Geräusche')}"></div></div>
+        <div id="s-kn"><button id="s-go" class="btn-main" type="button"></button><button id="s-back" class="btn-ghost" type="button"></button></div>
       </div>`);
     box.id = 's-box'; document.body.append(box);
-    U = {}; for (const n of ['hud', 'score', 'min', 'map', 'tag', 'stick', 'base', 'knob', 'run', 'b', 'a', 'a-t', 'a-ring', 'run-ring', 'pause', 'flash', 'shout', 'sheet', 'day', 'h', 'line', 'ex', 'stat', 'wechsel', 'trick', 'go', 'back', 'home', 'away']) U[n] = $('#s-' + n);
+    U = {}; for (const n of ['hud', 'score', 'min', 'map', 'tag', 'stick', 'base', 'knob', 'run', 'b', 'a', 'a-t', 'a-ring', 'run-ring', 'pause', 'flash', 'shout', 'sheet', 'day', 'h', 'line', 'ex', 'stat', 'wechsel', 'fxrow', 'fx', 'perk', 'trick', 'go', 'back', 'home', 'away']) U[n] = $('#s-' + n);
     bedienung();
   }
   function zettel(o) {
     U.day.textContent = o.day || ''; U.h.textContent = o.h; U.line.textContent = o.line || ''; U.line.hidden = !o.line; U.ex.innerHTML = (o.ex || []).map((x) => `<li><span>${x}</span></li>`).join(''); U.ex.hidden = !o.ex; U.stat.textContent = o.stat || ''; U.stat.hidden = !o.stat;
-    U.sheet.classList.toggle('hilfe', !!o.ex); U.wechsel.hidden = !o.wechsel; wechselZeigen(); U.go.textContent = o.go; U.go.onclick = o.los; U.back.hidden = !o.zurueck; U.back.textContent = o.zurueck || ''; U.back.onclick = o.weg || null; U.sheet.hidden = false; U.sheet.scrollTop = 0; U.go.focus({ preventScroll: true });
+    U.sheet.classList.toggle('hilfe', !!o.ex); U.perk.textContent = o.perk || ''; U.perk.hidden = !o.perk; U.wechsel.hidden = !o.wechsel; wechselZeigen(); U.fxrow.hidden = !o.klang; if (o.klang) renderFx(); U.go.textContent = o.go; U.go.onclick = o.los; U.back.hidden = !o.zurueck; U.back.textContent = o.zurueck || ''; U.back.onclick = o.weg || null; U.sheet.hidden = false; U.sheet.scrollTop = 0; U.go.focus({ preventScroll: true });
   }
-  const wechselZeigen = () => { for (const n of U.wechsel.querySelectorAll('button')) n.setAttribute('aria-pressed', String((n.dataset.v === '1') === G.auto)); };
+  const wechselZeigen = () => { for (const n of U.wechsel.querySelectorAll('button')) n.setAttribute('aria-pressed', String((n.dataset.v === '1') === auto())); };
   let rufT = 0;
   function ruf(txt, klein, sek) { U.shout.className = 'm-shout' + (klein ? ' small' : ''); U.shout.textContent = txt; U.shout.hidden = false; U.shout.style.animation = 'none'; void U.shout.offsetWidth; U.shout.style.animation = ''; rufT = sek || 1.1; }
   const blitz = (k) => { U.flash.className = 'm-flash'; void U.flash.offsetWidth; U.flash.className = 'm-flash ' + k; };
@@ -103,17 +89,16 @@ const SPIEL = (() => {
     U.b.addEventListener('pointerdown', (e) => { e.preventDefault(); tasteB(); });
     U.a.addEventListener('pointerdown', (e) => { grab(U.a, e); tasteA(); }); U.a.addEventListener('pointerup', losA); U.a.addEventListener('pointercancel', () => { G.halt = -1; });
     U.trick.addEventListener('pointerdown', (e) => { grab(U.trick, e); trickAn(); }); U.trick.addEventListener('pointerup', trickLos); U.trick.addEventListener('pointercancel', () => { G.tr = null; });
-    U.wechsel.addEventListener('click', (e) => { const n = e.target.closest('button'); if (!n) return; G.auto = n.dataset.v === '1'; LS.set(MERK, G.auto ? 'an' : 'aus'); wechselZeigen(); });
-    U.pause.addEventListener('click', () => pause());
+    U.wechsel.addEventListener('click', (e) => { const n = e.target.closest('button'); if (!n) return; S.settings.wechsel = n.dataset.v === '1'; persist(); wechselZeigen(); });
+    U.fx.addEventListener('click', (e) => { const n = e.target.closest('button'); if (n) setFx(n.dataset.v === '1'); });
+    U.pause.addEventListener('click', pause);
     box.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   function stickLos() { pad.id = null; pad.x = pad.y = 0; if (!U) return; U.stick.classList.remove('an'); U.knob.style.transform = ''; U.base.style.left = U.base.style.bottom = ''; }
   function losLassen() { stickLos(); pad.run = false; pad.keys = {}; G.halt = -1; G.tr = null; if (U) U.run.classList.remove('an'); }
   const TASTE = { a: 'ArrowLeft', d: 'ArrowRight', w: 'ArrowUp', s: 'ArrowDown' };
   function taste(e) {
-    if (!box) return; const an = e.type === 'keydown', k = TASTE[e.key.toLowerCase()] || e.key;
-    if (k === 'Escape') { if (an && !e.repeat) { e.stopImmediatePropagation(); e.preventDefault(); if (G.paused) weiter(); else pause(); } return; }
-    if (!U.sheet.hidden) return;
+    if (!box || !e.key || !U.sheet.hidden) return; const an = e.type === 'keydown', k = TASTE[e.key.toLowerCase()] || e.key;
     if (k.startsWith('Arrow')) { pad.keys[k] = an; e.preventDefault(); } else if (k === 'Shift') pad.run = an;
     else if (k === ' ') { e.preventDefault(); if (an && !e.repeat) tasteA(); else if (!an) losA(); } else if (k.toLowerCase() === 'x' && an && !e.repeat) tasteB(); else if (k.toLowerCase() === 'c') { if (an && !e.repeat) trickAn(); else if (!an) trickLos(); } else return;
     e.stopImmediatePropagation();
@@ -122,21 +107,22 @@ const SPIEL = (() => {
   /* ---------- Aufbau ---------- */
   function aufbau() {
     const cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true'); box.prepend(cv);
-    const me = opts.me || figureOf(null), none = ITEM[DEFAULT_EQUIP.acc], RV = RIVALS[opts.st] || RIVALS[2], kit = (pattern, c2) => Object.assign({}, ITEM[DEFAULT_EQUIP.kit], { pattern, c2 });
+    const me = opts.me || figureOf(null), none = ITEM[DEFAULT_EQUIP.acc], RV = gegner(), GK = !!RV.goalie, kit = (pattern, c2) => Object.assign({}, ITEM[DEFAULT_EQUIP.kit], { pattern, c2 });
     const gast = AUSWAERTS.reduce((a, c) => (unter(c, me.jersey) > unter(a, me.jersey) ? c : a)); /* größter Abstand zum eigenen Trikot */
     const own = { jersey: me.jersey, shorts: me.shorts, kit: me.kit, acc: none }, away = { jersey: gast, shorts: '#33203a', kit: me.kit.pattern === 'plain' ? kit('hoops', '#f7f3e6') : kit('plain'), acc: none };
-    B = new Buehne(cv, STAGES[opts.st].scene, me.ball, me.jersey, false, gast);
+    B = new Buehne(cv, STAGES[opts.st].scene, me.ball, me.jersey, !!opts.rain, gast);
     platz();
     const F = (base, hair, hairCol, skin, number, gender) => new Kicker(B.scene, Object.assign({ hair, hairCol, skin, number, gender: gender || 'm' }, base), true);
     const tw = ['#ffd23f', '#ff7ac0', '#4fe08a', '#ff8a3c', '#8fd8ff'], fern = (weg) => tw.reduce((a, c) => { const m = (x) => Math.min(...weg.map((w) => unter(x, w))); return m(c) > m(a) ? c : a; });
     const t1 = fern([me.jersey, gast]), t2 = fern([me.jersey, gast, t1]), wart = (c) => ({ jersey: c, shorts: '#1b1a2e', kit: kit('plain'), acc: none }), n = [4, 11, 7, 5].filter((x) => x !== me.number);
     const wir = [F(own, 'zopf', '#6b3f22', '#e8b48c', n[0], 'f'), F(own, 'locken', '#2a1a16', '#8d5a35', n[1]), F(own, 'kurz', '#d9a441', '#f3d2b3', n[2]), new Kicker(B.scene, me, true), F(wart(t1), 'kurz', '#1f1613', '#c68654', 1)];
-    const die = [F(away, 'buzz', '#2a1a16', '#c68654', 4), F(away, 'dutt', '#c9682c', '#f3d2b3', 5, 'f'), F(away, 'iro', '#1c1a22', '#e0ac84', 6), F(Object.assign({}, away, { acc: Object.assign({}, none, RV.look.acc) }), RV.look.hair, RV.look.hairCol, RV.look.skin, RV.num || 10, RV.gender), F(wart(t2), 'kurz', '#6b3f22', '#e8b48c', 1)];
+    const star = (base, no) => F(Object.assign({}, base, { acc: Object.assign({}, none, RV.look.acc) }), RV.look.hair, RV.look.hairCol, RV.look.skin, no, RV.gender);
+    const die = [F(away, 'buzz', '#2a1a16', '#c68654', 4), F(away, 'dutt', '#c9682c', '#f3d2b3', 5, 'f'), F(away, 'iro', '#1c1a22', '#e0ac84', 6), GK ? F(away, 'locken', '#1f1613', '#8d5a35', 9) : star(away, RV.num), GK ? star(wart(t2), 1) : F(wart(t2), 'kurz', '#6b3f22', '#e8b48c', 1)];
     team = [wir, die].map((ks, t) => ks.map((k, i) => ({ k, t, i, gk: i === 4, vx: 0, vz: 0, aus: 0, ruhe: 0, stun: 0, dash: 0, rem: 0, trickR: 0, tk: null, akro: null, denk: Math.random() * 0.4, ox: 0, oz: 0, wahl: Math.random() }))); alle = [...team[0], ...team[1]];
-    G.farben = [me.jersey, gast]; const schild = (n, c) => { n.style.background = c; n.style.color = luminance(c) > 0.6 ? '#1b1a2e' : '#ffffff'; }; schild(U.home, me.jersey); schild(U.away, gast); U.away.textContent = RV.name.split(' ')[0];
+    G.farben = [me.jersey, gast]; G.kit = gast; const schild = (n, c) => { n.style.background = c; n.style.color = luminance(c) > 0.6 ? '#1b1a2e' : '#ffffff'; }; schild(U.home, me.jersey); schild(U.away, gast); U.away.textContent = RV.name.split(' ')[0];
     /* Weicher Schatten: der Torwart am eigenen Tor schaut in die andere Richtung, sein Schatten fällt beim Hechten sonst auf die falsche Seite */
     B.stepBlobs = function () { const Q = this.blob, m = this.bm; let c = 0; const put = (x, z, r) => { if (c < 12) Q.setMatrixAt(c++, m.makeScale(r, 1, r).setPosition(x, 0.016, z)); }; for (const k of this.figs) put(k.pos.x - Math.sin(k.roll) * Math.cos(k.yaw) * 0.8, k.pos.z, 1.05 / (1 + k.lift * 0.8)); const o = this.ball.position; put(o.x, o.z, 0.62 / (1 + o.y * 0.35)); Q.count = c; Q.instanceMatrix.needsUpdate = true; };
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (B && B.renderer.domElement === cv) schluss(); });
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (B && B.renderer.domElement === cv) kaputt(); });
   }
   /* Eigenes, kleineres Feld: die gemalten Linien der Bühne ausblenden, neue ziehen, zweites Tor dazu */
   function platz() {
@@ -153,12 +139,12 @@ const SPIEL = (() => {
   function groesse() { if (!B || !box) return; const r = box.getBoundingClientRect(); if (r.width > 1 && r.height > 1) B.resize(r.width, r.height); }
 
   /* ---------- Ball ---------- */
-  const neuerBall = (x, z) => ({ x, y: R, z, vx: 0, vy: 0, vz: 0, own: null, zu: null, last: null, sperr: null, sperrT: 0, schuss: null, hand: false, druck: 0, schutz: 0, t: 0 });
+  const neuerBall = (x, z) => ({ x, y: R, z, vx: 0, vy: 0, vz: 0, own: null, zu: null, last: null, sperr: null, sperrT: 0, schuss: null, hand: false, von: null, druck: 0, schutz: 0, t: 0 });
   /* Ein Stück freie Bewegung: fliegen, aufspringen, ausrollen */
   function flieg(o, h) {
     o.x += o.vx * h; o.z += o.vz * h;
     if (o.y > R + 0.001 || o.vy > 0) { o.vy -= FALL * h; o.y += o.vy * h; if (o.y <= R) { o.y = R; if (o.vy < -1.2) { o.vy *= -0.5; o.vx *= 0.86; o.vz *= 0.86; } else o.vy = 0; } }
-    else { const s = Math.hypot(o.vx, o.vz), n = Math.max(0, s - ROLL * h); if (s > 0) { o.vx *= n / s; o.vz *= n / s; } }
+    else { const s = Math.hypot(o.vx, o.vz), n = Math.max(0, s - rollen * h); if (s > 0) { o.vx *= n / s; o.vz *= n / s; } }
   }
   /* Weg des freien Balls in den nächsten drei Sekunden, alle 0,1 s ein Punkt */
   function vorschau() { if (bahn) return bahn; const o = { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz }; bahn = []; for (let i = 0; i < 30; i++) { bahn.push([o.x, o.z, o.y]); for (let j = 0; j < 3; j++) flieg(o, 1 / 30); } return bahn; }
@@ -172,14 +158,14 @@ const SPIEL = (() => {
       flieg(o, 1 / 60); if (!an && (o.z - gz) * vor(t) >= 0) an = { t: i / 60, x: o.x, y: o.y };
       if ((o.z - ziel) * vor(t) >= 0) {
         if (!an || Math.abs(o.x) > POST + 0.4 || o.y > GOAL_H + 0.35) return;
-        const q = t ? UNS : lv, kx = gk.k.pos.x, dx = an.x - kx, weit = Math.min(2.8, 0.75 + Math.max(0, an.t - q.re) * q.tw) - 0.3 * Math.max(0, an.y - 1.2);
+        const q = t ? UNS : lv, kx = gk.k.pos.x, dx = an.x - kx, frisch = G.half > 2 ? clamp(1 - (G.uhr - 40) / 80, 0.2, 1) : 1, weit = Math.min(2.8, 0.75 + Math.max(0, an.t - q.re) * q.tw) * frisch /* in der Verlängerung werden die Torhüter müde, so fällt sicher ein Tor */ - 0.3 * Math.max(0, an.y - 1.2);
         b.schuss = { t: 0, an: an.t, x: an.x, y: an.y, gk, kx, dx, haelt: Math.abs(dx) <= weit && !(gk.stun > 0), dur: Math.max(0.16, an.t - q.re), re: Math.min(q.re, an.t * 0.6) }; return;
       }
     }
   }
   function nehmen(p) {
-    const vorher = b.last; b.own = p; b.zu = null; b.schuss = null; b.flanke = null; b.druck = 0; b.schutz = 0.45; b.vx = b.vy = b.vz = 0; b.hand = p.gk; bahn = null; p.haelt = 0; p.aus = 0; p.sch = 0; p.denk = p.t ? lv.denk : 0.3;
-    if (p.t === 0) steuere(p); else if ((!vorher || vorher.t === 0) && (G.auto || !ich || ich.gk)) steuere(naechsterVerteidiger());
+    const vorher = b.last; if (p.t === 0 && vorher && vorher !== p && vorher.t === 0) G.stat[0].an++; b.own = p; b.von = null; b.zu = null; b.schuss = null; b.flanke = null; b.druck = 0; b.schutz = 0.45; b.vx = b.vy = b.vz = 0; b.hand = p.gk; bahn = null; p.haelt = 0; p.aus = 0; p.sch = 0; p.denk = p.t ? lv.denk : 0.3;
+    if (p.t === 0) steuere(p); else if ((!vorher || vorher.t === 0) && (auto() || !ich || ich.gk)) steuere(naechsterVerteidiger());
     if (!vorher || vorher.t !== p.t) { G.stat[p.t].balls++; if (p.t === 0 && vorher && !p.gk) buzz(15); }
     b.last = p;
   }
@@ -188,7 +174,7 @@ const SPIEL = (() => {
   /* Pass flach in den Lauf */
   function passe(p, m, fehler) {
     if (G.ruh && G.ruh.art === 'einwurf') { einwerfen(p, m); return; }
-    let zx = m.k.pos.x, zz = m.k.pos.z, v = 11; for (let i = 0; i < 3; i++) { const d = Math.hypot(zx - b.x, zz - b.z); v = clamp(8.5 + d * 0.55, 10, 19); const t = d / (v * 0.86); zx = clamp(m.k.pos.x + m.vx * t * 0.8, -W + 0.8, W - 0.8); zz = clamp(m.k.pos.z + m.vz * t * 0.8, 1, L - 1); }
+    let zx = m.k.pos.x, zz = m.k.pos.z, v = 11; for (let i = 0; i < 3; i++) { const d = Math.hypot(zx - b.x, zz - b.z); v = clamp(8.5 + d * 0.55, 10, 19) * (p.t ? 1 : werte.denken); const t = d / (v * 0.86); zx = clamp(m.k.pos.x + m.vx * t * 0.8, -W + 0.8, W - 0.8); zz = clamp(m.k.pos.z + m.vz * t * 0.8, 1, L - 1); }
     const a = Math.atan2(zx - b.x, zz - b.z) + (fehler || 0) * gauss(); if (b.hand) { b.x = p.k.pos.x + Math.sin(a) * 0.6; b.z = p.k.pos.z + Math.cos(a) * 0.6; b.y = 0.5; } else b.y = R;
     frei(p, 0.45); b.zu = m; b.vx = Math.sin(a) * v; b.vz = Math.cos(a) * v; b.vy = 0; p.k.yawT = a; kick(p); G.ruh = null; G.stat[p.t].paesse++; if (p.t === 0) steuere(m);
   }
@@ -203,7 +189,7 @@ const SPIEL = (() => {
   function flanke(p) {
     const t = p.t, gz = torZ(t), foes = feld(1 - t), m = strafraum(t).reduce((a, q) => { const w = Math.hypot(q.k.pos.x * 0.7, Math.abs(q.k.pos.z - gz) - 6.5) - Math.min(2.5, Math.min(...foes.map((f) => abst(f, q.k.pos)))) * 0.8; return !a || w < a.w ? { q, w } : a; }, null).q;
     const o = m.k.pos; let x = clamp(o.x * 0.5, -2.4, 2.4), z = gz - vor(t) * clamp(Math.abs(o.z - gz), 5, 8.5); const dx = x - o.x, dz = z - o.z, w = Math.hypot(dx, dz) || 1, T = clamp(Math.hypot(x - b.x, z - b.z) / 11, 0.95, 1.4), k = Math.min(1, (T - 0.2) * 5.2 / w); x = o.x + dx * k; z = o.z + dz * k; if (Math.abs(z - gz) < 4.6) z = gz - vor(t) * 4.6;
-    b.y = R; wirf(p, x, z, T, OBEN); p.k.shoot(); audio.kick(); b.zu = m; b.flanke = { x, z, T, t: 0, m, ki: t === 1 && Math.random() < lv.artist ? (Math.random() < 0.4 ? 'fall' : 'kopf') : null }; G.stat[t].paesse++; G.stat[t].flanken = (G.stat[t].flanken || 0) + 1; if (t === 0) { steuere(m); ruf(_t('Flanke!'), true, 0.7); }
+    b.y = R; wirf(p, x, z, T, OBEN); p.k.shoot(); audio.kick(); b.zu = m; b.flanke = { x, z, T, t: 0, m, ki: t === 1 && Math.random() < lv.artist ? (Math.random() < 0.4 ? 'fall' : 'kopf') : null }; G.stat[t].paesse++; G.stat[t].flanken = G.stat[t].flanken + 1; if (t === 0) { steuere(m); ruf(_t('Flanke!'), true, 0.7); }
   }
   /* Kopfball oder Fallrückzieher: Der Körper setzt kurz vor dem Ball an, getroffen wird genau am höchsten sinnvollen Punkt */
   function akro(p, art) { const f = b.flanke, rest = f.T - f.t; p.akro = { art, t: Math.max(0, AKRO - rest), x0: p.k.pos.x, z0: p.k.pos.z, x: f.x, z: f.z, los: false }; p.vx = p.vz = 0; f.akro = true; p.k.yaw = p.k.yawT = (art === 'fall') === (p.t === 1) ? Math.PI : 0; }
@@ -216,7 +202,7 @@ const SPIEL = (() => {
     const a = p.akro, o = p.k.pos, q = smooth(0, AKRO, a.t); a.t += h; o.x = lerp(a.x0, a.x, q); o.z = lerp(a.z0, a.z, q); p.vx = p.vz = 0; p.k.speed = 0;
     if (!a.los && a.t >= AKRO) { a.los = true; const f = naechster(feld(1 - p.t).filter((g) => !(g.stun > 0) && !g.gk), o); if (b.own || b.zu !== p) return;
       if (f && abst(f, o) < 1.15 && Math.random() < (p.t ? 0.25 : lv.luft)) { frei(f, 0.3); b.vx = gauss() * 4; b.vz = -vor(p.t) * rand(5, 9); b.vy = rand(1, 3); audio.thud(); if (p.t === 0) ruf(_t('Geklärt!'), true, 0.8); return; }
-      const gk = team[1 - p.t][4], [sx] = p === ich ? stick() : [0], D = Math.hypot(b.x, b.z - torZ(p.t)), fall = a.art === 'fall', str = 0.3 + D * (fall ? 0.05 : 0.04), x = Math.abs(sx) > 0.3 ? Math.sign(sx) * 2.3 : gk.k.pos.x > 0 ? -2.1 : 2.1; schiesse(p, x + gauss() * str, clamp((fall ? 1.2 : 0.6) + gauss() * str * 0.6, 0.15, 3), fall ? 20 : 17); p.k.kick = -1; G.stat[p.t].akro = (G.stat[p.t].akro || 0) + 1; if (fall) audio.crowdSwell(1, 2); if (p.t === 0) { ruf(fall ? _t('Fallrückzieher!') : _t('Kopfball!'), true, 1); buzz(30); } }
+      const gk = team[1 - p.t][4], [sx] = p === ich ? stick() : [0], D = Math.hypot(b.x, b.z - torZ(p.t)), fall = a.art === 'fall', str = (0.3 + D * (fall ? 0.05 : 0.04)) / (p.t ? 1 : werte.timing), x = Math.abs(sx) > 0.3 ? Math.sign(sx) * 2.3 : gk.k.pos.x > 0 ? -2.1 : 2.1; schiesse(p, x + gauss() * str, clamp((fall ? 1.2 : 0.6) + gauss() * str * 0.6, 0.15, 3), fall ? 20 : 17); p.k.kick = -1; G.stat[p.t].akro = G.stat[p.t].akro + 1; if (fall) audio.crowdSwell(1, 2); if (p.t === 0) { ruf(fall ? _t('Fallrückzieher!') : _t('Kopfball!'), true, 1); buzz(30); } }
     if (a.t > (a.art === 'fall' ? 1.55 : 0.75)) p.akro = null;
   }
   /* Körperhaltungen, die es in der Szenen-Fassung nicht gibt. Läuft nach animate() */
@@ -251,17 +237,17 @@ const SPIEL = (() => {
   function trickWahl(h) { const r = G.tr; if (!r) return; if (b.own !== ich || !ich || ich.gk) { G.tr = null; return; } r.t += h; const [x, y, l] = stick(); if (l > 0.5) { const v = Math.sin(r.a) * x + Math.cos(r.a) * y, q = -Math.cos(r.a) * x + Math.sin(r.a) * y; if (v / l < 0.7) { trick(v / l < -0.6 ? 'zurueck' : 'seite', q > 0 ? 1 : -1, r.a); return; } } if (r.t > 0.7) trickLos(); }
   function trickLos() { const r = G.tr; if (!r) return; G.tr = null; if (!ich || b.own !== ich || ich.gk || G.ruh || G.paused) return; const f = feld(1).filter((g) => abst(g, ich.k.pos) < 2.3 && voraus(ich, g)); if (f.length) trick('tunnel', 1, r.a); else { const n = naechster(feld(1), ich.k.pos), q = -Math.cos(r.a) * (n.k.pos.x - ich.k.pos.x) + Math.sin(r.a) * (n.k.pos.z - ich.k.pos.z); trick('seite', q > 0 ? -1 : 1, r.a); } }
   function trick(kind, sg, a) {
-    const p = ich, T = TRICK[kind]; G.tr = null; G.halt = -1; p.tk = { kind, sg, a, t: 0, dur: T.dur, foe: kind === 'tunnel' ? naechster(feld(1).filter((f) => voraus(p, f)), p.k.pos) : null }; p.k.finte = { kind, sg, t: 0, dur: T.dur }; p.trickR = 2; b.schutz = Math.max(b.schutz, T.dur + 0.15); audio.tone(300, 420, 0.07, 0.05); buzz(10); G.stat[0].tricks = (G.stat[0].tricks || 0) + 1;
+    const p = ich, T = TRICK[kind]; G.tr = null; G.halt = -1; p.tk = { kind, sg, a, t: 0, dur: T.dur, foe: kind === 'tunnel' ? naechster(feld(1).filter((f) => voraus(p, f)), p.k.pos) : null }; p.k.finte = { kind, sg, t: 0, dur: T.dur }; p.trickR = 2; b.schutz = Math.max(b.schutz, T.dur + 0.15); audio.tone(300, 420, 0.07, 0.05); buzz(10); G.stat[0].tricks++;
   }
   function trickTick(p, h) {
     const K = p.tk, u = K.t / K.dur; K.t += h; if (!K.wirkt && u > 0.3) { K.wirkt = true; let n = 0;
       for (const f of feld(1)) { const d = abst(f, p.k.pos); if (d > 2.7 || (K.kind === 'tunnel' && f !== K.foe) || f.stun > 0) continue; if (Math.random() < (f.aus > 0 || f.dash > 0 ? 1 : lv.trick * (K.kind === 'tunnel' ? 0.85 : 1))) { f.stun = 0.95; f.aus = f.dash = 0; f.vx *= 0.2; f.vz *= 0.2; n++; if (K.kind === 'tunnel') f.k.breit = 1; else { f.stoss = 0.5; f.stossS = K.sg; } } else if (K.kind === 'tunnel') { b.schutz = 0; p.tk = null; p.k.finte = null; p.stun = 0.35; nehmen(f); b.sperr = p; b.sperrT = 0.5; return; } }
-      if (n) { ruf(_t(TRICK[K.kind].n) + '!', true, 0.8); B.mood.react('heim', 1.2); audio.crowdSwell(0.5, 1); } }
+      if (n) { G.stat[0].stehen++; ruf(_t(TRICK[K.kind].n) + '!', true, 0.8); B.mood.react('heim', 1.2); audio.crowdSwell(0.5, 1); } }
     let a = K.a, v = 5.5; if (K.kind === 'seite') { if (u < 0.45) v = 2.4; else { a = K.a - K.sg * 1.1; v = 7; } } else if (K.kind === 'zurueck') { if (u < 0.35) v = 0.6; else { a = K.a + Math.PI; v = 5.6; } } else v = 6.6;
     const f = 1 - Math.exp(-h * 14); p.vx += (Math.sin(a) * v - p.vx) * f; p.vz += (Math.cos(a) * v - p.vz) * f; ruecke(p, h); if (K.t >= K.dur) p.tk = null;
   }
   function schiesse(p, tx, ty, v) {
-    const z = torZ(p.t), dx = tx - b.x, dz = z - b.z, d = Math.hypot(dx, dz) || 1, t = d / v; frei(p, 0.5); b.y = Math.max(b.y, R); b.vx = dx / t; b.vz = dz / t; b.vy = (ty - b.y + 0.5 * FALL * t * t) / t; p.k.yawT = Math.atan2(dx, dz); kick(p); G.ruh = null; G.stat[p.t].schuesse++; aufsTor(); if (b.schuss) G.stat[p.t].tor++;
+    const z = torZ(p.t), dx = tx - b.x, dz = z - b.z, d = Math.hypot(dx, dz) || 1, t = d / v; frei(p, 0.5); b.von = p; b.y = Math.max(b.y, R); b.vx = dx / t; b.vz = dz / t; b.vy = (ty - b.y + 0.5 * FALL * t * t) / t; p.k.yawT = Math.atan2(dx, dz); kick(p); G.ruh = null; G.stat[p.t].schuesse++; aufsTor(); if (b.schuss) G.stat[p.t].tor++;
   }
   /* Wer steht frei? Mit Richtung (Steuerknopf) zählt vor allem die Richtung */
   function passWahl(p, dir) {
@@ -367,7 +353,7 @@ const SPIEL = (() => {
   }
   function traeger(p, h) { /* Gegner am Ball: schießen, abspielen oder dribbeln */
     const o = p.k.pos, t = p.t, z0 = torZ(t), D = Math.hypot(o.x, z0 - o.z), foes = team[1 - t], nah = Math.min(...foes.slice(0, 4).map((f) => (f.stun > 0 ? 9 : abst(f, o))));
-    if (p.sch > 0) { p.sch -= h; geh(p, o.x, o.z + vor(t), 1.4, h); if (p.sch <= 0) { p.sch = 0; const gk = foes[4], ecke = Math.random() < 0.75 ? (gk.k.pos.x > 0 ? -1 : 1) : (gk.k.pos.x > 0 ? 1 : -1), str = lv.streu * (0.22 + D * 0.035); schiesse(p, ecke * 2.35 + gauss() * str, clamp(0.4 + Math.random() * 1.3 + gauss() * str * 0.4, 0.2, 3), rand(17, 21)); } return; }
+    if (p.sch > 0) { p.sch -= h; geh(p, o.x, o.z + vor(t), 1.4, h); if (p.sch <= 0) { p.sch = 0; const gk = foes[4], ecke = Math.random() < 0.75 ? (gk.k.pos.x > 0 ? -1 : 1) : (gk.k.pos.x > 0 ? 1 : -1), str = lv.streu * (0.22 + D * 0.035); schiesse(p, ecke * 2.35 + gauss() * str, clamp(0.4 + Math.random() * 1.3 + gauss() * str * 0.4, 0.2, 3), rand(17, 21) * lv.wucht); } return; }
     p.denk -= h;
     if (p.denk <= 0) {
       p.denk = lv.denk * rand(0.7, 1.3); const w = passWahl(p);
@@ -415,7 +401,7 @@ const SPIEL = (() => {
     const [sx, sy, sl] = stick(), ball = b.own === p; G.idle = sl > 0.2 ? 0 : (G.idle || 0) + h;
     if (b.zu === p && !ball) { const w = abfang(p, 6.2); geh(p, w.x, w.z, 6.2, h, b); return; } /* Pass kommt: dem Ball entgegen */
     if (!ball && G.idle > 0.9 && b.own && b.own.t === 1 && !b.own.gk && !G.ruh) { const c = b.own, dx = -c.k.pos.x, dz = L - c.k.pos.z, d = Math.hypot(dx, dz) || 1; p.k.stance = 1; geh(p, c.k.pos.x + dx / d * 1.3, c.k.pos.z + dz / d * 1.3, UNS.lauf, h, b); return; } /* Daumen weg: er stellt den Gegner von allein */
-    const will = pad.run && sl > 0.4 && G.luft > 0.02 && !G.leer, v = will ? (ball ? 6.1 : 7.1) : ball ? 4.8 : 5.5; if (will) { G.luft = Math.max(0, G.luft - h * 0.24); if (G.luft <= 0.02) G.leer = true; } 
+    const will = pad.run && sl > 0.4 && G.luft > 0.02 && !G.leer, v = (will ? (ball ? 6.1 : 7.1) : ball ? 4.8 : 5.5) * werte.reaktion; if (will) { G.luft = Math.max(0, G.luft - h * 0.24 / werte.konzentration); if (G.luft <= 0.02) G.leer = true; } 
     const f = 1 - Math.exp(-h * (will ? 6 : 10)); p.vx += (sx * v - p.vx) * f; p.vz += (sy * v - p.vz) * f; if (!ball && !angriff()) p.k.stance = 1; ruecke(p, h, ball ? null : b); p.sprint = will;
   }
   function tasteA() {
@@ -426,7 +412,7 @@ const SPIEL = (() => {
   function losA() { if (!(G.halt >= 0)) return; const c = clamp(G.halt / 0.7, 0, 1); G.halt = -1; if (G.paused || G.phase !== 'spiel') return; if (b.own === ich && b.own && !G.ruh) schuss(c); else if (b.zu && b.zu === ich) G.wunsch = { c, t: 1.2 }; }
   function schuss(c) {
     const p = ich, [sx] = stick(), gk = team[1][4], D = Math.hypot(b.x, b.z), eng = Math.min(...feld(1).map((f) => abst(f, b))) < 1.3, str = (0.24 + D * 0.05 + (eng ? 0.3 : 0)) * (c > 0.94 ? 1.7 : 1);
-    const x = Math.abs(sx) > 0.25 ? clamp(sx * 1.25, -1, 1) * 2.6 : gk.k.pos.x > b.x * 0.12 ? -2.5 : 2.5; schiesse(p, x + gauss() * str, Math.max(0.2, 0.35 + c * 1.65 + gauss() * str * 0.45), 17 + c * 5.5); buzz(20);
+    const x = Math.abs(sx) > 0.25 ? clamp(sx * 1.25, -1, 1) * 2.6 : gk.k.pos.x > b.x * 0.12 ? -2.5 : 2.5; schiesse(p, x + gauss() * str, Math.max(0.2, 0.35 + c * 1.65 + gauss() * str * 0.45), (17 + c * 5.5) * werte.augehand); buzz(20);
   }
   function tasteB() {
     if (G.paused || G.phase !== 'spiel') return; const [sx, sy, sl] = stick();
@@ -436,14 +422,14 @@ const SPIEL = (() => {
     const n = naechster(feld(0).filter((p) => p !== ich && !(p.stun > 0) && !p.akro), b); if (n) { steuere(n); G.fest = 1.6; }
   }
   function wechselAuto(h) {
-    G.fest = Math.max(0, (G.fest || 0) - h); if (angriff() || G.ruh) return; const n = naechsterVerteidiger(); if (!ich || ich.gk) { steuere(n); return; } if (!G.auto || G.fest > 0 || ich.akro) return; if (!n || n === ich || ich.dash > 0 || ich.stun > 0) return;
+    G.fest = Math.max(0, (G.fest || 0) - h); if (angriff() || G.ruh) return; const n = naechsterVerteidiger(); if (!ich || ich.gk) { steuere(n); return; } if (!auto() || G.fest > 0 || ich.akro) return; if (!n || n === ich || ich.dash > 0 || ich.stun > 0) return;
     const d = abst(ich, b), e = abst(n, b); if (d > e + (G.idle > 0.5 ? 1.2 : 2.6)) { steuere(n); G.fest = 0.6; }
   }
 
   /* ---------- Ruhende Bälle ---------- */
   function ruhe(art, t, x, z) {
-    frei(null, 0); b.x = x; b.z = z; b.y = R; b.vx = b.vy = b.vz = 0; for (const p of alle) { p.aus = 0; p.sch = 0; } G.wunsch = null; G.halt = -1;
-    for (const q of alle) { q.tk = null; q.k.finte = null; } G.tr = null; const p = art === 'anstoss' ? team[t][3] : art === 'abstoss' ? team[t][4] : naechster(feld(t).filter((q) => art !== 'ecke' || q.i !== 3), b); G.ruh = { art, t: 0, p, x, z, da: false }; b.last = p; b.zu = null; if (t === 0) steuere(p); else if (G.auto || !ich || ich.gk) steuere(naechsterVerteidiger());
+    frei(null, 0); b.von = null; b.x = x; b.z = z; b.y = R; b.vx = b.vy = b.vz = 0; for (const p of alle) { p.aus = 0; p.sch = 0; } G.wunsch = null; G.halt = -1;
+    for (const q of alle) { q.tk = null; q.k.finte = null; } G.tr = null; const p = art === 'anstoss' ? team[t][3] : art === 'abstoss' ? team[t][4] : naechster(feld(t).filter((q) => art !== 'ecke' || q.i !== 3), b); G.ruh = { art, t: 0, p, x, z, da: false }; b.last = p; b.zu = null; if (t === 0) steuere(p); else if (auto() || !ich || ich.gk) steuere(naechsterVerteidiger());
   }
   function ausfuehren(p, h) {
     const r = G.ruh, mx = r.art === 'anstoss' || r.art === 'abstoss' ? 0 : Math.sign(r.x) * (r.art === 'einwurf' ? 0.35 : 0.55), mz = r.art === 'anstoss' || r.art === 'abstoss' ? -vor(p.t) * 0.55 : r.art === 'ecke' ? (r.z < 1 ? -0.3 : 0.3) : 0; r.t += h;
@@ -465,46 +451,70 @@ const SPIEL = (() => {
     return false;
   }
   function tor(t) {
-    G.stand[t]++; const p = b.last && b.last.t === t ? b.last : null; G.phase = 'tor'; G.t = 0; U.hud.classList.add('tor'); G.held = p || naechster(feld(t), b); G.torT = t; b.schuss = null; b.zu = null; G.ruh = null; G.halt = -1; G.wunsch = null; U.score.textContent = G.stand.join(':'); B.score(G.stand.join(':'));
-    G.log.push({ t, min: minute(), eigen: !p }); audio.crowdSwell(1, 3);
+    G.stand[t]++; const p = b.last && b.last.t === t ? b.last : b.von && b.von.t === t ? b.von : null; /* abgefälscht zählt für den Schützen */ G.phase = 'tor'; G.t = 0; U.hud.classList.add('tor'); G.held = p || naechster(feld(t), b); G.torT = t; b.schuss = null; b.zu = null; G.ruh = null; G.halt = -1; G.wunsch = null; U.score.textContent = G.stand.join(':'); B.score(G.stand.join(':'));
+    G.log.push({ t, min: minute(), eigen: !p }); audio.crowdSwell(1, 3); audio.mood(clamp(G.stand[0] - G.stand[1], -1, 1));
     if (t === 0) { audio.goal(); ruf(_t('TOR!'), false, 2.2); blitz('go'); B.burst(); B.mood.react('heim', 4); buzz([30, 40, 80]); } else { audio.conceded(); ruf(p ? _t('Gegentor') : _t('Eigentor'), true, 1.8); blitz('bad'); B.mood.react('gast', 3.5); buzz(140); }
     b.flanke = null; for (const q of alle) { q.aus = q.dash = q.stun = q.sch = 0; }
   }
 
   /* ---------- Ablauf ---------- */
-  const minute = () => Math.min(G.half * 45, Math.floor((G.half - 1) * 45 + G.uhr / HALB * 45) + 1);
+  const minute = () => (G.half > 2 ? Math.min(120, 91 + Math.floor(G.uhr / 3)) : Math.min(G.half * 45, Math.floor((G.half - 1) * 45 + G.uhr / HALB * 45) + 1));
   function aufstellen(t) { /* Anstoß für Mannschaft t */
     const M = L / 2, P = [[0, 10], [-6, 7], [6, 7], [0, 5]]; for (const s of [0, 1]) for (const p of team[s]) { const z = (d) => M + (s ? -d : d), [x, d] = p.gk ? [0, M - 0.8] : P[p.i]; p.k.place(x, z(d), s ? 0 : Math.PI); Object.assign(p, { vx: 0, vz: 0, aus: 0, ruhe: 0, stun: 0, dash: 0, sch: 0, s: null, weg: null, rem: 0, trickR: 0, tk: null, akro: null, pose: 0 }); }
     b = neuerBall(0, M); team[t][3].k.pos.z = M - vor(t) * 0.55; G.phase = 'spiel'; U.hud.classList.remove('tor'); ruhe('anstoss', t, 0, M); ich = null; steuere(team[0][3]); G.luft = 1; G.leer = false; G.snap = true; bahn = null;
   }
-  function anpfiff() { U.sheet.hidden = true; U.hud.hidden = false; losLassen(); G.half = 1; G.uhr = 0; G.stand = [0, 0]; G.log = []; G.stat = [0, 1].map(() => ({ balls: 0, paesse: 0, schuesse: 0, tor: 0, paraden: 0, gewonnen: 0, besitz: 0 })); U.score.textContent = '0:0'; B.score('0:0'); aufstellen(0); audio.whistle(); ruf(_t('Anpfiff!'), true, 1.1); }
+  function anpfiff() { U.sheet.hidden = true; U.hud.hidden = false; losLassen(); G.half = 1; G.uhr = 0; G.lief = true; G.stand = [0, 0]; G.log = []; G.stat = [0, 1].map(() => ({ balls: 0, paesse: 0, an: 0, schuesse: 0, tor: 0, paraden: 0, gewonnen: 0, besitz: 0, tricks: 0, stehen: 0, flanken: 0, akro: 0 })); G.liste = []; G.vor = merke(); U.score.textContent = '0:0'; B.score('0:0'); aufstellen(0); ton(); audio.whistle(); ruf(_t('Anpfiff!'), true, 1.1); }
   const statistik = () => { const [x, y] = G.stat, s = x.besitz + y.besitz || 1; return _t('Schüsse {a}:{b}, Ballbesitz {c} %, Bälle erobert {d}', { a: x.schuesse, b: y.schuesse, c: Math.round(x.besitz / s * 100), d: x.gewonnen }); };
   function halbzeitEnde() {
     losLassen(); U.hud.hidden = true; U.tag.hidden = true; audio.whistle('end'); const [h, a] = G.stand; for (const p of alle) { p.k.roll = p.k.lift = 0; p.k.act = 'lauf'; p.k.speed = 0; p.s = p.akro = p.tk = null; p.k.finte = null; } b.schuss = b.flanke = null; B.clearSpots();
     b.own = null; Object.assign(b, { x: 0, y: R, z: L / 2, vx: 0, vy: 0, vz: 0 }); for (const p of alle) { const a = (p.i - 1.5) * 1.3; if (p.gk) p.k.place(p.t ? 3 : -3, L / 2 - 5, 0); else p.k.place(p.t ? 1.4 + p.i * 1.1 : -1.4 - p.i * 1.1, L / 2 - 1 - Math.abs(a) * 0.6, 0); p.vx = p.vz = 0; } G.snap = true;
-    if (G.half === 1) { G.phase = 'halb'; zettel({ day: _t('Halbzeit'), h: h + ':' + a, line: h > a ? _t('Stark! Bleib dran.') : h < a ? _t('Kopf hoch, da ist noch alles drin.') : _t('Alles offen. Das nächste Tor zählt.'), stat: statistik(), go: _t('2. Halbzeit'), los: () => { U.sheet.hidden = true; U.hud.hidden = false; G.half = 2; G.uhr = 0; aufstellen(1); audio.whistle(); ruf(_t('2. Halbzeit'), true, 1.1); } }); return; }
-    G.phase = 'ende'; for (const p of alle) p.k.act = (h > a) === (p.t === 0) && h !== a ? 'jubel' : 'lauf'; if (h > a) { audio.cheer(0.32); B.burst(); B.mood.react('heim', 6); }
-    zettel({ day: h > a ? _t('Sieg!') : h < a ? _t('Verloren') : _t('Unentschieden'), h: h + ':' + a, line: G.log.filter((x) => x.t === 0).length ? _t('Eure Tore: {m}', { m: G.log.filter((x) => x.t === 0).map((x) => x.min + '.').join(', ') }) : '', stat: statistik(), go: _t('Nochmal spielen'), los: anpfiff, zurueck: _t('Zurück'), weg: schluss });
+    if (G.half < 3) bewerte();
+    if (G.half === 1) { halt({ day: _t('Halbzeit'), line: h > a ? _t('Stark! Bleib dran.') : h < a ? _t('Kopf hoch, da ist noch alles drin.') : _t('Alles offen. Das nächste Tor zählt.'), go: _t('2. Halbzeit') }, 1); return; }
+    if (h === a && opts.siegerMuss) { halt({ day: _t('Verlängerung'), line: _t('Das nächste Tor entscheidet!'), go: _t('Weiterspielen') }, 0); return; }
+    G.phase = 'ende'; for (const p of alle) p.k.act = h > a && p.t === 0 || h < a && p.t === 1 ? 'jubel' : 'lauf'; if (h > a) { audio.cheer(0.32); B.burst(); B.mood.react('heim', 6); }
+    const m = G.log.filter((x) => x.t === 0).map((x) => x.min + '.').join(', '); zettel({ day: h > a ? _t('Sieg!') : h < a ? _t('Verloren') : _t('Unentschieden'), h: h + ':' + a, line: m ? _t('Eure Tore: {m}', { m }) : '', stat: statistik(), go: _t('Weiter'), los: () => fertig(false) });
   }
+  /* Unterbrechung zwischen zwei Abschnitten, danach Anstoß für Mannschaft t */
+  function halt(o, t) {
+    G.phase = 'halb'; zettel(Object.assign(o, { h: G.stand.join(':'), stat: statistik(), zurueck: _t('Spiel beenden'), weg: () => fertig(true), los: () => { U.sheet.hidden = true; U.hud.hidden = false; G.half++; G.uhr = 0; G.vor = merke(); aufstellen(t); ton(); audio.whistle(); ruf(o.go === _t('2. Halbzeit') ? o.go : o.day, true, 1.1); } }));
+  }
+  /* Je Halbzeit wie im Szenen-Match eine kleine Wertung für das Kopf-Profil: Pässe, Abschluss, Abwehr, Tricks */
+  const merke = () => Object.assign({ gegen: G.stand[1] }, G.stat[0]);
+  function bewerte() {
+    const s = G.stat[0], d = (k) => s[k] - G.vor[k], L = G.liste;
+    if (d('paesse') > 1) L.push({ gi: SCENE_GAME.A, ok: d('an') >= d('paesse') * 0.6 });
+    L.push({ gi: SCENE_GAME.F, ok: d('tor') > 0 && d('tor') >= d('schuesse') * 0.4 }, { gi: SCENE_GAME.T, ok: G.stand[1] - G.vor.gegen < 2 });
+    if (d('tricks')) L.push({ gi: SCENE_GAME.X, ok: d('stehen') > 0 });
+  }
+  /* Ergebnis im selben Aufbau wie match.js. Gute Aktionen und Tore sind für Münzen und Wochenziele gedeckelt, sonst lohnte sich nur noch dieses Spiel */
+  function fertig(quit) {
+    if (quit && G.lief && G.phase !== 'halb' && G.half < 3 && G.uhr > 20) bewerte();
+    const [h, a] = G.stand || [0, 0], s = G.lief ? G.stat[0] : null, gut = s ? s.an + s.tor + s.gewonnen : 0, alles = s ? s.paesse + s.schuesse + s.gewonnen : 0, k = Math.min(1, 16 / (gut || 1));
+    const r = { home: h, away: a, won: !quit && h > a, so: '', late: G.half > 2, quit: !!quit, lief: !!G.lief, frei: true, lang: false, hits: Math.round(gut * k), tries: Math.round(alles * k), saves: 0, goals: Math.min(h, 6), tricks: s ? s.stehen : 0, log: G.liste, kinds: [], rival: gegner(), kit: G.kit };
+    const o = opts; schluss(); o.onDone(r);
+  }
+  function kaputt() { const o = opts; schluss(); o.onFail(); }
   function pause() {
-    if (!box || G.paused || G.phase === 'aus' || !U.sheet.hidden) return; G.paused = true; losLassen(); audio.crowdStop();
-    zettel({ day: minute() + '. ' + _t('Minute'), h: _t('Pause'), ex: HILFE(), wechsel: true, go: _t('Weiterspielen'), los: weiter, zurueck: _t('Spiel beenden'), weg: schluss });
+    if (!box || G.paused || G.phase === 'aus') return; audio.crowdStop(); if (!U.sheet.hidden) return; G.paused = true; losLassen();
+    zettel({ day: minute() + '. ' + _t('Minute'), h: _t('Pause'), ex: HILFE(), wechsel: true, klang: true, go: _t('Weiterspielen'), los: weiter, zurueck: _t('Spiel beenden'), weg: () => fertig(true) });
   }
-  function weiter() { if (!G.paused) return; G.paused = false; U.sheet.hidden = true; last = 0; ton(); }
-  const ton = () => audio.crowdStart(STAGES[opts.st].crowd, STAGES[opts.st].scene, false);
+  function weiter() { if (!G.paused) return; G.paused = false; U.sheet.hidden = true; audio.unlock(); ton(); }
+  /* Zurück-Taste und Escape */
+  function back() { if (G.paused) weiter(); else if (G.phase === 'info') fertig(true); else if (G.phase === 'ende') fertig(false); else if (G.phase !== 'halb') pause(); }
+  const ton = () => { audio.crowdStart(Math.max(0.3, STAGES[opts.st].crowd), opts.st, !!opts.rain || STAGES[opts.st].fx === 'rain'); audio.mood(clamp(G.stand ? G.stand[0] - G.stand[1] : 0, -1, 1)); };
   const HILFE = () => [_t('<b>Am Ball:</b> Pass, Schuss (halten für fest) und Sprint. Der Knopf links gibt die Richtung vor.'), _t('<b>Trick</b> halten und Knopf zur Seite: Übersteiger. Zurück: Sohlenzieher. Kurz antippen: Tunnel.'), _t('<b>Außen</b> wird Pass zur Flanke. Dann <b>Schuss</b>: Fallrückzieher. Mit Knopf nach oben: Kopfball.'), _t('<b>Ohne Ball:</b> Lauf den Gegner an und remple ihn weg, oder nimm die Grätsche.')];
 
   /* ---------- Ein Bild ---------- */
   function tick(h) {
     bahn = null; G.zeit += h; const spielt = G.phase === 'spiel';
-    if (!spielt) { G.t += h; if (!b.own) { flieg(b, h); imNetz(h); } if (G.phase === 'tor') { feiern(h); if (G.t > 3.4) { if (G.uhr >= HALB) halbzeitEnde(); else aufstellen(1 - G.torT); } } return; }
+    if (!spielt) { G.t += h; if (!b.own) { flieg(b, h); imNetz(h); } if (G.phase === 'tor') { feiern(h); if (G.t > 3.4) { if (G.half > 2 || G.uhr >= HALB) halbzeitEnde(); else aufstellen(1 - G.torT); } } return; }
     if (!G.ruh) { G.uhr += h; const w = wer(); G.stat[w].besitz += h; }
     if (G.halt >= 0) { G.halt += h; if (!angriff()) G.halt = -1; else if (G.halt > 0.95) losA(); }
     if (G.wunsch) { G.wunsch.t -= h; if (G.wunsch.t <= 0 || !angriff()) G.wunsch = null; else if (b.own === ich && !G.ruh) { const w = G.wunsch; G.wunsch = null; if (w.pass) tasteB(); else schuss(w.c); } }
     if (!pad.run || G.leer) { G.luft = Math.min(1, G.luft + h * 0.17); if (G.luft > 0.25 && !pad.run) G.leer = false; }
     b.sperrT -= h; b.schutz -= h; b.t += h; wechselAuto(h); trickWahl(h); flankeTick(h); ki(h); if (G.phase !== 'spiel') return; abstand(); ballSchritt(h); if (draussen()) return;
     /* Abpfiff erst, wenn kein Schuss und keine dicke Chance läuft */
-    const nah = Math.min(b.z, L - b.z) < 13 && !b.hand; if (G.uhr >= HALB && !b.schuss && (!nah || G.uhr > HALB + 5 || G.ruh)) halbzeitEnde();
+    const nah = Math.min(b.z, L - b.z) < 13 && !b.hand; if (G.half < 3 && G.uhr >= HALB && !b.schuss && (!nah || G.uhr > HALB + 5 || G.ruh)) halbzeitEnde();
   }
   function ballSchritt(h) {
     const c = b.own;
@@ -573,22 +583,23 @@ const SPIEL = (() => {
     g.fillStyle = '#fff'; g.fillRect(48, 4, 28, 5); g.fillRect(48, 199, 28, 5);
     for (const p of alle) { g.beginPath(); g.arc(X(p.k.pos.x), Z(p.k.pos.z), p === ich ? 8 : 6, 0, 7); g.fillStyle = G.farben[p.t]; g.fill(); g.lineWidth = p === ich ? 4 : 1.5; g.strokeStyle = p === ich ? '#ffd23f' : p.t ? '#14162e' : '#ffffff'; g.stroke(); } g.beginPath(); g.arc(X(b.x), Z(b.z), 4.5, 0, 7); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#14162e'; g.lineWidth = 2; g.stroke();
   }
-  function lauf(now) {
-    if (!box) return; raf = requestAnimationFrame(lauf); const ms = last ? now - last : 16; last = now; if (!B) return;
-    try { if (!G.paused) step(clamp(ms / 1000, 0.001, 0.05)); if (B) { B.render(); if (ms > 0 && ms < 250) B.watch(ms); } } catch (e) { if (window.console) console.error(e); }
-  }
-  const weg = () => { if (document.hidden || !document.hasFocus()) pause(); }, blur = () => pause();
+  /* Ein Bild aus der Hauptschleife der App */
+  function frame(dt, ms) { if (!B) return; if (!G.paused) step(clamp(dt, 0.001, 0.05)); if (B) { B.render(); if (ms > 0 && ms < 250) B.watch(ms); } }
+  /* o: st Kulisse, stufe 0 bis 2 (auch dazwischen), rv Rivale (sonst der der Kulisse), day und line für die Karte, rain, derby,
+     siegerMuss: bei Gleichstand entscheidet das nächste Tor. onDone(r) am Ende oder bei Abbruch, onFail ohne 3D */
   function open(o) {
-    if (box) schluss(true); opts = Object.assign({ st: 2, stufe: 1 }, o); lv = STUFEN[clamp(opts.stufe, 0, 2)]; Object.assign(G, { phase: 'info', paused: false, zeit: 0, t: 0, halt: -1, wunsch: null, ruh: null, snap: true, cam: null, stat: null, luft: 1, leer: false, half: 1, uhr: 0, netz: false, tr: null, lupe: 1, fest: 0 }); oberflaeche();
-    try { aufbau(); } catch (e) { console.error(e); schluss(); return false; }
-    b = neuerBall(0, L / 2); aufstellen(0); G.phase = 'info'; G.ruh = null; groesse(); B.warm(); ich = null;
-    for (const [w, n, f, c] of HORCHER) w.addEventListener(n, f, c); ton();
-    zettel({ day: _t('Probe'), h: _t('Freies Spiel'), line: _t('Vier gegen vier plus Torwart. Zwei Halbzeiten, je anderthalb Minuten.'), ex: HILFE(), wechsel: true, go: _t('Anpfiff'), los: anpfiff, zurueck: _t('Zurück'), weg: schluss }); last = 0; if (!opts.still) raf = requestAnimationFrame(lauf); return true;
+    if (box) schluss(); opts = Object.assign({ st: 0, stufe: 0 }, o); lv = staerke(opts.stufe, gegner()); werte = Object.fromEntries(SKILL_IDS.map((k) => [k, 1 + perkPct(S.skills, k) / 100])); rollen = opts.rain ? 2.5 : ROLL;
+    Object.assign(G, { phase: 'info', paused: false, lief: false, zeit: 0, t: 0, halt: -1, wunsch: null, ruh: null, snap: true, cam: null, stat: null, stand: null, liste: [], luft: 1, leer: false, half: 1, uhr: 0, netz: false, tr: null, lupe: 1, fest: 0 });
+    try { oberflaeche(); aufbau(); b = neuerBall(0, L / 2); aufstellen(0); G.phase = 'info'; G.ruh = null; groesse(); B.warm(); } catch (e) { console.error(e); kaputt(); return false; }
+    ich = null; for (const [w, n, f, c] of HORCHER) w.addEventListener(n, f, c); ton();
+    const R = gegner(), best = SKILL_IDS.filter((k) => werte[k] > 1 && k !== 'gedaechtnis').sort((x, y) => perkPct(S.skills, y) - perkPct(S.skills, x)).slice(0, 2);
+    const infos = [opts.derby ? _t('Derby! Gewinnst du, gibt es doppelte Münzen.') : '', opts.rain ? _t('Regenspiel! Auf nassem Boden rollt jeder Pass schneller.') : '', opts.siegerMuss ? _t('Bei Gleichstand entscheidet das nächste Tor.') : '', best.length ? _t('Deine Stärken: {l}', { l: best.map((k) => perkTxt(k, perkPct(S.skills, k))).join(' · ') }) : ''].filter(Boolean);
+    zettel({ day: opts.day, h: R.name, line: quote(opts.line || R.lines[0]), perk: infos.join(' '), ex: S.settings.info ? HILFE() : null, wechsel: true, go: _t('Anpfiff'), los: anpfiff, zurueck: _t('Zurück'), weg: () => fertig(true) }); return true;
   }
-  const HORCHER = [[window, 'resize', groesse], [window, 'blur', blur], [document, 'visibilitychange', weg], [window, 'keydown', taste, true], [window, 'keyup', taste, true]];
-  function schluss(leise) {
-    cancelAnimationFrame(raf); for (const [w, n, f, c] of HORCHER) w.removeEventListener(n, f, c); audio.crowdStop(); losLassen(); G.phase = 'aus'; G.paused = false; if (B) { const x = B; B = null; x.dispose(); } if (box) { box.remove(); box = null; U = null; } alle = []; team = [[], []]; netze = []; ich = null; if (leise !== true && opts && opts.onEnd) opts.onEnd();
+  const HORCHER = [[window, 'resize', groesse], [window, 'keydown', taste, true], [window, 'keyup', taste, true]];
+  function schluss() {
+    for (const [w, n, f, c] of HORCHER) w.removeEventListener(n, f, c); audio.crowdStop(); losLassen(); G.phase = 'aus'; G.paused = false; if (B) { const x = B; B = null; x.dispose(); } if (box) { box.remove(); box = null; U = null; } alle = []; team = [[], []]; netze = []; ich = null;
   }
-  const api = { open, step, pause, weiter, schluss, tasteA, tasteB, losA, trickAn, trickLos, trick, flanke, flankeMoeglich, ruhe, steuere, alleAkro: () => { const p = alle.find((q) => q.akro); return p && p.akro; }, G, pad, W, L, HALB, active: () => !!box };
+  const api = { open, frame, step, pause, weiter, back, schluss, tasteA, tasteB, losA, trickAn, trickLos, trick, flanke, flankeMoeglich, ruhe, steuere, alleAkro: () => { const p = alle.find((q) => q.akro); return p && p.akro; }, G, pad, W, L, HALB, active: () => !!box };
   Object.defineProperties(api, { B: { get: () => B }, b: { get: () => b }, ich: { get: () => ich }, team: { get: () => team } }); return api;
 })();

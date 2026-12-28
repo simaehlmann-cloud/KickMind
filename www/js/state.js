@@ -23,8 +23,8 @@ function defaultSave() {
     liga: { div: 0, seed: 1, res: [], ups: 0, champ: 0 },  // Liga: Klasse, Startwert der Saison, eigene Ergebnisse
     pokal: { seed: 1, res: [], frei: false, siege: 0 },    // Pokal: Startwert, eigene Ergebnisse [Tore, Gegentore, gewonnen], alle Runden offen, Pokalsiege
     woche: { id: '', z: [], c: {}, ok: [0, 0, 0], n: 0 },  // Wochenziele: Montag der Woche, Ziele, Zähler, geschafft, Summe aller Wochen
-    duell: { n: 0, w: 0, id: 0, fr: [], open: [], done: [] }, jong: { best: 0, tasks: 0 },
-    settings: { sound: true, music: true, fx: true, info: true, stick: true, lang: 'auto', webFull: true, noBuy: false, twoHand: false, pauseMin: 20 },
+    duell: { n: 0, w: 0, id: 0, fr: [], open: [], done: [] }, jong: { best: 0, tasks: 0 }, freund: { st: 0, lv: 0, n: 0, w: 0 },
+    settings: { sound: true, music: true, fx: true, info: true, stick: true, wechsel: true, lang: 'auto', webFull: true, noBuy: false, twoHand: false, pauseMin: 20 },
     tutorialDone: false,
     practiced: false,                             // Übungsmatch gespielt oder abgelehnt
     probed: false,                                // Gratis-Probespiel im Stadion gespielt
@@ -73,7 +73,7 @@ function sanitize(raw) {
   const rc = obj(raw.career);
   for (const id of Object.keys(rc)) if (CAREER_IDS.has(id)) { const n = toInt(rc[id], 0, 3, 0); if (n) d.career[id] = n; }
   const rs2 = obj(raw.settings);
-  d.settings.sound = rs2.sound !== false; d.settings.music = rs2.music !== false; d.settings.fx = rs2.fx !== false; d.settings.info = rs2.info !== false; d.settings.stick = rs2.stick !== false;
+  d.settings.sound = rs2.sound !== false; d.settings.music = rs2.music !== false; d.settings.fx = rs2.fx !== false; d.settings.info = rs2.info !== false; d.settings.stick = rs2.stick !== false; d.settings.wechsel = rs2.wechsel !== false;
   d.settings.lang = ['de', 'en'].includes(rs2.lang) ? rs2.lang : 'auto';
   d.settings.webFull = rs2.webFull !== false;
   d.settings.noBuy = rs2.noBuy === true;
@@ -117,6 +117,7 @@ function sanitize(raw) {
   d.duell = { n: toInt(rdu.n, 0, 1e6, 0), w: toInt(rdu.w, 0, 1e6, 0), id: pid(rdu.id), /* Duell gegen Freunde: eigene Kennung, Freunde mit Bilanz, eigene Herausforderungen, angenommene Duelle */
     fr: arr(rdu.fr, 20).map((x) => ({ id: pid(x.id), name: cleanName(x.name), col: toInt(x.col, 0, LOOKS.jersey.colors.length - 1, 0), no: toInt(x.no, 1, 99, 10), w: toInt(x.w, 0, 1e6, 0), d: toInt(x.d, 0, 1e6, 0), l: toInt(x.l, 0, 1e6, 0) })).filter((x) => x.id),
     open: arr(rdu.open, 8).map((x) => Object.assign(duel(x), { ids: Array.isArray(x.ids) ? x.ids.slice(0, 50).map(pid).filter(Boolean) : [] })).filter((x) => x.seed), done: arr(rdu.done, 30).map((x) => Object.assign(duel(x), { id: pid(x.id) })).filter((x) => x.seed && x.id) };
+  const rfr = obj(raw.freund); d.freund = { st: toInt(rfr.st, 0, STAGES.length - 1, 0), lv: toInt(rfr.lv, 0, 2, 0), n: toInt(rfr.n, 0, 1e6, 0), w: toInt(rfr.w, 0, 1e6, 0) };
   d.jong = { best: toInt(rj.best, 0, 1e6, 0), tasks: toInt(rj.tasks, 0, 1e6, 0) };
   d.train.best = Math.max(d.train.best, d.train.streak);
   d.tutorialDone = raw.tutorialDone === true;

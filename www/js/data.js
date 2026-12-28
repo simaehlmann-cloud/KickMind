@@ -102,8 +102,12 @@ const MATCH_PLAN = [
   ['TAXFT', 'DTFTA', 'XTATFE', 'TFDTXA', 'ATXTFD', 'FTETAX', 'TXAFTDEXTA', 'TAXTFDTEXAFT'],
   ['AXTFD', 'FTXAE', 'DTXTFA', 'XFTATE', 'ATFXTD', 'FXTDTAE', 'XTFADTXEFT', 'AXTFDTXFETAT']
 ];
-/* Spieltage mit zwei Halbzeiten: Halbfinale und Pokalspiel */
+/* Halbfinale und Pokalspiel: mit Steuerknopf ein freies Spiel am Stück (spiel.js), beim Wischen Szenen mit zwei Halbzeiten */
 const LANG_AB = 6;
+/* Freies Spiel: Stärke der Gegner je Kulisse (0 Leicht, 1 Mittel, 2 Schwer) und erlaubte Gegentore für den zweiten Stern */
+const freiStufe = (st, m) => Math.min(2, st * 0.42 + (m - LANG_AB) * 0.2), FREI_GEGEN = 2;
+/* Freundschaftsspiel: Stufen und Münzen je Sieg. Wenige, damit sich die Karriere mehr lohnt */
+const FREUND_STUFEN = ['Leicht', 'Mittel', 'Schwer'], FREUND_COINS = [5, 10, 15];
 /* Kurze Info vor jeder Aufgabe im Match */
 const SCENE_INFO = {
   A: [['👀', 'Wische nach links und rechts, bis du einen freien Mitspieler siehst.'], ['👉', 'Wische zu ihm, sobald kein Gegner im Weg steht.'], ['⚽', 'Vor dem Tor: Ziehen zum Zielen, loslassen zum Schießen.']],

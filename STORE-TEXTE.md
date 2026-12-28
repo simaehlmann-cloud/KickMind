@@ -60,7 +60,7 @@ KOPFTRAINING MIT PROFIL
 Jeden Tag ein Training aus sechs kurzen Übungen, etwa drei Minuten. Es übt sechs Fähigkeiten: Reaktion, Auge-Hand, Timing, Gedächtnis, Konzentration und Denken. Die Schwierigkeit passt sich jeder Fähigkeit einzeln an. Ab Stufe 5 schaltet jede Fähigkeit einen Spielzug fürs Match frei, zum Beispiel den Lupfer. Im Kopf-Profil siehst du deine Stufen, ihren Verlauf und einen Wochenrückblick. Wer trainiert, baut eine Serie auf, und ein Ruhetag pro Woche ist erlaubt.
 
 KARRIERE VOM BOLZPLATZ INS FINALE
-Fünf Kulissen mit je acht Spieltagen und einem Pokalspiel: Bolzplatz, Sportplatz am Waldrand, Stadion unter Flutlicht, Nationalstadion im Regen und die Final-Arena mit Konfetti. Manchmal wartet ein Derby mit doppelten Münzen oder ein Regenspiel. Pro Spieltag gibt es bis zu drei Sterne, nach dem Pokalsieg eine Siegerfeier. Nach jedem Pokalspiel wartet ein Highlight: Torwandschießen, Lattenschießen, Slalom, Elfmeter schießen und Elfmeter halten.
+Fünf Kulissen mit je acht Spieltagen und einem Pokalspiel: Bolzplatz, Sportplatz am Waldrand, Stadion unter Flutlicht, Nationalstadion im Regen und die Final-Arena mit Konfetti. Manchmal wartet ein Derby mit doppelten Münzen oder ein Regenspiel. Halbfinale und Pokalspiel laufen am Stück, vier gegen vier. Pro Spieltag gibt es bis zu drei Sterne, nach dem Pokalsieg eine Siegerfeier. Danach wartet ein Highlight: Torwandschießen, Lattenschießen, Slalom, Elfmeter schießen und Elfmeter halten.
 
 DEIN SPIELER, DEINE KABINE
 Beim ersten Start gestaltest du deinen Spieler und siehst jede Änderung sofort: Name, Rückennummer, Spieler oder Spielerin, Frisur und Farben, als 3D-Figur oder Silhouette. Bis zu sechs Kinder spielen auf einem Gerät, jedes mit eigenem Spieler, eigener Karriere und eigenem Kopf-Profil. Mit erspielten Münzen holst du dir in der Kabine Schuhe, Bälle, Trikots, Haarfarben, Zubehör, Tricks und Jubel. Münzen gibt es nur durchs Spielen, nie für Geld.
@@ -78,7 +78,7 @@ FAIR UND SICHER
 - Deutsch und Englisch
 
 GRATIS UND VOLLVERSION
-Gratis spielst du das tägliche Kopftraining, Bolzplatz und Waldrand mit allen Spieltagen und Highlights, die Liga, das Familien-Duell, das Jonglieren und die Kabine. Die Vollversion (einmaliger Kauf, kein Abo) öffnet Stadion, Nationalstadion und Final-Arena mit 24 weiteren Spieltagen und drei Highlights sowie die Tages-Challenge.
+Gratis spielst du das tägliche Kopftraining, Bolzplatz und Waldrand mit allen Spieltagen und Highlights, ein Freundschaftsspiel, Liga, Familien-Duell, Jonglieren und Kabine. Die Vollversion (einmaliger Kauf, kein Abo) öffnet Stadion, Nationalstadion und Final-Arena mit 24 weiteren Spieltagen und drei Highlights, alle Freundschaftsspiele und die Tages-Challenge.
 ```
 
 ---
@@ -130,7 +130,7 @@ BRAIN TRAINING WITH A PROFILE
 Every day a training of six short exercises, about three minutes. It practises six skills: reaction, hand-eye, timing, memory, concentration and thinking. The difficulty adapts to each skill on its own. From level 5 each skill unlocks a move for your matches, such as the chip shot. Your brain profile shows your levels, their history and a weekly review. Training builds a streak, and one rest day per week is allowed.
 
 A CAREER FROM THE STREET PITCH TO THE FINAL
-Five venues, each with eight matchdays and a cup match: the street pitch, a pitch at the forest edge, a floodlit stadium, the national stadium in the rain and the final arena with confetti. Sometimes there's a derby with double coins or a rain match. Earn up to three stars per matchday, and celebrate every cup win. After every cup match a highlight is waiting: target wall, crossbar challenge, slalom, taking penalties and saving penalties.
+Five venues, each with eight matchdays and a cup match: the street pitch, a pitch at the forest edge, a floodlit stadium, the national stadium in the rain and the final arena with confetti. Sometimes there's a derby with double coins or a rain match. Semi-finals and cup matches are played non-stop, four against four. Earn up to three stars per matchday, and celebrate every cup win. After every cup match a highlight is waiting: target wall, crossbar challenge, slalom, taking penalties and saving penalties.
 
 YOUR PLAYER, YOUR LOCKER ROOM
 On first launch you design your player and see every change right away: name, shirt number, boy or girl, hairstyle and colours, as a 3D figure or a silhouette. Up to six kids can play on one device, each with their own player, career and brain profile. Spend the coins you earn in the locker room on boots, balls, kits, hair colours, accessories, tricks and celebrations. Coins can only be earned by playing, never bought.
@@ -148,7 +148,7 @@ FAIR AND SAFE
 - English and German
 
 FREE AND FULL VERSION
-Play the daily brain training, the street pitch and the forest edge with all matchdays and highlights, the league, the family duel, juggling and the locker room for free. The full version (one-off purchase, no subscription) opens the stadium, the national stadium and the final arena with 24 more matchdays and three highlights, plus the Daily Challenge.
+Play the daily brain training, the street pitch and the forest edge with all matchdays and highlights, a friendly, the league, the family duel, juggling and the locker room for free. The full version (one-off purchase, no subscription) opens the stadium, the national stadium and the final arena with 24 more matchdays and three highlights, friendlies against all five rivals at three levels, plus the Daily Challenge.
 ```
 
 ---
@@ -181,7 +181,7 @@ Play the daily brain training, the street pitch and the forest edge with all mat
 | Prüfungs-Screenshot | `store-assets/review-paywall-de.png` (Vollversion-Bildschirm, nur für die Prüfung) |
 
 Gratis bleibt dauerhaft: das tägliche Kopftraining mit Kopf-Profil, Bolzplatz und Waldrand mit allen 16 Spieltagen und
-2 Highlights, Liga, Familien-Duell und Jonglieren, Kabine und Trophäenschrank. Vor jedem
+2 Highlights, Freundschaftsspiele gegen Toni Turbo auf Leicht, Liga, Familien-Duell und Jonglieren, Kabine und Trophäenschrank. Vor jedem
 Kauf steht eine Rechenaufgabe; im Elternbereich lassen sich alle Kaufknöpfe
 ausblenden.
 
@@ -222,7 +222,7 @@ KickMind is an offline football brain game. The player solves short timed mini-g
 
 To test quickly: on first launch the player designer opens, tap "Let's go". Then tap "Kick-off". A six-step tutorial explains the game, then matchday 1 starts. A matchday is won when all its mini-games are cleared. The locker room (button "Locker room") sells cosmetic items for coins earned in the game; coins are never sold for money.
 
-In-app purchase: the non-consumable "Full version" (de.kickmind.app.vollversion). Free: the venues "Street Pitch" and "Forest Edge" with all matchdays. The full version unlocks "Stadium", "National Stadium", "Final Arena" and the Daily Challenge. The purchase screen opens from Settings (gear icon) -> "See full version", from the "Full version" badge on a locked venue, or from the Daily Challenge card. "Restore purchase" is on that screen. Before every purchase a parental gate asks a multiplication question (for example "What is 7 x 8?"). In Settings -> "For parents" (same parental gate) all purchase buttons can be hidden.
+In-app purchase: the non-consumable "Full version" (de.kickmind.app.vollversion). Free: the venues "Street Pitch" and "Forest Edge" with all matchdays. The full version unlocks "Stadium", "National Stadium", "Final Arena", friendlies against all five rivals and the Daily Challenge. The purchase screen opens from Settings (gear icon) -> "See full version", from the "Full version" badge on a locked venue, or from the Daily Challenge card. "Restore purchase" is on that screen. Before every purchase a parental gate asks a multiplication question (for example "What is 7 x 8?"). In Settings -> "For parents" (same parental gate) all purchase buttons can be hidden.
 
 The daily "Brain training" card on the start screen (free) runs six exercises chosen by skill; "Brain profile" shows the skill chart. Venue tabs are under "Career"; later venues also need stars from earlier matchdays. Language: Settings -> Language (Automatic, Deutsch, English).
 ```
