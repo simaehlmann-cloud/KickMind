@@ -3,12 +3,16 @@
 www/ (in der App) und docs/ (GitHub Pages). Beide Fassungen sind gleich.
 
     python3 tools/make-legal.py
+    python3 tools/make-legal.py ../simaehlmann-cloud.github.io   (kopiert docs/ zusätzlich
+                                                                  nach rechtliches/kickmind/)
 
 Rechtstexte nur hier ändern, dann neu erzeugen. Bewusst ohne Namen von
 Betriebssystemen oder App-Vertrieben: Beide Store-Prüfungen lehnen Texte ab,
 die die jeweils andere Plattform nennen. validate.js prüft das.
 Anbieterdaten wie bei SneakPlay."""
 import os
+import shutil
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -274,3 +278,13 @@ for name, (lang, title, body) in PAGES.items():
         with open(os.path.join(ROOT, folder, name), "w", encoding="utf-8") as fh:
             fh.write(html)
 print(f"{len(PAGES)} Rechtstexte in www/ und docs/ erzeugt")
+
+if len(sys.argv) > 1:
+    if not os.path.isdir(sys.argv[1]):
+        sys.exit("Ordner nicht gefunden: " + sys.argv[1])
+    ziel = os.path.join(sys.argv[1], "rechtliches", "kickmind")
+    os.makedirs(ziel, exist_ok=True)
+    for name in sorted(os.listdir(os.path.join(ROOT, "docs"))):
+        if not name.startswith("."):
+            shutil.copyfile(os.path.join(ROOT, "docs", name), os.path.join(ziel, name))
+    print("Kopiert nach " + ziel)

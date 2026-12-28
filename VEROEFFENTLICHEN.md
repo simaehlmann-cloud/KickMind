@@ -14,14 +14,15 @@ Stores.
    `smoketest-shots/` und `prototype/` nicht mit hochladen (stehen in der
    `.gitignore`).
 2. Die Seiten für Support und Datenschutz liegen im Repo
-   **`simaehlmann-cloud.github.io`**, Ordner `KickMind/`. So bleiben sie
+   **`simaehlmann-cloud.github.io`**, Ordner `rechtliches/kickmind/`. So bleiben sie
    erreichbar, wenn dieses Repo privat ist. Quelle ist `docs/`: nach einer
-   Änderung den Inhalt dorthin kopieren. **Pages in diesem Repo nicht
+   Änderung `python3 tools/make-legal.py ../simaehlmann-cloud.github.io`
+   ausführen und dort hochladen. **Pages in diesem Repo nicht
    einschalten**, sonst verdeckt es die ausgelagerten Seiten.
 3. Nach 1–2 Minuten prüfen:
-   - `https://simaehlmann-cloud.github.io/KickMind/` (Support-URL)
-   - `https://simaehlmann-cloud.github.io/KickMind/datenschutz.html`
-   - `https://simaehlmann-cloud.github.io/KickMind/impressum.html`
+   - `https://simaehlmann-cloud.github.io/rechtliches/kickmind/` (Support-URL)
+   - `https://simaehlmann-cloud.github.io/rechtliches/kickmind/datenschutz.html`
+   - `https://simaehlmann-cloud.github.io/rechtliches/kickmind/impressum.html`
 
 Der erste Push startet beide Workflows. Android liefert sofort ein
 Debug-APK; iOS prüft und baut, lädt aber noch nichts hoch.
@@ -115,7 +116,7 @@ Wiederherstellen, Elternbereich, App-Wechsel, Zurück-Taste, Englisch.
   änderbar. Wenn du eine andere willst, jetzt in `config.xml`,
   `www/js/iap.js` und den Workflows ändern (`validate.js` prüft, dass alles
   zusammenpasst).
-- **Pages-Adresse** `simaehlmann-cloud.github.io/KickMind/`.
+- **Pages-Adresse** `simaehlmann-cloud.github.io/rechtliches/kickmind/`.
 - **Name im Store:** „KickMind: Fußball mit Köpfchen“ (Englisch „KickMind: Football Brain Game“), auf dem Handy unter dem Symbol nur „KickMind“. Vorher kurz prüfen,
   ob „KickMind“ als Marke oder App-Name schon belegt ist.
 
