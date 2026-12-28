@@ -80,8 +80,10 @@ Nachfragen vermeidet. Bei Apple bleibt es bei 4+ **ohne** Kids-Kategorie
 ## 7. Store-Einträge
 
 - **Texte:** `STORE-TEXTE.md` (DE und EN, Längen von `validate.js` geprüft)
-- **App Store:** `store-assets/screens/phone69-*` (iPhone 6,9″) und
-  `store-assets/screens/ipad13-*` (iPad 13″), je Sprache 8 Bilder
+- **App Store:** `store-assets/screens/phone63-*` (iPhone 6,3″, Pflicht),
+  `phone69-*` (iPhone 6,9″) und `ipad13-*` (iPad 13″, Pflicht), je Sprache
+  8 Bilder. Dazu die Vorschauvideos (freiwillig, siehe
+  `tools/video/README.md`)
 - **Play Store:** Symbol `store-assets/icon-512.png`, Vorstellungsgrafik
   `store-assets/feature-graphic.png`, Bilder `store-assets/screens/play-*`
 

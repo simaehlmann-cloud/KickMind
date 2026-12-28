@@ -133,7 +133,7 @@ App Store Connect → KickMind → **Monetarisierung → In-App-Käufe → +**
 | Familienfreigabe | **an** (lässt sich später nicht mehr ausschalten) |
 | Lokalisierung Deutsch | `Vollversion`, Beschreibung `Alle Kulissen und die Tages-Challenge` |
 | Lokalisierung Englisch (USA, UK) | `Full version`, `All venues and the Daily Challenge` |
-| Prüfungsinformationen | Screenshot `store-assets/review-paywall-de.png`, Notiz: Prüfungsanmerkungen aus `STORE-TEXTE.md` |
+| Prüfungsinformationen | Screenshot `store-assets/review-paywall-en.png`, Notiz: Prüfungsanmerkungen aus `STORE-TEXTE.md` |
 
 Ziel ist der Status **„Bereit zur Einreichung“**. Steht dort „Fehlende
 Metadaten“, zeigt die App beim Kaufknopf dauerhaft „Preis wird geladen …“.
