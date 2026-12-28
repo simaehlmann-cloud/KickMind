@@ -83,7 +83,7 @@ const POKAL = (() => {
     const n = P().res.length, b = $('#btn-pokal');
     $('#pokal-sub').textContent = P().siege ? _t('Schon {n}-mal gewonnen', { n: P().siege }) : _t('Drei Siege bis zum Pokal');
     $('#pokal-next').textContent = fertig() ? (raus() ? _t(RAUS[n - 1]) : _t('Du hast den Pokal gewonnen!')) + ' ' + _t('In der nächsten Ligasaison startet ein neuer.')
-      : offen() ? _t('{r} gegen {t}', { r: _t(RUNDE[n]), t: name(gegner()) }) + '. ' + _t('Bei Gleichstand gibt es Elfmeterschießen.')
+      : offen() ? _t('{r} gegen {t}', { r: _t(RUNDE[n]), t: name(gegner()) }) + '. ' + _t(n === 2 && S.settings.stick ? 'Bei Gleichstand entscheidet das nächste Tor.' : 'Bei Gleichstand gibt es Elfmeterschießen.')
         : _t('{r} gegen {t}', { r: _t(RUNDE[n]), t: name(gegner()) }) + '. ' + _t('Öffnet nach dem {n}. Spieltag der Liga.', { n: ab() });
     const T = baum(); $('#pokal-baum').innerHTML = baumHtml(); $('#pokal-stern').hidden = !T.some((R) => R.some((m) => m.t && m.so));
     b.disabled = !offen() || !MATCH.fits(0); b.textContent = _t(offen() || !fertig() ? 'Spielen' : 'Beendet');
@@ -92,10 +92,12 @@ const POKAL = (() => {
     if (!offen()) return; if (!MATCH.fits(0)) { toast(_t('Der Pokal braucht die 3D-Ansicht.'), 'warn'); return; }
     if (breakDue() && $('#break').hidden) { openBreak(play); return; }
     const r = P().res.length, div = S.liga.div, R = LIGA.teams()[gegner() - 1], frei = STAGES.map((s, i) => i).filter(stageUnlocked), st = r === 2 ? frei[frei.length - 1] : frei[(P().seed + r) % frei.length];
-    openExtra({ st, m: r, rv: R, lv: [Math.min(4, div * 2 + (r === 2 ? 1 : 0)), 2 + r * 2], cup: true, mix: true, lang: r === 2, plan: MATCH_PLAN[Math.min(4, div * 2 + (r === 2 ? 1 : 0))][r === 2 ? 7 : (P().seed + r) % 6], day: _t('Pokal, {r}', { r: _t(RUNDE[r]) }), line: R.lines[(P().seed + r) % R.lines.length], zaehlt: true }, done);
+    const line = R.lines[(P().seed + r) % R.lines.length];
+    if (r === 2 && S.settings.stick) { openExtra({ frei: true, st, rv: R, stufe: 0.4 + div * 0.6, siegerMuss: true, day: _t('Pokal, {r}', { r: _t(RUNDE[r]) }), line, zaehlt: true }, done); return; } /* das Finale läuft am Stück */
+    openExtra({ st, m: r, rv: R, lv: [Math.min(4, div * 2 + (r === 2 ? 1 : 0)), 2 + r * 2], cup: true, mix: true, lang: r === 2, plan: MATCH_PLAN[Math.min(4, div * 2 + (r === 2 ? 1 : 0))][r === 2 ? 7 : (P().seed + r) % 6], day: _t('Pokal, {r}', { r: _t(RUNDE[r]) }), line, zaehlt: true }, done);
   }
   function done(m) {
-    if (m.quit && !m.log.length) { back('mehr'); return; }
+    if (m.quit && !m.log.length && !m.lief) { back('mehr'); return; }
     const r = P().res.length, p0 = perkSnap(), w = m.won, f = m.quit ? 0 : m.home, a = m.quit ? Math.max(3, m.away) : m.away, gegen = gegner();
     for (const x of m.log) { skillResult(x.gi, S.liga.div * 4 + 2, x.ok, 0, 0.6, false); if (x.ok) award('g' + x.gi); }
     P().res.push([f, a, w ? 1 : 0]); const coins = w ? COINS[r] : 0, sieg = w && r === 2; if (sieg) P().siege++;
@@ -111,6 +113,7 @@ const POKAL = (() => {
   }
   /* Saisonende: ist der Pokal durch, wird neu gelost. Sonst darf er in Ruhe zu Ende gespielt werden */
   function saisonEnde() { if (fertig()) neu(); else P().frei = true; }
-  return { render, play, done, baum, offen, fertig, raus, gegner, neu, saisonEnde, RUNDE, COINS };
+  const imFinale = () => P().res.length === 2 && S.settings.stick;
+  return { render, play, done, imFinale, baum, offen, fertig, raus, gegner, neu, saisonEnde, RUNDE, COINS };
 })();
-$('#btn-pokal').addEventListener('click', () => mitHinweis(POKAL.play));
+$('#btn-pokal').addEventListener('click', () => mitHinweis(POKAL.play, POKAL.imFinale()));

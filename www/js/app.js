@@ -204,12 +204,17 @@ function startRun(opts) {
   else beginIntro();
 }
 /* ---------- Spieltag als Match in 3D (match.js) ---------- */
+const freiesSpiel = (o) => o.mode === 'match' && o.m >= LANG_AB && S.settings.stick && MATCH.fits(o.st);
 function openMatch(opts) {
   if (G.event && G.event.kind === 'stoppage') G.event = null; // die Nachspielzeit ergibt sich im Match von selbst
   G.from = !ui.start.hidden && !$('#panel').hidden; ui.game.classList.remove('ev-rain'); G.state = 'match'; G.m3 = null; ui.over.hidden = true; ui.pause.hidden = true;
+  const kein3d = () => { G.state = 'menu'; startRun(opts); };
+  if (freiesSpiel(opts)) { openSpiel({ st: opts.st, stufe: freiStufe(opts.st, opts.m), derby: !!G.event && G.event.kind === 'derby', rain: !!G.event && G.event.kind === 'rain', siegerMuss: true, day: _t('Spieltag {n}', { n: opts.m + 1 }), line: RIVALS[opts.st].lines[opts.m], onDone: matchDone, onFail: kein3d }); return; }
   showScreen('match');
-  MATCH.open({ st: opts.st, m: opts.m, derby: !!G.event && G.event.kind === 'derby', rain: !!G.event && G.event.kind === 'rain', cup: STAGES[opts.st].matches[opts.m].pokal, mix: true, fest: !opts.st && !opts.m && !S.career.s0m0, lang: opts.m >= LANG_AB, onDone: matchDone, onFail: () => { G.state = 'menu'; startRun(opts); } });
+  MATCH.open({ st: opts.st, m: opts.m, derby: !!G.event && G.event.kind === 'derby', rain: !!G.event && G.event.kind === 'rain', cup: STAGES[opts.st].matches[opts.m].pokal, mix: true, fest: !opts.st && !opts.m && !S.career.s0m0, lang: opts.m >= LANG_AB, onDone: matchDone, onFail: kein3d });
 }
+/* Freies Spiel (spiel.js) statt der Szenen: baut seine eigene Bühne, die des Matches wird vorher freigegeben */
+function openSpiel(o) { MATCH.close(); showScreen('match'); SPIEL.open(Object.assign({}, o, { onFail: () => { MATCH.on = false; o.onFail(); } })); }
 /* ---------- Highlight in 3D: dieselbe Bühne, eigene Szenen ---------- */
 function openHighlight(opts) {
   const h = HIGHLIGHTS[opts.st]; G.from = !ui.start.hidden && !$('#panel').hidden; G.state = 'match'; ui.game.classList.remove('ev-rain'); ui.over.hidden = true; ui.pause.hidden = true;
@@ -226,7 +231,7 @@ function matchDone(r) {
   G.m3 = r; G.hits = r.hits; G.tries = r.tries; G.cleared = 0; G.tricks = r.tricks || 0;
   for (const x of r.log) { const k = skillResult(x.gi, G.match.lvl, x.ok, 0, 0.6, false); G.log.push(Object.assign({ gi: x.gi, ok: x.ok }, k)); if (x.ok) award('g' + x.gi); if (Math.floor(k.after) + 1 >= 5) award('k_' + k.k); }
   G.state = r.won ? 'won' : 'over';
-  const crit = [r.won, r.won && r.away <= (r.lang ? 1 : 0), r.won && r.home - r.away >= 2], cup = r.won && G.match.pokal;
+  const crit = [r.won, r.won && r.away <= (r.frei ? FREI_GEGEN : r.lang ? 1 : 0), r.won && r.home - r.away >= 2], cup = r.won && G.match.pokal;
   const res = settle({ won: r.won, stars: crit.filter(Boolean).length, crit, reason: r.quit ? 'Match beendet' : '' });
   gameStage.setVenue(G.venue); showScreen('game'); gameStage.reset(); if (r.won) { gameStage.celebrate(figureOf(null).cheer.kind); audio.tone(523, 1046, 0.35, 0.14); }
   fillOver(res);
@@ -473,7 +478,7 @@ function fillOver(res) {
     const r = G.m3;
     $('#t-over').textContent = res.won ? 'Spieltag gewonnen' : r.home === r.away && !r.quit ? 'Unentschieden' : r.quit ? 'Match beendet' : r.so ? 'Im Elfmeterschießen verloren' : r.away - r.home === 1 ? 'Knapp verloren' : 'Spieltag verloren';
     $('#over-reason').textContent = `${STAGES[G.venue].short} · Spieltag ${G.match.m + 1} · ` + _t('gegen {n}', { n: r.rival.name });
-    crit.innerHTML = [['Spiel gewonnen', res.crit[0]], [r.lang ? 'Höchstens ein Gegentor' : 'Kein Gegentor', res.crit[1]], ['Mindestens 2 Tore Vorsprung', res.crit[2]]].map(([t, ok]) => `<li class="${ok ? 'ok' : ''}">${ok ? '★' : '☆'} ${esc(_t(t))}</li>`).join('');
+    crit.innerHTML = [['Spiel gewonnen', res.crit[0]], [r.frei ? _t('Höchstens {n} Gegentore', { n: FREI_GEGEN }) : r.lang ? 'Höchstens ein Gegentor' : 'Kein Gegentor', res.crit[1]], ['Mindestens 2 Tore Vorsprung', res.crit[2]]].map(([t, ok]) => `<li class="${ok ? 'ok' : ''}">${ok ? '★' : '☆'} ${esc(_t(t))}</li>`).join('');
     crit.hidden = false;
   } else if (match) {
     const q = G.match.quote, quote = G.tries ? G.hits / G.tries : 0;
@@ -526,6 +531,7 @@ function fillOver(res) {
 /* ---------- Pause ---------- */
 function pauseGame() {
   if (JONG.active()) { JONG.pause(); return; }
+  if (SPIEL.active()) { SPIEL.pause(); return; }
   if (G.state === 'match') { MATCH.pause(true); return; }
   if (G.state !== 'play' && G.state !== 'intro' && G.state !== 'between') return;
   G.resumeTo = G.state; G.state = 'paused'; ui.pause.hidden = false; audio.crowdStop();
@@ -563,7 +569,7 @@ $('#btn-quit').addEventListener('click', () => {
 $('#btn-again').addEventListener('click', () => mitRun(G.run));
 $('#btn-next').addEventListener('click', () => { if (nextRun && nextRun.pro) openPaywall(); else if (nextRun && nextRun.probe) mitHinweis(playProbe); else if (nextRun) mitRun(nextRun); });
 /* Match und Highlight mit Ladehinweis starten */
-function mitRun(r) { if (r && (r.mode === 'match' || r.mode === 'highlight')) mitHinweis(() => startRun(r)); else startRun(r); }
+function mitRun(r) { if (r && (r.mode === 'match' || r.mode === 'highlight')) mitHinweis(() => startRun(r), freiesSpiel(r)); else startRun(r); }
 $('#btn-menu').addEventListener('click', () => { G.state = 'menu'; endMiniGame(); ui.over.hidden = true; hideCup(); ui.game.classList.remove('ev-rain', 'bild'); renderStart(); showScreen('start'); if (G.mode === 'training') openPanel('training'); else if (G.mode === 'free') openPanel('mehr'); else if (G.daily) openPanel('training'); else openPanel('karriere'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 window.addEventListener('blur', pauseGame);
@@ -586,6 +592,7 @@ function goBack() {
   if (!ui.settings.hidden) { closeSettings(); return true; }
   if (!ui.shop.hidden) { closeShop(); return true; }
   if (!ui.creator.hidden) { closeCreator(); return true; }
+  if (SPIEL.active()) { SPIEL.back(); return true; }
   if (!ui.match.hidden) { MATCH.back(); return true; }
   if (JONG.active()) { JONG.back(); return true; }
   if (!ui.start.hidden && open('#panel')) { closePanel(); return true; }
@@ -612,11 +619,11 @@ document.addEventListener('deviceready', () => {
 
 /* ================= Anleitung ================= */
 const COACH = [
-  { icon: '⚽', title: 'Dein Match', text: 'Jeder Spieltag ist ein Match gegen einen Rivalen. Szene für Szene greifst du an, spielst Doppelpass, dribbelst, läufst Ecken und stehst selbst im Tor. Vor jeder neuen Aufgabe erklärt eine Karte, was zu tun ist.' },
+  { icon: '⚽', title: 'Dein Match', text: 'Jeder Spieltag ist ein Match gegen einen Rivalen. Szene für Szene greifst du an, spielst Doppelpass, dribbelst, läufst Ecken und stehst selbst im Tor. Halbfinale, Pokalspiel und Freundschaftsspiele laufen am Stück, vier gegen vier. Vor jeder neuen Aufgabe erklärt eine Karte, was zu tun ist.' },
   { icon: '🕹', title: 'Steuerknopf und Knöpfe', text: 'Links läufst, zielst und lenkst du mit dem Steuerknopf. Rechts sind Pass, Schuss, Sprint und Trick, im Tor „Hechten“. Vor jeder Aufgabe steht, was zu tun ist. In den Einstellungen kannst du auf Wischen umschalten.' },
   { icon: '👆', title: 'Wischen und tippen', text: 'Wische zum freien Mitspieler, um zu passen. Zieh in Richtung Tor, um zu zielen, und lass los, um zu schießen. Im Tor wischst du in die Ecke, in die der Schuss geht. Du kannst überall auf dem Bildschirm wischen.' },
   { icon: '⏱', title: 'Zeitlupe', text: 'Gute Aktionen füllen den Ring unten rechts. Tippe darauf, dann läuft alles langsamer. Grün zeigt dir, was klappt, Rot, was schiefgeht.' },
-  { icon: '★', title: 'Sterne, Münzen und Tricks', text: 'Sterne gibt es für den Sieg, ohne Gegentor und für 2 Tore Vorsprung. In Spielen mit zwei Halbzeiten ist ein Gegentor erlaubt. Dreimal „Perfekt“ in einem Doppelpass, und dein Spieler zeigt seinen Trick. Auch jeder Gegner, den du mit „Trick“ stehen lässt, zählt. Mit den Münzen kaufst du in der Kabine Tricks, Schuhe, Bälle und mehr.' },
+  { icon: '★', title: 'Sterne, Münzen und Tricks', text: 'Sterne gibt es für den Sieg, ohne Gegentor und für 2 Tore Vorsprung. In Halbfinale und Pokalspiel sind ein paar Gegentore erlaubt. Dreimal „Perfekt“ in einem Doppelpass, und dein Spieler zeigt seinen Trick. Auch jeder Gegner, den du mit „Trick“ stehen lässt, zählt. Mit den Münzen kaufst du in der Kabine Tricks, Schuhe, Bälle und mehr.' },
   { icon: '🧠', title: 'Kopftraining und Profil', text: 'Das Kopftraining übt jeden Tag in drei Minuten deine schwächsten Fähigkeiten mit kurzen Mini-Spielen. Jedes hat drei Versuche und wird mit dir schwerer. Steigst du auf, wird dein Spieler im Match besser und lernt neue Spielzüge. Im Kopf-Profil siehst du deine Stufen.' },
   { icon: '⚔️', title: 'Liga, Duell und Jonglieren', text: 'In der Liga spielst du sieben Spieltage um den Aufstieg. Im Familien-Duell spielen zwei nacheinander dieselben Szenen, und mit einem Code forderst du Freunde auf ihrem Handy heraus. Beim Jonglieren tippst du Fuß, Knie oder Kopf an, wenn der Ball genau dort ist.' },
   { icon: '🏆', title: 'Tages-Challenge und Trophäen', text: 'Jeden Tag wartet eine neue Tages-Challenge mit Extra-Münzen. Im Trophäenschrank (bei „Dein Spieler“) siehst du, was du schon geschafft hast. Manche Trophäen bringen Sachen, die man nicht kaufen kann.' }
@@ -642,10 +649,11 @@ $('#btn-help').addEventListener('click', () => openCoach(null));
 
 /* ================= Startseite ================= */
 /* ---------- Startseite: Kacheln öffnen Unterseiten ---------- */
-const PANEL = { karriere: 'Karriere', training: 'Kopftraining', mehr: 'Liga und Duell', woche: 'Wochenziele', kabine: 'Dein Spieler' };
+const PANEL = { karriere: 'Karriere', training: 'Kopftraining', mehr: 'Liga und Duell', woche: 'Wochenziele', freund: 'Freundschaftsspiel', kabine: 'Dein Spieler' };
 function openPanel(name) {
   const p = $('#panel'); $('#panel-title').textContent = _t(PANEL[name]); for (const el of p.querySelectorAll('.panel-page')) el.hidden = el.dataset.page !== name;
   if (name === 'woche') WOCHE.render();
+  if (name === 'freund') FREUND.render();
   if (name === 'mehr') { LIGA.render(); POKAL.render(); DUELL.render(); $('#jong-sub').textContent = S.jong.best ? _t('Rekord: {n}', { n: S.jong.best }) : _t('Wie lange bleibt der Ball oben?'); }
   p.hidden = false; $('.panel-body').scrollTop = 0;
 }
@@ -658,7 +666,7 @@ function renderHome() {
   $('#next-sub').textContent = sug && sug.mode === 'match' && MATCH.fits(sel) ? quote(R.lines[sug.m]) : STAGES[sel].desc;
   $('#tile-karriere').textContent = _t('{a} von {b} Sternen', { a: totalStars(), b: STAGES.length * MAX_STAGE_STARS });
   $('#tile-training').textContent = done ? _t('Heute geschafft') : st ? _t('Serie: {d}', { d: daysTxt(st) }) : _t('Heute noch offen'); $('.tile[data-panel="training"]').classList.toggle('hot', !done);
-  $('#tile-mehr').textContent = POKAL.offen() ? _t('Pokalspiel offen') : _t('{l}, Platz {p}', { l: _t(LIGA.DIV[S.liga.div]), p: LIGA.place() }); $('.tile[data-panel="mehr"]').classList.toggle('hot', POKAL.offen()); WOCHE.kachel(); $('#tile-kabine').textContent = player.name;
+  $('#tile-mehr').textContent = POKAL.offen() ? _t('Pokalspiel offen') : _t('{l}, Platz {p}', { l: _t(LIGA.DIV[S.liga.div]), p: LIGA.place() }); $('.tile[data-panel="mehr"]').classList.toggle('hot', POKAL.offen()); WOCHE.kachel(); $('#tile-freund').textContent = FREUND.kachel(); $('#tile-kabine').textContent = player.name;
 }
 function renderStart() {
   $('#coin-count').textContent = fmt(S.coins);
@@ -686,7 +694,7 @@ function renderCareer() {
   const rows = s.matches.map((m) => {
     const open = matchUnlocked(sel, m.m), st = starsOf(m.id), isNext = sug && sug.mode === 'match' && sug.m === m.m;
     const stars = `<span class="stars" aria-label="${st} von 3 Sternen">${[0, 1, 2].map((k) => `<i class="${k < st ? 'on' : ''}"></i>`).join('')}</span>`;
-    return `<li><button type="button" class="md${isNext ? ' next' : ''}${m.pokal ? ' pokal' : ''}" data-m="${m.m}"${open ? '' : ' disabled'}><span class="num">${m.pokal ? 'P' : m.m + 1}</span><span class="t">${esc(MATCH.fits(sel) ? _t(RIVALS[sel].titles[m.m]) : m.title)}<span class="g">${(MATCH.fits(sel) ? [...new Set(MATCH_PLAN[sel][m.m])].map((k) => esc(_t(SCENE_NAME[k]))) : m.games.map((g) => esc(_t(GAMES[g].name)))).join(' · ')}</span></span>${open ? stars : '<span class="lock">gesperrt</span>'}</button></li>`;
+    return `<li><button type="button" class="md${isNext ? ' next' : ''}${m.pokal ? ' pokal' : ''}" data-m="${m.m}"${open ? '' : ' disabled'}><span class="num">${m.pokal ? 'P' : m.m + 1}</span><span class="t">${esc(MATCH.fits(sel) ? _t(RIVALS[sel].titles[m.m]) : m.title)}<span class="g">${(freiesSpiel({ mode: 'match', st: sel, m: m.m }) ? [esc(_t('Freies Spiel mit zwei Halbzeiten'))] : MATCH.fits(sel) ? [...new Set(MATCH_PLAN[sel][m.m])].map((k) => esc(_t(SCENE_NAME[k]))) : m.games.map((g) => esc(_t(GAMES[g].name)))).join(' · ')}</span></span>${open ? stars : '<span class="lock">gesperrt</span>'}</button></li>`;
   });
   const h = HIGHLIGHTS[sel], hOpen = highlightUnlocked(sel), hs = starsOf(h.id), hNext = sug && sug.mode === 'highlight';
   rows.push(`<li><button type="button" class="md hl${hNext ? ' next' : ''}" data-h="1"${hOpen ? '' : ' disabled'}><span class="num">H</span><span class="t">Highlight: ${esc(h.name)}<span class="g">${hOpen ? 'Bonus-Spiel nach dem Pokal' : 'Öffnet nach dem Pokalspiel'}</span></span>${hOpen ? `<span class="stars" aria-label="${hs} von 3 Sternen">${[0, 1, 2].map((k) => `<i class="${k < hs ? 'on' : ''}"></i>`).join('')}</span>` : '<span class="lock">gesperrt</span>'}</button></li>`);
@@ -862,7 +870,7 @@ function setMusic(on) { audio.setMusic(on); S.settings.music = on; persist(); re
 function setSound(on) { audio.setOn(on); S.settings.sound = on; persist(); renderCreator(); renderSettingsSound(); }
 /* Geräusche: in den Einstellungen und in der Pause des Matches. Einschalten hebt „Ton aus“ auf, sonst bliebe es still */
 function setFx(on) { if (on && !audio.on) setSound(true); audio.setFx(on); S.settings.fx = on; persist(); renderSettingsSound(); }
-function renderFx() { for (const id of ['#set-fx', '#m-fx']) $(id).innerHTML = segHtml([['1', _t('An')], ['0', _t('Aus')]], audio.on && audio.fxOn ? '1' : '0'); }
+function renderFx() { for (const id of ['#set-fx', '#m-fx', '#s-fx']) if ($(id)) $(id).innerHTML = segHtml([['1', _t('An')], ['0', _t('Aus')]], audio.on && audio.fxOn ? '1' : '0'); }
 
 /* ================= Einstellungen ================= */
 function setMsg(text, kind) { const m = $('#set-msg'); m.textContent = text; m.className = 'msg ' + (kind || ''); }
@@ -959,7 +967,8 @@ let lastT = performance.now();
 function frame(now) {
   const ms = now - lastT, dt = Math.min(0.05, Math.max(0, ms / 1000)); lastT = now;
   try {
-    if (!ui.match.hidden) { if (MATCH.active() && !MATCH.G.paused) tickPlayClock(dt); MATCH.frame(dt, ms); }
+    if (SPIEL.active()) { if (!SPIEL.G.paused) tickPlayClock(dt); SPIEL.frame(dt, ms); }
+    else if (!ui.match.hidden) { if (MATCH.active() && !MATCH.G.paused) tickPlayClock(dt); MATCH.frame(dt, ms); }
     else if (JONG.active()) { tickPlayClock(dt); JONG.step(dt); if (JONG.stage) JONG.stage.watch(ms); }
     else if (!ui.start.hidden) { if ($('#panel').hidden) { startStage.update(dt); startStage.draw(); startStage.watch(ms); } }
     else if (!ui.shop.hidden) { if (shopStage) { shopStage.update(dt); shopStage.draw(); shopStage.watch(ms); } }

@@ -47,8 +47,8 @@ const LIGA = (() => {
 })();
 
 /* Der Aufbau der 3D-Bühne braucht auf dem Handy einen Moment: erst den Hinweis zeichnen, dann bauen */
-function mitHinweis(fn) {
-  if (MATCH.ready() || !MATCH.fits(0)) { fn(); return; }
+function mitHinweis(fn, neu) { /* neu: es wird auf jeden Fall eine Bühne gebaut */
+  if ((MATCH.ready() && !neu) || !MATCH.fits(0)) { fn(); return; }
   const box = $('#load'); if (!box.hidden) return; box.hidden = false; const ende = () => { box.hidden = true; };
   setTimeout(() => { try { fn(); } finally { setTimeout(ende, 60); } }, 50); // 50 ms reichen für ein Bild
 }
@@ -72,7 +72,7 @@ function playSchool() {
 }
 
 /* Match außerhalb der Karriere öffnen: keine Sterne, kein Spieltag */
-function openExtra(o, onDone) { audio.unlock(); endMiniGame(); G.state = 'match'; G.mode = 'extra'; G.m3 = null; G.stickers = []; G.venue = o.st; ui.over.hidden = true; ui.pause.hidden = true; $('#fin').hidden = true; showScreen('match'); MATCH.open(Object.assign({ derby: false, cup: false, onDone: (r) => { audio.crowdStop(); G.state = 'menu'; onDone(r); if (!o.calm && !o.fair) WOCHE.match(r); if (o.zaehlt && !r.quit) WOCHE.add({ liga: 1 }); }, onFail: () => { G.state = 'menu'; back('mehr'); toast(_t('Die 3D-Ansicht ist ausgefallen. Bitte starte die App neu.'), 'warn'); } }, o)); }
+function openExtra(o, onDone) { audio.unlock(); endMiniGame(); G.state = 'match'; G.mode = 'extra'; G.m3 = null; G.stickers = []; G.venue = o.st; ui.over.hidden = true; ui.pause.hidden = true; $('#fin').hidden = true; const p = Object.assign({ derby: false, cup: false, onDone: (r) => { audio.crowdStop(); G.state = 'menu'; onDone(r); if (!o.calm && !o.fair) WOCHE.match(r); if (o.zaehlt && !r.quit) WOCHE.add({ liga: 1 }); }, onFail: () => { G.state = 'menu'; back('mehr'); toast(_t('Die 3D-Ansicht ist ausgefallen. Bitte starte die App neu.'), 'warn'); } }, o); if (o.frei) openSpiel(p); else { showScreen('match'); MATCH.open(p); } }
 function back(panel) { showScreen('start'); renderStart(); if (panel) openPanel(panel); }
 /* Ergebnis-Fenster für Liga und Duell */
 let finGo = null;
@@ -188,3 +188,33 @@ function playProbe() {
       us: player.name, them: r.rival.name.split(' ')[0], cu: look('jersey'), ct: r.kit, score: r.home + ':' + r.away, body: '', go: _t(offer ? 'Vollversion ansehen' : 'Nochmal'), onGo: offer ? openPaywall : playProbe });
   });
 }
+/* Freundschaftsspiel: ein freies Spiel (spiel.js) ohne Folgen für Karriere und Liga, so oft man will.
+   Gratis gegen den ersten Rivalen auf Leicht, mit der Vollversion gegen alle auf drei Stufen */
+const FREUND = (() => {
+  const zu = (st, lv) => !isFull() && (st > 0 || lv > 0), wahl = () => (zu(S.freund.st, S.freund.lv) ? { st: 0, lv: 0 } : { st: S.freund.st, lv: S.freund.lv });
+  const kachel = () => { const w = wahl(); return _t('gegen {n}', { n: RIVALS[w.st].name }) + ', ' + _t(FREUND_STUFEN[w.lv]); };
+  function render() {
+    const w = wahl(), schloss = (z) => (z ? `<span class="fs-zu">🔒 ${esc(_t('Vollversion'))}</span>` : '');
+    $('#fs-gegner').innerHTML = RIVALS.map((R, i) => `<li><button type="button" class="fs-g" data-st="${i}" aria-pressed="${w.st === i}"><span><b>${esc(R.name)}</b><small>${esc(STAGES[i].name)}</small></span>${schloss(zu(i, 0))}</button></li>`).join('');
+    $('#fs-stufe').innerHTML = FREUND_STUFEN.map((n, i) => `<button type="button" data-lv="${i}" aria-pressed="${w.lv === i}">${zu(0, i) ? '🔒 ' : ''}${esc(_t(n))}</button>`).join('');
+    $('#fs-info').textContent = _t(RIVALS[w.st].style) + ' ' + _t('Ein Sieg bringt {n} Münzen.', { n: FREUND_COINS[w.lv] }) + (S.freund.n ? ' ' + _t('Bisher {w} Siege in {n} Spielen.', S.freund) : '');
+    $('#btn-freund').disabled = !MATCH.fits(0);
+  }
+  function waehle(neu) { const w = Object.assign(wahl(), neu); if (zu(w.st, w.lv)) { openPaywall(); return; } Object.assign(S.freund, w); persist(); render(); }
+  function play() {
+    if (!MATCH.fits(0)) { toast(_t('Das Freundschaftsspiel braucht die 3D-Ansicht.'), 'warn'); return; }
+    if (breakDue() && $('#break').hidden) { openBreak(play); return; }
+    const w = wahl(), L = RIVALS[w.st].lines; openExtra({ frei: true, st: w.st, stufe: w.lv, day: _t('Freundschaftsspiel') + ' · ' + _t(FREUND_STUFEN[w.lv]), line: L[S.freund.n % L.length] }, (r) => done(r, w));
+  }
+  function done(r, w) {
+    if (r.quit) { back('freund'); return; }
+    const p0 = perkSnap(), coins = r.won ? FREUND_COINS[w.lv] : 0; for (const x of r.log) { skillResult(x.gi, w.st * 2 + w.lv * 3, x.ok, 0, 0.6, false); if (x.ok) award('g' + x.gi); }
+    S.freund.n++; if (r.won) S.freund.w++; S.coins = Math.min(9999999, S.coins + coins); S.earned += coins; S.cnt.tricks += r.tricks; persist(); checkTrophies({ run: {} }); back('freund'); audio.music(r.won ? 'sieg' : 'aus');
+    const gain = perkGain(p0); fin({ title: _t(r.won ? 'Sieg' : r.home === r.away ? 'Unentschieden' : 'Niederlage'), sub: [r.rival.name + ': ' + quote(r.won ? r.rival.lost : r.rival.won), coins ? _t('+{n} Münzen', { n: coins }) : '', gain ? gain + '.' : ''].filter(Boolean).join(' '),
+      us: player.name, them: r.rival.name.split(' ')[0], cu: look('jersey'), ct: r.kit, score: r.home + ':' + r.away, body: '', go: _t('Nochmal spielen'), onGo: play });
+  }
+  $('#fs-gegner').addEventListener('click', (e) => { const n = e.target.closest('button'); if (n) waehle({ st: +n.dataset.st }); });
+  $('#fs-stufe').addEventListener('click', (e) => { const n = e.target.closest('button'); if (n) waehle({ lv: +n.dataset.lv }); });
+  $('#btn-freund').addEventListener('click', () => mitHinweis(play, true));
+  return { render, kachel, play, waehle, wahl };
+})();
