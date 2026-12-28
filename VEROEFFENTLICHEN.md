@@ -13,13 +13,15 @@ Stores.
    dieser ZIP hochladen (Branch `main`). `node_modules/`,
    `smoketest-shots/` und `prototype/` nicht mit hochladen (stehen in der
    `.gitignore`).
-2. **Settings → Pages** → Branch `main`, Ordner **`/docs`** → **Save**.
+2. Die Seiten für Support und Datenschutz liegen im Repo
+   **`simaehlmann-cloud.github.io`**, Ordner `KickMind/`. So bleiben sie
+   erreichbar, wenn dieses Repo privat ist. Quelle ist `docs/`: nach einer
+   Änderung den Inhalt dorthin kopieren. **Pages in diesem Repo nicht
+   einschalten**, sonst verdeckt es die ausgelagerten Seiten.
 3. Nach 1–2 Minuten prüfen:
    - `https://simaehlmann-cloud.github.io/KickMind/` (Support-URL)
    - `https://simaehlmann-cloud.github.io/KickMind/datenschutz.html`
    - `https://simaehlmann-cloud.github.io/KickMind/impressum.html`
-
-Heißt das Repo anders, die URLs in `STORE-TEXTE.md` anpassen.
 
 Der erste Push startet beide Workflows. Android liefert sofort ein
 Debug-APK; iOS prüft und baut, lädt aber noch nichts hoch.
@@ -80,8 +82,10 @@ Nachfragen vermeidet. Bei Apple bleibt es bei 4+ **ohne** Kids-Kategorie
 ## 7. Store-Einträge
 
 - **Texte:** `STORE-TEXTE.md` (DE und EN, Längen von `validate.js` geprüft)
-- **App Store:** `store-assets/screens/phone69-*` (iPhone 6,9″) und
-  `store-assets/screens/ipad13-*` (iPad 13″), je Sprache 8 Bilder
+- **App Store:** `store-assets/screens/phone63-*` (iPhone 6,3″, Pflicht),
+  `phone69-*` (iPhone 6,9″) und `ipad13-*` (iPad 13″, Pflicht), je Sprache
+  8 Bilder. Dazu die Vorschauvideos (freiwillig, siehe
+  `tools/video/README.md`)
 - **Play Store:** Symbol `store-assets/icon-512.png`, Vorstellungsgrafik
   `store-assets/feature-graphic.png`, Bilder `store-assets/screens/play-*`
 
