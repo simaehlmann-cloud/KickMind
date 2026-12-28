@@ -72,7 +72,7 @@ Danach unter **App-Informationen**:
 - Kategorie **Spiele**, Unterkategorien **Sport** und **Familie**. **Nicht**
   die Kids-Kategorie (Begründung in `STORE-TEXTE.md`).
 - **Englisch (USA)** und **Englisch (UK)** als Sprachen hinzufügen.
-- Datenschutz-URL: `https://simaehlmann-cloud.github.io/KickMind/datenschutz.html`
+- Datenschutz-URL: `https://simaehlmann-cloud.github.io/rechtliches/kickmind/datenschutz.html`
 
 **App-Datenschutz:** „Daten werden nicht erfasst“. **Altersfreigabe:** überall
 „Nein/Keine“ → 4+.
