@@ -778,7 +778,7 @@ const MATCH = { on: true };
     if (G.phase === 'replay') { if (G.rt > 0.15) next(); return; }
     if (G.phase === 'takt') { taktTap(); return; }
     if (G.phase === 'laufen') { tapSpot(p.x, p.y); return; }
-    if (!['scan', 'pass', 'run', 'kontra', 'dribbel', 'frei', 'slalom'].includes(G.phase)) return;
+    if (!['scan', 'pass', 'run', 'kontra', 'dribbel', 'frei', 'slalom'].includes(G.phase) || (G.phase === 'kontra' && S.settings.stick)) return; /* mit Steuerknopf hechtet nur der Knopf */
     try { B.renderer.domElement.setPointerCapture(e.pointerId); } catch (x) { /* künstliche Zeiger */ }
     G.drag = { id: e.pointerId, x0: p.x, y0: p.y, lx: p.x, lt: performance.now(), sel: -1, raw: null, aim: false }; G.lookV = 0;
   });
@@ -1078,9 +1078,14 @@ const MATCH = { on: true };
   function padDraw() { ui3.knob.style.transform = `translate(${(pad.x * 38).toFixed(1)}px,${(pad.y * 38).toFixed(1)}px)`; }
   function padOff() { pad.x = pad.y = 0; pad.id = null; pad.keys = {}; pad.run = false; pad.tr = null; ui3.run.classList.remove('an'); ui3.base.style.transform = ''; ui3.stick.classList.remove('an'); padDraw(); kickOff2(); }
   { /* Eingabe: Steuerknopf und Knöpfe haben je einen eigenen Finger */
-    let ox = 0, oy = 0, tip = null; const move = (e) => { const p = at(e), dx = (p.x - ox) / 46, dy = (p.y - oy) / 46, l = Math.hypot(dx, dy), f = l < 0.16 ? 0 : 1 / Math.max(1, l); pad.x = dx * f; pad.y = dy * f; padDraw(); }, grab = (el2, e) => { e.preventDefault(); try { el2.setPointerCapture(e.pointerId); } catch (x) { /* künstliche Zeiger */ } };
-    ui3.stick.addEventListener('pointerdown', (e) => { if (pad.id != null || G.paused) return; grab(ui3.stick, e); pad.id = e.pointerId; const r = ui3.stick.getBoundingClientRect(), p = at(e), q = box.getBoundingClientRect(); tip = { x: p.x, y: p.y, t: performance.now() }; ox = clamp(p.x, 60, r.right - q.left); oy = clamp(p.y, r.top - q.top, r.bottom - q.top - 56); /* der Knopf rückt unter den Daumen */
-      const c = { x: r.left - q.left + ui3.base.offsetLeft + ui3.base.offsetWidth / 2, y: r.top - q.top + ui3.base.offsetTop + ui3.base.offsetHeight / 2 }; ui3.base.style.transform = `translate(${ox - c.x}px,${oy - c.y}px)`; ui3.stick.classList.add('an'); move(e); });
+    let ox = 0, oy = 0, tip = null, von = null, zu = null; /* von: aufgesetzt, zu: jetzt */
+    /* Mitte des Knopfs, wenn ihn niemand hält */
+    const mitte = () => { const r = ui3.stick.getBoundingClientRect(), q = box.getBoundingClientRect(); return { x: r.left - q.left + ui3.base.offsetLeft + ui3.base.offsetWidth / 2, y: r.top - q.top + ui3.base.offsetTop + ui3.base.offsetHeight / 2 }; };
+    /* Im Tor bleibt der Knopf stehen: Wer schiebt, bei dem zählt die Richtung ab dem Aufsetzpunkt, sonst die gedrückte Seite */
+    const imTor = () => { const s = zu.x - von.x; pad.x = clamp((Math.abs(s) > 14 ? s : zu.x - mitte().x) / 46, -1, 1); pad.y = clamp((zu.y - von.y) / 46, -1, 1); padDraw(); };
+    const move = (e) => { zu = at(e); if (G.phase === 'kontra') { imTor(); return; } const dx = (zu.x - ox) / 46, dy = (zu.y - oy) / 46, l = Math.hypot(dx, dy), f = l < 0.16 ? 0 : 1 / Math.max(1, l); pad.x = dx * f; pad.y = dy * f; padDraw(); }, grab = (el2, e) => { e.preventDefault(); try { el2.setPointerCapture(e.pointerId); } catch (x) { /* künstliche Zeiger */ } };
+    ui3.stick.addEventListener('pointerdown', (e) => { if (pad.id != null || G.paused) return; grab(ui3.stick, e); pad.id = e.pointerId; const r = ui3.stick.getBoundingClientRect(), p = at(e), q = box.getBoundingClientRect(); tip = { x: p.x, y: p.y, t: performance.now() }; von = p; ox = clamp(p.x, 60, r.right - q.left); oy = clamp(p.y, r.top - q.top, r.bottom - q.top - 56); /* der Knopf rückt unter den Daumen */
+      const c = mitte(); if (G.phase !== 'kontra') ui3.base.style.transform = `translate(${ox - c.x}px,${oy - c.y}px)`; ui3.stick.classList.add('an'); move(e); });
     ui3.stick.addEventListener('pointermove', (e) => { if (e.pointerId !== pad.id) return; const p = at(e); if (tip && Math.hypot(p.x - tip.x, p.y - tip.y) > 14) tip = null; move(e); });
     const off = (e) => { if (e.pointerId !== pad.id) return; pad.id = null; pad.x = pad.y = 0; ui3.base.style.transform = ''; ui3.stick.classList.remove('an'); padDraw();
       /* Die Fläche des Steuerknopfs liegt je nach Bildschirm über dem linken Kreis der Ecke: kurzes Tippen gilt dem Kreis */
