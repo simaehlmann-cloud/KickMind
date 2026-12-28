@@ -827,6 +827,22 @@ const GNAMES = { 18: "Abseitsfalle", 19: "Freistoß", 20: "Doppelpass", 21: "Tri
       ev(k, "pointerdown", 2, 0, 0); ev(st, "pointermove", 1, x + 60, y); lauf(25); const kreuz = MATCH.B.cross.visible && MATCH.HD.aim.x > 1.5, hoch = MATCH.HD.hold; ev(k, "pointerup", 2, 0, 0); const p = MATCH.G.phase; ev(st, "pointerup", 1, x, y); lauf(200, () => MATCH.G.phase === "after");
       return { vor, kreuz, hoch, p, erg: MATCH.G.result, still: MATCH.pad.x === 0 && MATCH.pad.id == null }; });
     ok(zwei.vor > 3 && zwei.kreuz && zwei.hoch > 0.3 && zwei.p === "shot" && ["goal", "save"].includes(zwei.erg) && zwei.still, "Laufen, Zielen und Schießen mit zwei Fingern gleichzeitig " + JSON.stringify(zwei));
+    /* Torwart: Der Sprung geht dahin, wohin der Daumen schiebt oder drückt, auch am Rand */
+    const hecht = await page.evaluate(() => {
+      const st = $("#m-stick"), cv = MATCH.B.renderer.domElement, ev = (el, t, id, x, y) => el.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true })), aus = [];
+      const wer = () => { const d = MATCH.G.own.dive, x0 = MATCH.me().pos.x; if (!d) return "-"; lauf(20); return (d.side < 0) === (MATCH.me().pos.x - Math.sin(MATCH.me().roll) * 0.8 < x0) ? (d.side < 0 ? "R" : "L") : "Bild falsch"; };
+      const drueck = () => { ev($("#m-kick"), "pointerdown", 2, 0, 0); ev($("#m-kick"), "pointerup", 2, 0, 0); };
+      for (const plan of ["TTT", "QQQ"]) {
+        const neu = () => { szene({ plan }); lauf(40); const b = $("#m-base").getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
+        for (const [von, ...weg] of [[0, 40], [0, -40], [45], [-45], [45, 32], [-45, -32], [-65, -40], [-50, -30], [-65], [70, 40], [0, 60, 20], [0]]) { const [x, y] = neu(); ev(st, "pointerdown", 1, x + von, y); for (const w of weg) ev(st, "pointermove", 1, x + w, y); lauf(2); drueck(); aus.push(wer()); ev(st, "pointerup", 1, x, y); }
+        /* Antippen und Wischen auf dem Spielfeld löst mit Steuerknopf keinen Sprung aus */
+        for (const w of [0, 12, 60]) { const [x] = neu(), y = st.getBoundingClientRect().top - 12; ev(cv, "pointerdown", 3, x, y); ev(cv, "pointermove", 3, x + w, y); ev(cv, "pointerup", 3, x + w, y); aus.push(wer()); }
+        aus.push("|");
+      }
+      /* Außerhalb des Tors rückt der Knopf weiter unter den Daumen */
+      szene(); const r = st.getBoundingClientRect(), y = r.bottom - 90; ev(st, "pointerdown", 1, r.left + 100, y); const ruhe = MATCH.pad.x; ev(st, "pointermove", 1, r.left + 160, y); aus.push(ruhe, Math.round(MATCH.pad.x)); ev(st, "pointerup", 1, r.left + 160, y);
+      return aus.join(""); });
+    ok(hecht === "RLRLRLRRLLR----|".repeat(2) + "01", "Torwart hechtet immer dahin, wohin der Daumen zeigt (" + hecht + ")");
     const treu = await page.evaluate(() => { let n = 0, falsch = 0; szene({ plan: "A".repeat(20), m: 5 }); const g = MATCH.G; for (let i = 0; i < 20; i++) { MATCH.scene(i); lauf(20 + i * 6, () => g.phase !== "spiel"); if (g.phase !== "spiel") continue; const h = g.hero, to = g.fp.lead[g.fp.pick], frei = !MATCH.cutter(h.pos, to); MATCH.freePass(); lauf(150, () => g.phase !== "spiel" || !g.fp.ball); n++; if ((g.phase === "spiel" && g.hero !== h) !== frei) falsch++; } return [n, falsch]; });
     ok(treu[0] > 10 && !treu[1], "Pass: die Anzeige frei oder gedeckt stimmt immer mit dem Ergebnis überein (" + treu + ")");
     const steht = await page.evaluate(() => { szene({ m: 5 }); const g = MATCH.G; lauf(1500, () => g.phase !== "spiel"); const a = g.result, t = $("#m-task-s").textContent; szene(); weg(); let n = 0; while (g.phase === "spiel" && n++ < 3000) { weg(); MATCH.step(1 / 60); } return [a, t.includes("Kreis"), g.result, $("#m-shout").textContent]; });
