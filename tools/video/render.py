@@ -16,7 +16,7 @@ SZENEN = ["start", "arena", "fall", "wdh", "kaefig", "jong", "profil"]
 # Grundgeräusch je Szene (Datei, Lautstärke) wie in klang.js
 BETT = {"start": None, "arena": ("stadion", .34), "fall": ("bolzplatz", .26), "wdh": ("bolzplatz", .26),
         "kaefig": ("bolzplatz", .26), "jong": ("bolzplatz", .18), "profil": None}
-MASS = {"phone": (886, 1920, 220, "iphone"), "ipad": (1200, 1600, 181, "ipad")}
+MASS = {"phone": (886, 1920, 220, "iphone"), "ipad": (1200, 1600, 180, "ipad")}
 FPS, SR = 30, 48000
 _bank = {}
 

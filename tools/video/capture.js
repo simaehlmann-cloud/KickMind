@@ -14,12 +14,12 @@ const [ZIEL = "phone", LANG = "de", NUR = ""] = process.argv.slice(2);
 const TITEL = {
   de: {
     start: ["Fußball mit Köpfchen", "Ohne Werbung, ohne Konto, ohne Abo"], arena: ["Ganze Matches in 3D", "Final-Arena: Teil der Vollversion (In-App-Kauf)"],
-    fall: ["Flanke, Fallrückzieher!", "Freundschaftsspiel auf dem Bolzplatz"], wdh: ["Jedes Tor in Zeitlupe", "Mit Wiederholung"], kaefig: ["Ab in den Käfig", "Spiel den Pass über die Bande"],
+    fall: ["Flanke, Fallrückzieher!", "Freundschaftsspiel auf dem Bolzplatz"], wdh: ["Jedes Tor in Zeitlupe", "Mit Wiederholung"], kaefig: ["Ab in den Käfig", "Drei gegen drei, rundum Bande"],
     jong: ["Jonglieren und denken", "Löse Aufgaben, während der Ball fliegt"], profil: ["Dein Kopf-Profil", "Übe sechs Fähigkeiten, jeden Tag ein bisschen"]
   },
   en: {
     start: ["Football with brains", "No ads, no account, no subscription"], arena: ["Full matches in 3D", "Final Arena: part of the full version (in-app purchase)"],
-    fall: ["Cross, bicycle kick!", "A friendly on the street pitch"], wdh: ["Every goal in slow motion", "With instant replay"], kaefig: ["Into the cage", "Play your pass off the boards"],
+    fall: ["Cross, bicycle kick!", "A friendly on the street pitch"], wdh: ["Every goal in slow-mo", "With instant replay"], kaefig: ["Into the cage", "Three a side, boards all around"],
     jong: ["Juggle and think", "Solve tasks while the ball is in the air"], profil: ["Your brain profile", "Practise six skills, a little every day"]
   }
 }[LANG];
@@ -82,7 +82,7 @@ const OUT = path.join(__dirname, "frames", `${ZIEL}-${LANG}`);
   };
   for (const [k, fn] of Object.entries(SZENEN)) if (!NUR || NUR.split(",").includes(k)) await fn();
   /* Überschriften mit den Schriften der App */
-  const H = { phone: 110, ipad: 121 }[ZIEL], font = (n) => fs.readFileSync(path.join(__dirname, "..", "..", "www", "fonts", n)).toString("base64"), T = await ctx.newPage(); await T.setViewportSize({ width: F.w, height: H }); fs.mkdirSync(path.join(OUT, "titel"), { recursive: true });
+  const H = { phone: 110, ipad: 120 }[ZIEL], font = (n) => fs.readFileSync(path.join(__dirname, "..", "..", "www", "fonts", n)).toString("base64"), T = await ctx.newPage(); await T.setViewportSize({ width: F.w, height: H }); fs.mkdirSync(path.join(OUT, "titel"), { recursive: true });
   for (const [k, [a, b]] of Object.entries(TITEL)) {
     await T.setContent(`<style>@font-face{font-family:BS;src:url(data:font/woff2;base64,${font("big-shoulders-display-latin-900-normal.woff2")})}@font-face{font-family:BA;src:url(data:font/woff2;base64,${font("barlow-latin-600-normal.woff2")})}
       body{margin:0;height:${H}px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;background:linear-gradient(180deg,#263468,#14162e);color:#ffd23f;text-align:center}
